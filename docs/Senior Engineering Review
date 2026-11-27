@@ -1,0 +1,143 @@
+**Review date:** 2026-11-26
+**Review scope:** PRD, architecture, coding rules, UI/UX design, tasks/progress and project memory
+**Review type:** Documentation and design review; no source code, running application, infrastructure or tests were inspected
+**Overall verdict:** Strong planning baseline. Ready to begin the foundation milestone after a short set of decisions is reconciled. Not ready to expose the outbound execution feature publicly.
+
+## 1. Executive assessment
+
+The documents show good engineering judgment for a portfolio-scale product. The modular monolith is appropriate, feature ownership is clear, PostgreSQL and Prisma are a sensible persistence choice, and the architecture correctly treats outbound HTTP execution and secret handling as high-risk areas. The design document also goes beyond visual styling and covers important interaction states and accessibility.
+
+The main weakness is not missing technology. It is the gap between broad requirements and verifiable engineering contracts. Several non-functional requirements are qualitative rather than measurable, some decisions differ between documents, and a few important data/security/operational behaviors still need explicit decisions.
+
+| Area | Assessment | Main reason |
+| --- | --- | --- |
+| Product scope and core workflows | Good | MVP features and exclusions are clearly stated |
+| Functional requirements | Good baseline | Major workflows have acceptance criteria; edge cases and API contracts need more detail |
+| Architecture | Strong baseline | Modular monolith, boundaries, ownership model and execution isolation are sensible |
+| Security | Strong awareness; design needs closure | SSRF, secret handling and authorization are recognized, but implementation and release gates need precise contracts |
+| Database design | Good starting point | Entities, relationships, indexes and JSONB strategy are outlined; several model decisions remain unresolved |
+| UI/UX | Good | Core layout, responsive behavior, states and accessibility are described |
+| Coding standards | Strong | Module responsibilities, validation, logging, testing and DoD are clear |
+| Delivery/operations | Needs improvement | CI, deployment, backup/restore, observability and measurable reliability targets are incomplete |
+
+## 2. What is already good
+
+### Product and functional design
+
+- The product has a coherent core workflow: compose → execute → inspect → save → document → test.
+- MVP boundaries are explicit. Deferring collaboration, monitoring, load testing, mock servers, WebSockets, GraphQL and billing protects the first release from uncontrolled scope.
+- The PRD has FR-01 through FR-12 and acceptance criteria for the major user journeys.
+- It distinguishes upstream HTTP error responses (such as 404/500) from transport failures (DNS, TLS, timeout). This is an important correctness detail.
+- OpenAPI import/export explicitly calls out unsupported constructs rather than silently discarding data.
+- Environment switching, secret masking, request history redaction and user/workspace ownership are treated as product requirements rather than optional polish.
+
+### Architecture and data
+
+- A modular monolith is the right starting point: one deployment and transaction boundary, without losing feature boundaries.
+- The route → middleware → handler → service → repository → database flow is understandable and testable. The rules correctly say not every feature needs every file immediately.
+- Backend DTOs rather than raw Prisma models, Zod at boundaries, validated configuration and centralized error handling are sound.
+- Workspace scoping is considered in the data model and repositories. The proposed unique constraints and indexes are useful starting points.
+- The distinction between relational columns for ownership/relationships and JSONB for flexible request configuration/OpenAPI documents is appropriate.
+- The architecture recognizes DNS rebinding, IPv4/IPv6, redirect revalidation, connection pinning, decompression limits and untrusted upstream response content.
+
+### UI, quality and delivery discipline
+
+- The design describes loading, empty, success, validation, permission-denied, unsaved and truncated states.
+- Keyboard accessibility, visible focus, semantic controls, accessible icon labels and color-independent status communication are included.
+- Coding rules include tests, lint/type-check, safe logging, meaningful commits and a Definition of Done.
+- tasks.md and memory.md accurately state that implementation has not started. This avoids presenting planned work as completed.
+
+## 3. Important inconsistencies to resolve
+
+These should be corrected before the affected implementation begins.
+
+1. **Authentication milestone conflict.** The PRD MVP success criteria require registration and a personal workspace, and the architecture describes email/password plus server sessions. However, the PRD development milestones place authentication in the final hardening milestone, while tasks.md puts identity in Phase 1. Decide that authentication/session infrastructure and workspace ownership are Phase 1 prerequisites; later hardening can improve it, but protected product features must not be built on a fake identity model.
+2. **Execution route and API version mismatch.** The PRD lists POST /api/execute, architecture proposes POST /api/executions, and rules.md requires /api/v1. Select one canonical route, for example POST /api/v1/executions, and use it in every document and the OpenAPI contract.
+3. **Client-supplied workspace identity.** The architecture's execution example includes workspaceId in the request body, while the architecture and rules say ownership must come from the authenticated session and must not trust client-supplied workspace IDs. Prefer deriving the active workspace from a validated route/context and checking membership server-side. If a workspace ID is accepted for workspace switching, it is only a selector—not proof of authorization.
+4. **HTTP transport choice.** The PRD leaves native fetch or a carefully configured HTTP client open, while the architecture relies on controlled Undici transport/DNS lookup to pin the validated destination. Make the architecture decision explicit: use a transport that supports controlled DNS resolution/connection pinning, preserve hostname-based TLS verification/SNI, and manually process redirects. Do not implement the execution security model using a preflight DNS lookup followed by ordinary global fetch.
+5. **Documentation data model.** The PRD names Endpoint as a core entity; architecture treats the OpenAPI document/revision as canonical and does not clearly require a separate endpoint table. Choose one source of truth. Recommended: keep the OpenAPI JSON document as canonical and derive endpoint views from it initially; add normalized endpoint records only if query/edit requirements justify them. Avoid two independently editable representations.
+6. **Test model terminology.** The PRD mentions TestSuite and Assertion; architecture currently emphasizes TestAssertion attached to a saved request. Either define TestSuite and its relationships or remove it from the MVP model until suites exist.
+7. **Response cookies.** The design's response panel sketch mentions a Cookies tab, but the PRD response viewer does not define cookie behavior. Decide whether cookies are out of scope, shown as sanitized response headers, or supported as a managed cookie jar in a later milestone. Never expose or persist Set-Cookie values accidentally in history.
+
+## 4. Functional requirements to strengthen
+
+The current feature list is good, but the following behaviors should be explicitly specified and tested:
+
+- **Request serialization:** define duplicate query/header handling, URL encoding, header casing behavior, content-type rules, empty body behavior, supported ports, and which methods may carry bodies.
+- **Execution lifecycle:** define cancellation, client disconnect behavior, duplicate Send handling, whether concurrent requests are allowed, and ensure the UI uses a snapshot of the request state at send time.
+- **Variable resolution:** define precedence, missing-variable behavior, escaping/literal syntax, recursive substitution policy, secret propagation and whether variables can be used in every supported field. Never silently replace a missing secret with an empty value.
+- **Authentication:** define precedence when manually supplied Authorization headers conflict with an auth helper; ensure credentials are added exactly once and are redacted regardless of where they originated.
+- **Collections/folders:** define ordering, moving across folders, maximum nesting depth, duplicate names, and delete behavior when a folder contains requests or child folders.
+- **OpenAPI import:** define maximum file size, parser limits, YAML alias/resource limits, duplicate operation behavior, import preview, conflict/overwrite strategy, and rollback on partial failure. Preserve unknown supported fields or report exactly what cannot be preserved.
+- **Assertions:** define JSONPath subset, type comparison rules, missing-vs-null semantics, string matching behavior, timeout assertion measurement and safe maximum thresholds.
+- **History:** define retention duration, maximum records per workspace, manual clear behavior and whether metadata is retained after a saved request is deleted.
+- **Account/data lifecycle:** define password reset or explicitly defer it for a local-only MVP; define account deletion and workspace export/deletion behavior before a public release.
+
+## 5. Non-functional requirements: make them measurable
+
+The NFRs are directionally correct but phrases such as “responsive under ordinary workloads,” “configurable timeout,” “secure” and “critical test coverage” cannot be objectively accepted. Add a measurable NFR table with a target, measurement method, test and release gate.
+
+Suggested initial targets for a small single-instance MVP (tune after a baseline; these are proposed targets, not current guarantees):
+
+| Quality attribute | Suggested acceptance target |
+| --- | --- |
+| Application API latency | p95 under 300 ms for ordinary CRUD endpoints at a documented local/staging test load, excluding upstream execution |
+| Execution timeout | Configurable default and hard maximum; abort underlying socket/body read when deadline expires |
+| Resource bounds | Explicit max request bytes, max response bytes after decompression, redirect count and per-user/global concurrency |
+| Reliability | No unhandled rejection/crash for expected upstream failures; database transaction rollback verified |
+| Security | No unresolved critical/high findings before public exposure; SSRF, IDOR, secret-leak and auth/CSRF regression suites pass |
+| Accessibility | Keyboard-only completion of core request workflow; automated accessibility scan plus manual focus/contrast checks |
+| Browser compatibility | Define exact supported browser versions or a support policy and test matrix |
+| Maintainability | Strict TypeScript, lint, tests and build/type-check required CI gates; no unreviewed any in security-sensitive modules |
+| Data durability | Document backup schedule, restore procedure and acceptable data-loss window before production data is stored |
+| Observability | Structured logs with correlation IDs, redaction tests, health/readiness checks and basic execution/error metrics |
+
+Do not over-engineer availability targets for a local learning project. Still document what is and is not promised. Before production, define RPO/RTO, backup encryption, restore drills, migration/rollback approach, secret-key rotation and incident response basics.
+
+## 6. Security risks and mitigations
+
+| Priority | Risk | Why it matters | Required control / release gate |
+| --- | --- | --- | --- |
+| Critical | SSRF / internal network access | The product makes server-side requests to user-selected URLs; it can become an attack proxy | Public-address allow policy for IPv4/IPv6, DNS pinning, redirect validation at every hop, metadata blocking, egress controls and adversarial tests |
+| Critical | Broken object-level authorization (IDOR) | Guessing a resource ID could expose another user's data | Workspace scope in every repository query; test read/update/delete and nested-resource access with two users |
+| High | Secret leakage | Tokens may appear in URLs, headers, request bodies, logs, errors, history, exports or UI diagnostics | Central redaction at all boundaries, encrypted storage, no plaintext secret DTOs, redaction regression tests and key management/rotation |
+| High | DNS rebinding / redirect bypass | A hostname can resolve differently between validation and connection; redirects can change destination | Controlled resolver/connector and manual redirect loop with fresh validation and connection pinning |
+| High | Resource exhaustion | Slow endpoints, huge or compressed responses and parallel requests can exhaust memory/connections | Streaming limits including decompressed bytes, deadlines, concurrency quotas, rate limits and cancellation |
+| High | Session/CSRF weaknesses | Cookie sessions can be abused if cookie, origin and CSRF protections are incomplete | Secure/HttpOnly/SameSite cookies, CSRF strategy appropriate to same-site deployment, origin checks, session rotation and expiry tests |
+| High | XSS via upstream response or imported docs | API responses and OpenAPI descriptions are untrusted content | Render as text/data, sanitize any supported Markdown/HTML, validate imports and add stored/reflected XSS tests |
+| Medium | OpenAPI parser abuse | Malformed or oversized YAML/JSON may consume CPU/memory or exploit parser edge cases | File/complexity limits, safe parser configuration, dependency updates and malformed-input tests |
+| Medium | Sensitive data retention | History and request bodies may contain customer or personal information | Metadata-only history by default, explicit retention, clear/delete behavior and documented privacy boundary |
+
+The execution engine should be isolated behind one narrow interface and should not accept arbitrary transport options, custom agents, proxy settings or protocols from the browser. The browser must never be able to request access to internal services by supplying headers or alternate URL forms.
+
+## 7. Architecture and engineering improvements
+
+- Add a short threat model for the execution engine, sessions, secret storage, OpenAPI import and workspace authorization.
+- Define a stable application error envelope, e.g. code, message, optional field errors and requestId; never return raw exceptions.
+- Define request DTOs and response DTOs for the first endpoints before implementation. Keep workspaceId authorization semantics consistent.
+- Use database constraints—not only service checks—for unique membership, normalized email, environment names and valid foreign-key relationships. Define cascade/restrict behavior and test it.
+- For folder trees, enforce same-collection parent references and prevent cycles/depth abuse. Consider composite constraints or transactional service validation.
+- Define encryption envelope/key strategy, key versioning and rotation. Encryption at rest is not enough if keys are stored beside ciphertext.
+- Use a single source of truth for OpenAPI specs and generated/exported artifacts. Document compatibility and round-trip tests.
+- Add request correlation IDs, health and readiness endpoints, graceful shutdown, database connection lifecycle and structured execution metrics.
+- Add CI gates early: install, format check, lint, type-check, unit/integration tests and production build. Add dependency and secret scanning when practical.
+- Keep the modular monolith; do not add Redis, queues or microservices until measured needs justify them.
+
+## 8. Recommended implementation order
+
+1. **Resolve documentation decisions:** route/version, authentication milestone, workspace identity, HTTP transport, OpenAPI canonical model, test model and cookie scope.
+2. **Phase 0 foundation:** repo, client/server bootstrap, strict TypeScript, lint/format, config validation, logger, error envelope, health/readiness, test setup and CI.
+3. **Identity and database:** PostgreSQL/Prisma, migrations, users, sessions, workspaces/memberships, password/session lifecycle and two-user authorization tests.
+4. **Collections and saved requests:** CRUD, folder constraints, DTOs, ownership tests and persistence after refresh.
+5. **Request builder without network execution:** editing, validation, unsaved state, serialization and environment UI.
+6. **Execution engine in a controlled test environment:** safe transport, destination policy, timeouts, streaming/size limits, cancellation, redaction and SSRF regression suite. Keep public execution disabled until all security gates pass.
+7. **Response viewer and history:** normalized results, safe rendering, truncation, retention and redaction.
+8. **Environments/auth helpers:** encrypted secrets, variable resolution and credential precedence.
+9. **OpenAPI documentation/import/export:** canonical model, parser limits, preview, round-trip tests and Scalar rendering.
+10. **Assertions, end-to-end tests and release hardening:** deterministic evaluator, CI, accessibility, backup/restore and deployment review.
+
+## 9. Final recommendation
+
+**Proceed with Phase 0, but do not start the outbound execution engine until the P0 decisions and security design are closed.** The project is not over-engineered; it is appropriately ambitious for a portfolio project. The biggest delivery risk is trying to build all modules at once. Deliver a thin vertical slice, verify it, and then expand.
+
+This is a documentation review only. No code has been inspected, no security test has been executed, and no NFR is considered satisfied until it is implemented and evidenced by tests or operational measurements.

@@ -1,0 +1,144 @@
+// Data model for DevAPI Studio, Phase 1: identity and workspace ownership.
+// See docs/architecture.md section 7 for the design.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum WorkspaceRole {
+  OWNER
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  // Always stored lowercase. A CHECK constraint in the init migration enforces this.
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions          Session[]
+  memberships       WorkspaceMember[]
+  createdWorkspaces Workspace[]
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  // SHA-256 of the random session token. The raw token only exists in the browser cookie.
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Workspace {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  // Restrict: a user who created a workspace cannot be deleted until the workspace is handled.
+  // Account deletion is an open product decision (see docs/tasks.md).
+  createdBy   User              @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  members     WorkspaceMember[]
+  collections Collection[]
+
+  @@index([createdById])
+}
+
+model WorkspaceMember {
+  id          String        @id @default(uuid()) @db.Uuid
+  workspaceId String        @db.Uuid
+  userId      String        @db.Uuid
+  role        WorkspaceRole @default(OWNER)
+  createdAt   DateTime      @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------------------------
+// Phase 2: collections, folders and saved requests.
+// Ownership always flows through the collection: request/folder -> collection -> workspace.
+// ---------------------------------------------------------------------------------------------
+
+enum HttpMethod {
+  GET
+  POST
+  PUT
+  PATCH
+  DELETE
+  HEAD
+  OPTIONS
+}
+
+model Collection {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  name        String
+  description String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  folders   Folder[]
+  requests  SavedRequest[]
+
+  @@index([workspaceId, sortOrder])
+}
+
+model Folder {
+  id             String   @id @default(uuid()) @db.Uuid
+  collectionId   String   @db.Uuid
+  // Null means the folder sits directly inside the collection.
+  parentFolderId String?  @db.Uuid
+  name           String
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  collection Collection     @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  parent     Folder?        @relation("FolderTree", fields: [parentFolderId], references: [id], onDelete: Cascade)
+  children   Folder[]       @relation("FolderTree")
+  requests   SavedRequest[]
+
+  @@index([collectionId, parentFolderId])
+  @@index([parentFolderId])
+}
+
+model SavedRequest {
+  id           String     @id @default(uuid()) @db.Uuid
+  collectionId String     @db.Uuid
+  // Null means the request sits directly inside the collection.
+  folderId     String?    @db.Uuid
+  name         String
+  method       HttpMethod @default(GET)
+  // May contain {{variables}}. Credentials in the URL are rejected by the service.
+  urlTemplate  String     @default("")
+  description  String?
+  // Headers, query params, body and timeout. Never holds plaintext credentials (see requests module).
+  configJson   Json       @default("{}")
+  sortOrder    Int        @default(0)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  folder     Folder?    @relation(fields: [folderId], references: [id], onDelete: Cascade)
+
+  @@index([collectionId, folderId])
+  @@index([folderId])
+}

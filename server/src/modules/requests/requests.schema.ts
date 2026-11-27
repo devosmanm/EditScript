@@ -1,0 +1,57 @@
+import { z } from 'zod';
+import { descriptionSchema, nameSchema, sortOrderSchema } from '../../shared/validation/fields.js';
+import {
+  DEFAULT_REQUEST_CONFIG,
+  requestConfigSchema,
+  SECRET_HINT,
+} from './request-config.schema.js';
+import { findPlainSecretInUrl } from './sensitive-values.js';
+
+export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const;
+const methodSchema = z.enum(HTTP_METHODS);
+
+const urlTemplateSchema = z
+  .string()
+  .max(2048)
+  .superRefine((url, ctx) => {
+    const problem = findPlainSecretInUrl(url);
+    if (problem?.kind === 'credentials') {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Credentials in the URL are not allowed. ${SECRET_HINT}`,
+      });
+    } else if (problem?.kind === 'query') {
+      ctx.addIssue({
+        code: 'custom',
+        message: `The "${problem.key}" parameter looks like a secret. ${SECRET_HINT}`,
+      });
+    }
+  });
+
+// strictObject: unknown fields (for example a client-supplied workspaceId) are rejected.
+export const createRequestSchema = z.strictObject({
+  collectionId: z.uuid(),
+  folderId: z.uuid().nullable().optional(),
+  name: nameSchema,
+  method: methodSchema.default('GET'),
+  urlTemplate: urlTemplateSchema.default(''),
+  description: descriptionSchema.optional(),
+  config: requestConfigSchema.default(DEFAULT_REQUEST_CONFIG),
+});
+
+export const updateRequestSchema = z
+  .strictObject({
+    name: nameSchema.optional(),
+    method: methodSchema.optional(),
+    urlTemplate: urlTemplateSchema.optional(),
+    description: descriptionSchema.optional(),
+    config: requestConfigSchema.optional(),
+    // Moving: pick another collection and/or folder.
+    collectionId: z.uuid().optional(),
+    folderId: z.uuid().nullable().optional(),
+    sortOrder: sortOrderSchema.optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: 'Nothing to update.' });
+
+export type CreateRequestInput = z.infer<typeof createRequestSchema>;
+export type UpdateRequestInput = z.infer<typeof updateRequestSchema>;

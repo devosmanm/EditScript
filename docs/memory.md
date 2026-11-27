@@ -1,0 +1,200 @@
+**File:** `memory.md`
+**Document type:** Durable project context and handoff notes
+**Version:** 1.0
+**Status:** Active project context
+**Last updated:** 2026-11-26
+
+# 1. Project identity
+
+**Name:** DevAPI Studio
+**Type:** Independent web application / portfolio engineering project
+**Purpose:** Build a web-based API request testing, organization and documentation platform.
+
+This project is separate from the user's Shopify/MOB work. It is intended as a practical full-stack engineering project and a learning vehicle.
+
+# 2. Product vision
+
+Provide one focused workspace where developers can:
+
+- Compose and send HTTP requests.
+- Inspect responses and transport errors.
+- Save requests into collections and folders.
+- Reuse environment variables and authentication settings.
+- Document endpoints and API schemas.
+- Import and export OpenAPI specifications.
+- Run basic declarative assertions.
+- Review sanitized request history.
+
+# 3. Current stage — factual status
+
+As of 2026-11-26:
+
+- Requirements/SRS document has been created in Notion.
+- System architecture and technical design has been created in Notion.
+- The project documentation set is being organized into six working documents.
+- The user has chosen a modular-by-feature implementation style.
+- The user wants production-oriented conventions: separate feature modules, reusable utility functions, no repeated code, explicit imports/exports, centralized logging and centralized configuration.
+- No repository setup, application implementation, database migration or deployed feature has been verified as completed.
+
+Do not claim code has been built, tested or deployed until there is evidence in a later project update.
+
+# 4. Canonical project documents
+
+These documents are the project's working source of truth:
+
+- `prd.md` — product requirements, MVP scope, functional/non-functional requirements and acceptance criteria.
+- `architecture.md` — system boundaries, modules, data model, execution/security design, deployment and architecture decisions.
+- `rules.md` — coding conventions, module/file structure, imports/exports, utilities, configuration, logging, validation, testing and security rules.
+- `design.md` — information architecture, UI layout, interaction behavior, visual direction and accessibility.
+- `tasks.md` — current backlog, milestone status, blockers and verified progress.
+- `memory.md` — durable context, current state, important decisions and handoff notes.
+
+If two documents conflict:
+
+1. PRD defines product behavior and scope.
+2. Architecture defines system design.
+3. Rules defines implementation conventions.
+4. Design defines UI/UX behavior and presentation.
+5. Tasks records current execution state.
+6. Memory summarizes context and links the other documents.
+
+Update the authoritative document when a decision changes; do not leave contradictory copies in multiple files.
+
+# 5. User's engineering preferences for this project
+
+- Explain implementation step by step and at beginner-friendly depth without hiding important production details.
+- Explain assumptions, edge cases, browser/platform behavior and trade-offs as they arise.
+- Prefer understanding architecture and reasoning before copying code.
+- Use practical examples and small verifiable milestones.
+- Keep modules focused and avoid monolithic files.
+- Reuse shared behavior where appropriate; avoid duplicate implementations and over-abstraction.
+- Use explicit imports/exports and clear module public interfaces.
+- Keep configuration centralized and validated.
+- Use one centralized backend logger rather than scattered console statements.
+- Include validation, error handling, security and tests as normal implementation work.
+- Never invent progress; verify tests and tool writes before reporting completion.
+
+# 6. Current proposed technology stack
+
+| Layer | Technology | Role |
+| --- | --- | --- |
+| Frontend | React + TypeScript + Vite | Web application |
+| Styling | Tailwind CSS | UI styling |
+| Routing | React Router | Client navigation |
+| Server state | TanStack Query | Backend data fetching/cache |
+| Backend | Node.js + Express + TypeScript | Application API |
+| Validation | Zod | Runtime validation |
+| Database | PostgreSQL | Durable relational storage |
+| ORM | Prisma | Typed database access/migrations |
+| API contract | OpenAPI 3.1 | Portable API specification |
+| Docs renderer | Self-hosted Scalar | Render API reference |
+| Tests | Vitest + Supertest; Playwright later | Unit, integration and E2E tests |
+| Editor | Textarea initially | Basic request body editor; Monaco/CodeMirror deferred |
+
+These are the proposed baseline choices. Do not mark every ADR accepted until the user has reviewed the architecture.
+
+# 7. Product and architecture constraints
+
+- MVP is a modular monolith, not microservices.
+- One repository with separate `client/`, `server/` and `docs/` directories.
+- Feature/domain modules own their routes, schemas, services and data access.
+- Shared utilities should be small, cohesive and genuinely reusable.
+- PostgreSQL is the persistence layer; workspace scoping is part of the data ownership model.
+- OpenAPI 3.1 is the documentation source of truth; Scalar only renders it.
+- Assertions are declarative; arbitrary server-side JavaScript execution is out of scope.
+- No Redis, queue or microservice infrastructure in the first MVP.
+- No paid software subscription is required for local MVP development; deployment/domain costs may arise later.
+
+# 8. Critical security context
+
+The outbound HTTP execution engine is the highest-risk component because it can become an SSRF proxy.
+
+Before public exposure, it must have:
+
+- HTTP/HTTPS-only scheme enforcement.
+- IPv4 and IPv6 public destination validation.
+- DNS resolution checks and connection pinning to mitigate rebinding.
+- Redirects disabled by default or manually revalidated at every hop.
+- Protection for loopback, private, link-local, reserved and cloud metadata destinations.
+- Request/response size limits, timeouts, concurrency limits and rate limits.
+- Safe response normalization and rendering.
+- Tests for SSRF, redirect abuse, DNS rebinding and resource exhaustion.
+
+Secrets must be encrypted at rest, decrypted only when required, and redacted from logs, history, exports and client responses.
+
+Do not recommend exposing an unrestricted server-side fetch/proxy endpoint.
+
+# 9. Agreed engineering organization
+
+The user intends to follow these rules:
+
+- Each feature is a separate module.
+- Utility files contain reusable functions, not unrelated business logic.
+- Avoid code repetition while avoiding premature abstractions.
+- Use explicit imports and exports.
+- Keep a single centralized logger/console abstraction.
+- Keep configuration in a centralized config module.
+- Follow production standards for naming, validation, errors, security and tests.
+
+See `rules.md` for the detailed enforceable conventions and `architecture.md` for the directory layout and module boundaries.
+
+# 10. Immediate next step
+
+The next step is to review and confirm the requirements and proposed architecture decisions, then start Phase 0:
+
+1. Create the Git repository.
+2. Create `client/`, `server/` and `docs/`.
+3. Initialize React/Vite/TypeScript and Express/TypeScript.
+4. Add linting, formatting, tests, validated config, centralized logger and error middleware.
+5. Verify both applications run locally before adding database or product features.
+
+See `tasks.md` for the current task order and definition of done.
+
+# 11. Memory maintenance rules
+
+Update this file when a durable project fact changes:
+
+- A stack or architecture decision is accepted/rejected.
+- A milestone is completed and verified.
+- A significant bug and its root cause/fix are established.
+- A new project constraint or product requirement is agreed.
+- The next step or project status changes.
+
+Do not copy every chat message here. Keep detailed requirements in PRD, implementation design in architecture, coding conventions in rules, UI direction in design and task status in tasks. This file is the compact handoff summary.
+
+## Current state — 2026-11-27 (supersedes sections 3 and 10 where they differ)
+
+- **Phase 2 (collections, folders, saved requests) is built and verified** (`tasks.md` sections 12 and 13; decisions there are PROPOSED). The Phase 1 front end (login, register, sign out) is done too.
+- **Phase 0 and Phase 1 are built and verified** (`tasks.md` sections 8 and 10). `npm run check` and `npm run build` pass. Not committed yet; the user has not asked for a commit.
+- **Phase 1 delivered:** Prisma 7 + hosted Supabase Postgres (session pooler); User/Session/Workspace/WorkspaceMember; register, login, logout, `/auth/me`; personal workspace on signup; hashed sessions in an HttpOnly cookie; Origin-based CSRF check; login rate limit; `/health/ready`; two-user authorization tests. `requireWorkspaceMember(userId, workspaceId)` in `modules/workspaces` is the one authorization check every future workspace feature must call.
+- **Stack versions in use:** Node 26 (LTS), npm workspaces, Express 5, Zod 4, pino 10, Vite 8, React 19, Tailwind 4, TanStack Query 5, Vitest 5, TypeScript 6.
+- **Approved decisions:** npm workspaces; pino logger; `*.handler.ts` naming; health at `/api/v1/health/live`; hosted dev database; auth/sessions/workspace are Phase 1 prerequisites (review decision 1).
+- **Prettier ignores `docs/` and `AGENTS.md`** so formatting never rewrites the user's documents. Never run `npm run format` on the whole repo without asking.
+- **Next action:** Phase 3 (request builder: method/URL controls, query and header editors, body editor, validation, unsaved-change handling) when the user asks. Review the PROPOSED decisions in `tasks.md` sections 11 and 13 first. Review decisions 2 to 7 are still open (2 and 3 must close before Phase 4).
+
+### Lessons (do not repeat)
+
+- Windows shell: `pkill` and Python do not exist. Stop dev servers with PowerShell `taskkill /PID <id> /T /F` after finding PIDs via `Get-NetTCPConnection`. Verify ports are free afterwards.
+- After hand-editing a workspace `package.json`, run a plain `npm install` at the repo root before `npm install -w ...`, otherwise npm crashes with "Cannot read properties of null".
+- pino-http already types `req.id` as `string | number | object`; do not redeclare it. Use `String(req.id)`.
+- Large multi-file bash heredocs can fail to parse; use the Write tool for source files.
+- Integration tests run against the real hosted dev database and delete their own users (`@example.test` emails). The session pooler caps total connections, so `server/src/tests/setup.ts` disconnects after every file and the pool is capped by `DATABASE_POOL_MAX`. Without that, later test files fail with opaque Prisma errors.
+- npm `latest` for `prisma` is a release candidate; keep `prisma` and `@prisma/client` pinned to the same stable version (7.10.1).
+- `@node-rs/argon2` fails to load on this Windows machine; password hashing uses Node built-in `crypto.argon2` instead.
+- Never run `psql`-style checks that print `DATABASE_URL`. Validate its shape with `new URL()` and print only non-secret parts.
+- Workspace-scoped routes live under `/api/v1/workspaces/:workspaceId/...`. `requireAuth` then `requireWorkspace` run first; handlers read `currentWorkspaceId(req)`. Every repository query must filter by workspace (directly or through `collection: { workspaceId }`).
+- Folder-structure changes run in a transaction that locks the collection row (`lockCollectionRow`) so races cannot create loops or exceed limits.
+- Client tests: closed `<details>` menus are still in the DOM, so scope queries to the right row. Wait for navigation (e.g. a new heading) rather than for values the user just typed.
+- Server tests are slow (remote database latency) and one run stalled for 5 minutes. Run single files while iterating; run the full suite in the background.
+- Access logs must never include headers or query strings (they can carry secrets). The serializers in `server/src/app.ts` enforce this.
+
+## Confirmed backend module convention
+
+Backend features are organized as separate modules. Each module owns its routes, handlers/controllers, services, validation schemas, feature-specific types/DTOs, tests and repository/data-access files where needed. The expected flow is `route → middleware → handler → service → repository → database`. Keep routes and handlers thin, business rules in services, and database access in repositories/data-access code. Shared utilities must be genuinely reusable; centralized config, logger, database client and error middleware remain cross-cutting application infrastructure. See `architecture.md` and `rules.md` for the detailed conventions.
+
+## AI agent instructions — 2026-11-26
+
+- [x]  Drafted a repository-level `AGENTS.md` for Claude Code and other AI coding agents.
+- Covers project source of truth, efficient task workflow, token discipline, modular architecture, security, database rules, testing, official documentation, session memory, Git safety, and Definition of Done.
+- The file is generated as a downloadable artifact in the ChatGPT conversation. It has not yet been placed or committed in the local project repository.
+- Next step: place `AGENTS.md` in the repository root so coding agents can discover it before working.

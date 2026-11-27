@@ -1,0 +1,29 @@
+import { apiDelete, apiGet, apiPatch, apiPost } from '../../../lib/api-client';
+import type { CollectionNode } from '../types';
+
+const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}`;
+
+export const fetchCollectionTree = (workspaceId: string) =>
+  apiGet<CollectionNode[]>(`${base(workspaceId)}/collections`);
+
+export const createCollection = (workspaceId: string, name: string) =>
+  apiPost(`${base(workspaceId)}/collections`, { name });
+
+export const renameCollection = (workspaceId: string, collectionId: string, name: string) =>
+  apiPatch(`${base(workspaceId)}/collections/${collectionId}`, { name });
+
+export const deleteCollection = (workspaceId: string, collectionId: string) =>
+  apiDelete(`${base(workspaceId)}/collections/${collectionId}`);
+
+export const createFolder = (
+  workspaceId: string,
+  collectionId: string,
+  name: string,
+  parentFolderId: string | null,
+) => apiPost(`${base(workspaceId)}/collections/${collectionId}/folders`, { name, parentFolderId });
+
+export const renameFolder = (workspaceId: string, folderId: string, name: string) =>
+  apiPatch(`${base(workspaceId)}/folders/${folderId}`, { name });
+
+export const deleteFolder = (workspaceId: string, folderId: string) =>
+  apiDelete(`${base(workspaceId)}/folders/${folderId}`);
