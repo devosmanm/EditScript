@@ -15,6 +15,7 @@ import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { requestId } from './middleware/request-id.js';
 import { requireAuth } from './middleware/require-auth.js';
 import { requireWorkspace } from './middleware/require-workspace.js';
+import { createAssertionsRouter, createAssertionsService } from './modules/assertions/index.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { collectionsRouter, foldersRouter } from './modules/collections/collections.routes.js';
 import { createConcurrencyLimiter } from './modules/execution/concurrency-limiter.js';
@@ -130,6 +131,14 @@ export function createApp(options: AppOptions = {}): express.Express {
   );
   workspaceScoped.use('/folders', express.json({ limit: JSON_LIMIT_DEFAULT }), foldersRouter);
   workspaceScoped.use('/requests', express.json({ limit: JSON_LIMIT_REQUESTS }), requestsRouter);
+  // Assertions and tests live under a request's URL. A test runs through the same execution service.
+  workspaceScoped.use(
+    '/requests',
+    express.json({ limit: JSON_LIMIT_DEFAULT }),
+    createAssertionsRouter(createAssertionsService({ execution: executionService }), {
+      rateLimitPerMinute: share(exec.rateLimitPerMinute),
+    }),
+  );
   workspaceScoped.use(
     '/executions',
     express.json({ limit: JSON_LIMIT_REQUESTS }),

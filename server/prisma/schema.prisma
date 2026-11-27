@@ -144,9 +144,10 @@ model SavedRequest {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
-  collection Collection   @relation(fields: [collectionId], references: [id], onDelete: Cascade)
-  folder     Folder?      @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  collection Collection      @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  folder     Folder?         @relation(fields: [folderId], references: [id], onDelete: Cascade)
   runs       RequestRun[]
+  assertions TestAssertion[]
 
   @@index([collectionId, folderId])
   @@index([folderId])
@@ -264,4 +265,43 @@ model SpecRevision {
 
   @@unique([projectId, version])
   @@index([createdById])
+}
+
+enum AssertionType {
+  STATUS
+  DURATION
+  BODY_CONTAINS
+  JSON_PATH
+  HEADER
+}
+
+enum AssertionOperator {
+  EQUALS
+  NOT_EQUALS
+  LESS_THAN
+  CONTAINS
+  NOT_CONTAINS
+  EXISTS
+  NOT_EXISTS
+}
+
+// A declarative check on a saved request's response (Phase 8). Data only: nothing here is ever
+// executed as code. Which type may use which operator is enforced by CHECK constraints.
+model TestAssertion {
+  id             String            @id @default(uuid()) @db.Uuid
+  savedRequestId String            @db.Uuid
+  sortOrder      Int               @default(0)
+  type           AssertionType
+  operator       AssertionOperator
+  // A JSON path for JSON_PATH, a header name for HEADER, empty otherwise.
+  target         String            @default("")
+  // A JSON scalar (string, number, boolean or null); absent for EXISTS and NOT_EXISTS.
+  expectedValue  Json?
+  enabled        Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  savedRequest SavedRequest @relation(fields: [savedRequestId], references: [id], onDelete: Cascade)
+
+  @@index([savedRequestId, sortOrder])
 }

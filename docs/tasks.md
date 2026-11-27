@@ -117,7 +117,7 @@ Goal: establish the documents and coding standards that will guide implementatio
 - [x]  Environments and encrypted secrets (Phase 6, section 20). Built and verified; not committed until the user approves.
 - [x]  OpenAPI 3.1 document model, validation, import and export (Phase 7, section 21). Server and UI built and verified; the UI is not yet linked from the app shell (see section 21). Not committed until the user approves.
 - [ ]  Self-hosted Scalar rendering.
-- [ ]  Declarative assertion editor and evaluator.
+- [~]  Declarative assertion editor and evaluator (Phase 8). **Backend done** (section 22): storage, evaluator and the test endpoint. The editor UI is not built.
 - [ ]  End-to-end tests, CI, security review and deployment.
 
 # 4. Backlog rules
@@ -156,6 +156,7 @@ Goal: establish the documents and coding standards that will guide implementatio
 | Date | Update |
 | --- | --- |
 | 2026-11-26 | Organized project requirements and architecture documentation; added coding rules, design direction, task tracker and project memory. |
+| 2026-11-27 | Phase 8 backend (declarative assertions: storage, evaluator, test endpoint) built (section 22). Not committed yet. |
 | 2026-11-27 | Phase 7 (OpenAPI 3.1 import, revisions, export) built (section 21). Not committed yet. |
 | 2026-11-27 | Phase 6 (environments, `{{variables}}`, encrypted secret variables) built (section 20). Not committed yet. |
 | 2026-11-27 | Phase 5 (Send button, response viewer, sanitized history) built and verified (section 19). Not committed yet. |
@@ -507,4 +508,42 @@ The user is changing the client shell in parallel (`App.tsx`, `AppShell.tsx` and
 - A very large document is parsed on the server's single thread (up to 2 MB: well under a second in tests); the per-user limit is the only protection against many at once.
 - A document may contain a secret in an example value; the import report does not look for that.
 - Not checked in a real browser (jsdom only), and CI for this commit has not been seen.
+
+## 22. Phase 8 (backend) — declarative assertions and the test endpoint — 2026-11-27
+
+**Verified (partly).** Checks run, with their actual results:
+
+- Server: 46 unit tests (path parser and evaluator) and 42 database-backed API tests (saving, 22 refusal cases, authorization between two users, real test runs against a local target, database constraints) passed. Regression run of the existing `requests` tests, since a second router is mounted under `/requests`: 56 passed. ESLint, Prettier and TypeScript: clean.
+- **The full server suite was not run locally** (the user asked that it not be run often); CI runs it on push.
+- Not checked: CI for this commit.
+
+### What was built
+
+- **Database:** `TestAssertion` table (migration `20261127060000_assertions`, applied to the development database). A CHECK constraint is the allow-list: only the five type and operator combinations below, with the right kind of value, can be stored (a status must be a number, a text at most 1000 characters, a path or header name is required where needed, and so on). Deleted with its saved request; RLS on.
+- **Assertion kinds** (data only, no code anywhere): `status` (equals, notEquals), `duration` (lessThan, in milliseconds), `bodyContains` (contains, notContains), `jsonPath` (equals, notEquals, exists, notExists) and `header` (equals, contains, exists, notExists). At most 50 per request. Anything else, including an unknown type, an extra field, a regular expression or a script, is refused with HTTP 400 and nothing is changed.
+- **A tiny JSON path** (`json-path.ts`): `$`, `.name`, `['name']`, `[0]`. No wildcards, filters, slices, unions or `..`: a path names exactly one place, so it cannot loop or compute. Lookups follow **own** properties only, so `$.__proto__` or `$.constructor` can never reach a prototype. A path is checked when saved and again when evaluated.
+- **The evaluator** (`evaluate.ts`): fixed comparisons over the response the execution pipeline returned. Values are compared strictly (the number 7 is not the text "7"). A body that is binary, not JSON or cut at the size limit gives **error** (cannot be checked) instead of a false pass or fail. If no response came back (blocked, timeout), every enabled assertion **fails** and says why; switched-off ones are **skipped**. Messages are short: a long or structured response value is described, not copied, and a credential header (such as Set-Cookie) is never repeated.
+- **Endpoints** (under `/api/v1/workspaces/:workspaceId/requests/:requestId`): `GET /assertions`, `PUT /assertions` (replaces the whole list) and `POST /test` (optional `environmentId`). A test sends the **saved** request through the same secured execution service as any send (destination checks, limits, secrets, environment variables, sanitized history), then evaluates. It needs at least one switched-on assertion and is limited per user like sending.
+- **Authorization:** everything is looked up inside the verified workspace; another user's request gives the same 404 whether asked through their workspace or yours, and nothing is sent on a refused call (tests check this).
+
+### Decisions made in this round (PROPOSED, please review)
+
+| # | Decision | Reason |
+| --- | --- | --- |
+| 1 | The test endpoint runs the **saved** request, not the editor's unsaved copy | Assertions belong to a saved request; keeps the test repeatable |
+| 2 | Result statuses: passed, failed, error (could not check), skipped (switched off) | Separates "the API is wrong" from "the check could not run" |
+| 3 | With no response at all, every enabled assertion fails with the reason | A test that could not run must not look green |
+| 4 | A JSON body is parsed even if the server labelled it as text | Many APIs mislabel JSON; a parse failure is reported as an error |
+| 5 | Expected values are plain text in the database (not encrypted) | They are comparison values, not credentials. Do not put a secret in one |
+| 6 | Duplicating a request does not copy its assertions | Not built; easy to add |
+| 7 | Test runs appear in history like any send; pass/fail counts are not stored | History has no column for them (see Remaining) |
+
+### Remaining
+
+- **No UI yet** (the assertion editor and a results view). The user is changing the client in parallel, so client work waits for their go-ahead.
+- Pass/fail summaries are not stored; there is no "last test result" per request and no test history.
+- Assertions cannot use `{{variables}}` in expected values.
+- No "run every test in a collection" endpoint (the MVP has no test suites).
+- A 10 MB JSON body is parsed on the server's single thread when a JSON assertion runs (the per-user rate limit and execution limits apply).
+- CI for this commit has not been seen.
 

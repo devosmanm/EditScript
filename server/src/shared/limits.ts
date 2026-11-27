@@ -45,3 +45,7 @@ export const YAML_MAX_ALIASES = 50; // YAML anchors reused, a guard against expa
 export const REPORT_MAX_ISSUES = 50; // per list in an import report
 // A 2 MB document inside a JSON string, plus overhead.
 export const JSON_LIMIT_DOCUMENTATION = '3mb';
+
+// Assertions (Phase 8). PROPOSED defaults.
+export const MAX_ASSERTIONS_PER_REQUEST = 50;
+export const MAX_ASSERTION_TEXT_LENGTH = 1000; // an expected text
