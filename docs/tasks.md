@@ -51,7 +51,7 @@ Goal: establish the documents and coding standards that will guide implementatio
 
 ## P1 — Phase 0: Foundation
 
-- [x]  Create Git repository. (Initial commit not made yet; waiting for the user to ask.)
+- [x]  Create Git repository. (Initial commit made and pushed to github.com/usmanm2737/devapi on 2026-11-27.)
 - [x]  Create `client/`, `server/` and `docs/` structure.
 - [x]  Initialize React + TypeScript + Vite frontend.
 - [x]  Initialize Express + TypeScript backend.
@@ -237,7 +237,7 @@ Verified by running the code:
 
 **Not verified:**
 
-- CI has still never run (no GitHub remote).
+- CI: the workflow was triggered by the first push on 2026-11-27, but its result has not been checked. It has never been seen passing.
 - The browser UI was tested only with automated component tests, not clicked through in a real browser.
 - Keyboard-only use and screen-reader behavior of the sidebar menus were not tested.
 
