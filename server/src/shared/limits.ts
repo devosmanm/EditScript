@@ -13,6 +13,8 @@ export const DEFAULT_TIMEOUT_MS = 30_000;
 export const MAX_TIMEOUT_MS = 60_000;
 export const MAX_REDIRECTS = 3;
 export const MAX_CONCURRENT_EXECUTIONS_PER_USER = 5;
+// Across all users on this server process. PROPOSED default (not in the accepted list).
+export const MAX_CONCURRENT_EXECUTIONS_GLOBAL = 50;
 
 // Per-route JSON body limits for our own API (bytes of JSON text, not decoded content).
 export const JSON_LIMIT_AUTH = '10kb';

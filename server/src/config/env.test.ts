@@ -17,6 +17,25 @@ describe('parseEnv', () => {
     expect(env.AUTH_RATE_LIMIT_MAX).toBe(10);
   });
 
+  it('turns request sending on by default in development and test, but OFF in production', () => {
+    expect(parseEnv({ ...VALID, NODE_ENV: 'development' }).EXECUTION_ENABLED).toBe(true);
+    expect(parseEnv({ ...VALID, NODE_ENV: 'test' }).EXECUTION_ENABLED).toBe(true);
+    expect(parseEnv({ ...VALID, NODE_ENV: 'production' }).EXECUTION_ENABLED).toBe(false);
+  });
+
+  it('lets request sending be set explicitly, and rejects anything but true or false', () => {
+    expect(
+      parseEnv({ ...VALID, NODE_ENV: 'production', EXECUTION_ENABLED: 'true' }).EXECUTION_ENABLED,
+    ).toBe(true);
+    expect(
+      parseEnv({ ...VALID, NODE_ENV: 'development', EXECUTION_ENABLED: 'false' }).EXECUTION_ENABLED,
+    ).toBe(false);
+    expect(() => parseEnv({ ...VALID, EXECUTION_ENABLED: 'yes' })).toThrowError(
+      /EXECUTION_ENABLED/,
+    );
+    expect(parseEnv(VALID).EXECUTION_RATE_LIMIT_PER_MINUTE).toBe(60);
+  });
+
   it('fails fast, listing every problem', () => {
     expect(() => parseEnv({ PORT: 'abc', LOG_LEVEL: 'loud' })).toThrowError(
       /APP_ORIGIN[\s\S]*DATABASE_URL[\s\S]*PORT|PORT[\s\S]*APP_ORIGIN/,

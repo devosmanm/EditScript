@@ -7,6 +7,7 @@ export type ErrorCode =
   | 'RATE_LIMITED'
   | 'LIMIT_EXCEEDED'
   | 'PAYLOAD_TOO_LARGE'
+  | 'EXECUTION_DISABLED'
   | 'INTERNAL_ERROR';
 
 export type FieldError = { field: string; message: string };

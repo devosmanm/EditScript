@@ -1,7 +1,7 @@
 **File:** `tasks.md`
 **Document type:** Project backlog and progress tracker
 **Version:** 1.0
-**Status:** Phases 0 to 3 implemented and verified; Phase 4 (secure execution engine) not started
+**Status:** Phases 0 to 4 implemented and verified locally. Execution is **not approved for public exposure** (see docs/threat-model-execution.md section 7). No user interface for sending requests yet.
 **Last updated:** 2026-11-26
 
 # 1. Current project status
@@ -103,13 +103,13 @@ Goal: establish the documents and coding standards that will guide implementatio
 
 ## P5 — Phase 4: Secure execution engine
 
-- [ ]  Design and test destination/IP validation.
-- [ ]  Implement controlled DNS resolution and connection pinning.
-- [ ]  Implement manual redirect handling and per-hop validation.
-- [ ]  Add timeout, body-size, response-size and concurrency limits.
-- [ ]  Normalize HTTP responses and transport errors.
-- [ ]  Add SSRF, DNS rebinding, redirect and resource-limit regression tests.
-- [ ]  Keep public execution disabled until security tests pass.
+- [x]  Design and test destination/IP validation.
+- [x]  Implement controlled DNS resolution and connection pinning.
+- [x]  Implement manual redirect handling and per-hop validation.
+- [x]  Add timeout, body-size, response-size and concurrency limits.
+- [x]  Normalize HTTP responses and transport errors.
+- [x]  Add SSRF, DNS rebinding, redirect and resource-limit regression tests.
+- [x]  Keep public execution disabled until security tests pass.
 
 ## P6 — Phase 5 onward
 
@@ -156,6 +156,7 @@ Goal: establish the documents and coding standards that will guide implementatio
 | Date | Update |
 | --- | --- |
 | 2026-11-26 | Organized project requirements and architecture documentation; added coding rules, design direction, task tracker and project memory. |
+| 2026-11-27 | Phase 4 (secure execution engine) built and verified (sections 16 and 17). New: `docs/threat-model-execution.md`. |
 | 2026-11-27 | The user accepted the 12 pending decisions and set the test-data rules (section 14). Applied to code: idle session expiry, session rotation, 8 KB URL, 5 MB body, per-route body limits, Cookie headers allowed, run-scoped test cleanup. Phase 3 (request builder) built and verified (section 15). |
 | 2026-11-27 | Phase 1 front end (login/register/sign-out screens) and Phase 2 (collections, folders, saved requests) built and verified (see sections 12 and 13). |
 | 2026-11-27 | Phase 1 built and verified (see sections 10 and 11). |
@@ -304,3 +305,32 @@ Result: format, lint, type-check, production build, 160 server tests (against th
 - No real-browser click-through, and no keyboard-only or screen-reader testing of tabs and row editors. Tabs do not yet support arrow-key navigation.
 - Sending requests is Phase 4; the editor does not send anything.
 - CRUD p95 latency is not measured.
+
+## 16. Phase 4 verification — 2026-11-27
+
+Result: format, lint, type-check, production build, **513 server tests** (against the real dev database, 540 seconds) and 48 client tests all pass. No test data was left behind; the one remaining user is the user's own real account, which the run-scoped cleanup correctly left alone.
+
+One earlier full run had 512 of 513: a single unexpected HTTP 500 in an authorization test. Two reruns of that file (33 of 33 each) did not reproduce it, and a later full run passed everything. The cause is unknown because the logger is silent under test; tests now print unexpected server errors to stderr so the next one explains itself. Treat as an unresolved one-off, probably a transient database connection problem.
+
+What was built (server only; there is **no Send button yet**, see section 17):
+
+- `POST /api/v1/workspaces/:workspaceId/executions` sends either a snapshot of the editor (`{ request }`) or a saved request (`{ requestId }`) and returns `outcome: "response"` or `outcome: "transport_error"`.
+- A strict address policy (only public addresses), URL and port checks, DNS resolution and validation in a single step at connection time (no DNS rebinding gap), manual redirects (max 3) with a full check per hop, a 10 MB decompressed response cap, 30 s default and 60 s maximum overall deadline, 5 concurrent requests per user, cancellation when the browser disconnects, generic error messages, and an audit log line with host only.
+- Master switch `EXECUTION_ENABLED`: on by default in development and test, **off in production** unless set.
+- Threat model, residual risks and the release gate: `docs/threat-model-execution.md`.
+
+Verified by running the code: about 260 tests for the address policy, URL checks and HTTP client (including TLS verification with a certificate generated at test time, a 50 MB compression bomb, a redirect to an internal server that is never contacted, and a DNS answer that changes between lookups), request preparation, response decoding, the concurrency limiter, log redaction, and the API itself (two-user checks, strict-policy blocking through the real endpoint, cancellation, limits, the off switch). All tests use servers on this machine; no real third-party host was contacted.
+
+**Not verified:**
+
+- Nothing was tested on a deployed system, on Linux, or against the real internet (by design).
+- No independent security review has happened. Do not turn execution on for a public server (threat model section 7).
+- Network-level egress restrictions do not exist (decision 11 deferred them); the application is the only protection.
+- No browser UI for sending requests yet.
+
+## 17. Open items after Phase 4
+
+- **UI:** the Send button and a basic result panel were not built because the client UI is being restyled by the user right now (uncommitted changes to many client files and a new `docs/UIdesign.md`). They belong with Phase 5 (response viewer and history).
+- **Phase 4 defaults to review (PROPOSED):** blocked port list, 50 concurrent requests server-wide, 60 requests per minute per user, HTTP 200 for "no answer" results (architecture suggested 502/504), bodies refused on GET/HEAD, HTTPS to HTTP redirects allowed. See threat model section 5.
+- **Cookie header storage** is still plaintext. A proposal was made in the Phase 3 review; waiting for the user's decision.
+- **Intermittent test stall** ("deletes a request"): not reproduced in 5 full runs since the database timeouts were added (one of those runs had a single unrelated one-off 500 that also did not reproduce). See section 15.

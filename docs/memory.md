@@ -164,6 +164,8 @@ Do not copy every chat message here. Keep detailed requirements in PRD, implemen
 
 ## Current state — 2026-11-27 (supersedes sections 3 and 10 where they differ)
 
+- **UI restyle (2026-11-27):** the client uses the `docs/UIdesign.md` section 19 indigo palette. Tokens are in `client/src/styles/index.css` (`@theme`: `brand-*`, `neutral-*`, `fg*`, `line*`, `surface*`, semantic status colors). Shared classes there: `btn btn-primary|secondary|danger|danger-outline|ghost`, `btn-sm`, `input`, `input-sm`, `input-mono`, `field-label`, `field-hint`, `card`, `notice notice-danger|warning|info`, `link`, `method-badge`. Use these, not raw colors. Inter / JetBrains Mono are named with system fallbacks only (no font package installed). Not yet done: response viewer (no such screen exists yet), real-browser visual check, dark theme.
+- **Phase 4 (secure execution engine) is built and verified on the server** (`tasks.md` sections 16 and 17, `docs/threat-model-execution.md`). No Send button yet. Execution is off by default in production. The user is restyling the client UI in parallel (uncommitted changes to many client files, `docs/UIdesign.md`): do not touch or commit those files unless asked.
 - **Phase 3 (request builder UI) is built and verified** (`tasks.md` section 15). The user accepted the 12 pending decisions on 2026-11-27 (`tasks.md` section 14): read that section before Phase 4. Do not add a Claude co-author line to commits; keep the existing git identity.
 - **Phase 2 (collections, folders, saved requests) is built and verified** (`tasks.md` sections 12 and 13; decisions there are PROPOSED). The Phase 1 front end (login, register, sign out) is done too.
 - **Phase 0 and Phase 1 are built and verified** (`tasks.md` sections 8 and 10). `npm run check` and `npm run build` pass. Pushed to https://github.com/usmanm2737/devapi (branch `main`) on 2026-11-27. The remote had only GitHub's auto-created README commit, which was kept underneath ours (rebase, no force-push). The first CI run passed all steps (user-confirmed via screenshot). CI is much faster than local tests because it uses a local Postgres container.
@@ -171,7 +173,7 @@ Do not copy every chat message here. Keep detailed requirements in PRD, implemen
 - **Stack versions in use:** Node 26 (LTS), npm workspaces, Express 5, Zod 4, pino 10, Vite 8, React 19, Tailwind 4, TanStack Query 5, Vitest 5, TypeScript 6.
 - **Approved decisions:** npm workspaces; pino logger; `*.handler.ts` naming; health at `/api/v1/health/live`; hosted dev database; auth/sessions/workspace are Phase 1 prerequisites (review decision 1).
 - **Prettier ignores `docs/` and `AGENTS.md`** so formatting never rewrites the user's documents. Never run `npm run format` on the whole repo without asking.
-- **Next action:** Phase 4 (secure execution engine) when the user asks. Requirements are decision 4 and 10 in `tasks.md` section 14: strict SSRF protection, DNS pinning, manual redirects (max 3), 5 MB request / 10 MB response limits, 30 s default and 60 s max timeout, 5 concurrent per user, cancellation; keep public execution disabled until the security tests pass. Limits live in `server/src/shared/limits.ts`.
+- **Next action:** Phase 5 (response viewer and sanitized history): add the Send button and result panel (after the user finishes the UI redesign), render responses as text only, redact Set-Cookie and Authorization in history, apply retention limits. Review the PROPOSED defaults in `docs/threat-model-execution.md` section 5 and the Cookie header storage decision first.
 
 ### Lessons (do not repeat)
 
@@ -190,6 +192,9 @@ Do not copy every chat message here. Keep detailed requirements in PRD, implemen
 - Test data: each vitest run has a run ID (`TEST_RUN_ID`, set in `server/vitest.config.ts`); test users use `@run-<id>.example.test`; cleanup deletes only that domain. Never reintroduce a global wipe, truncate, or reset. Use the hosted database only.
 - Sessions: `authenticateSessionToken` enforces idle (30 min) and absolute (7 day) expiry and refreshes `lastSeenAt` at most once a minute. Sign-in and register end the session cookie the browser presented (rotation).
 - JSON bodies are parsed per route area (10 KB auth, 100 KB default, 6 MB requests), after authentication, so anonymous callers cannot make the server read large bodies.
+- Execution tests: the app has two builds in tests, the shipped strict one and one with a client that also allows 127.0.0.1 (a constructor argument, never configuration). Use `startServer` from `server/src/infrastructure/http/test-support.ts` for target servers; never contact real hosts. TLS tests generate certificates with the `selfsigned` dev dependency, so no key is committed.
+- The IP policy (`ip-policy.ts`) is the single authoritative rule. Do not add a second implementation anywhere.
+- `git add -A` would commit the user's in-progress UI work. Stage specific paths instead.
 - Access logs must never include headers or query strings (they can carry secrets). The serializers in `server/src/app.ts` enforce this.
 
 ## Confirmed backend module convention

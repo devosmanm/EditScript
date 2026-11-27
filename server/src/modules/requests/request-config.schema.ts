@@ -31,32 +31,37 @@ const bodySchema = z.discriminatedUnion('type', [
 ]);
 
 /**
- * strictObject: any extra field, for example an `auth` block holding a token, is rejected rather
- * than silently stored. Authentication helpers arrive later, together with encrypted secrets.
+ * The shape of a request's configuration, with no storage rules. Used for sending a request.
+ * strictObject: any extra field, for example an `auth` block, is rejected rather than ignored.
  */
-export const requestConfigSchema = z
-  .strictObject({
-    queryParams: z.array(keyValueSchema).max(MAX_QUERY_PARAMS).default([]),
-    headers: z.array(keyValueSchema).max(MAX_HEADERS).default([]),
-    body: bodySchema.default({ type: 'none' }),
-    timeoutMs: z.number().int().min(100).max(MAX_TIMEOUT_MS).optional(),
-  })
-  .superRefine((config, ctx) => {
-    config.headers.forEach((header, index) => {
-      if (isSensitiveHeaderName(header.key) && isLiteralSecretValue(header.value)) {
-        ctx.addIssue({ code: 'custom', path: ['headers', index, 'value'], message: SECRET_HINT });
-      }
-    });
-    config.queryParams.forEach((param, index) => {
-      if (isSensitiveQueryName(param.key) && isLiteralSecretValue(param.value)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['queryParams', index, 'value'],
-          message: SECRET_HINT,
-        });
-      }
-    });
+export const requestConfigShapeSchema = z.strictObject({
+  queryParams: z.array(keyValueSchema).max(MAX_QUERY_PARAMS).default([]),
+  headers: z.array(keyValueSchema).max(MAX_HEADERS).default([]),
+  body: bodySchema.default({ type: 'none' }),
+  timeoutMs: z.number().int().min(100).max(MAX_TIMEOUT_MS).optional(),
+});
+
+/**
+ * The same shape plus the rule for what may be SAVED: no plaintext credentials in sensitive
+ * headers or query parameters (use a {{variable}}). Sending a request is not saving it, so
+ * execution uses the shape schema above and may carry a typed token.
+ */
+export const requestConfigSchema = requestConfigShapeSchema.superRefine((config, ctx) => {
+  config.headers.forEach((header, index) => {
+    if (isSensitiveHeaderName(header.key) && isLiteralSecretValue(header.value)) {
+      ctx.addIssue({ code: 'custom', path: ['headers', index, 'value'], message: SECRET_HINT });
+    }
   });
+  config.queryParams.forEach((param, index) => {
+    if (isSensitiveQueryName(param.key) && isLiteralSecretValue(param.value)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['queryParams', index, 'value'],
+        message: SECRET_HINT,
+      });
+    }
+  });
+});
 
 export type RequestConfig = z.infer<typeof requestConfigSchema>;
 
