@@ -202,7 +202,7 @@ Verified by running the code, not just writing it:
 
 **Not verified:**
 
-- CI has never run (no GitHub remote). The CI Postgres container and the `prisma migrate deploy` step against a plain (non-Supabase) Postgres are untested.
+- (Resolved 2026-11-27) CI and the migration on a plain Postgres container have now passed on GitHub Actions.
 - No front-end login/register screens yet; Phase 1 is backend only.
 - Password reset, email verification and account deletion are not implemented (deferred; open product decisions).
 
@@ -237,7 +237,7 @@ Verified by running the code:
 
 **Not verified:**
 
-- CI: the workflow was triggered by the first push on 2026-11-27, but its result has not been checked. It has never been seen passing.
+- CI: the first GitHub Actions run on 2026-11-27 passed every step (install, format, lint, type-check, migration on a plain Postgres container, tests, build), per a screenshot from the user. The 147 server tests took 10 seconds there versus about 400 seconds against the hosted dev database, which confirms the slowness is network latency.
 - The browser UI was tested only with automated component tests, not clicked through in a real browser.
 - Keyboard-only use and screen-reader behavior of the sidebar menus were not tested.
 
