@@ -8,10 +8,14 @@ function RequestItem({ request }: { request: RequestSummary }) {
       <NavLink
         to={`/requests/${request.id}`}
         className={({ isActive }) =>
-          `flex items-center gap-2 rounded px-1 py-0.5 text-sm hover:bg-slate-100 ${isActive ? 'bg-slate-100 font-medium' : ''}`
+          `flex items-center gap-2 rounded-md border-l-2 px-2 py-1 text-sm transition-colors ${
+            isActive
+              ? 'border-brand-600 bg-brand-50 font-medium text-brand-700'
+              : 'border-transparent text-neutral-700 hover:bg-surface-muted'
+          }`
         }
       >
-        <span className="w-14 shrink-0 font-mono text-xs text-slate-600">{request.method}</span>
+        <span className="method-badge">{request.method}</span>
         <span className="truncate">{request.name}</span>
       </NavLink>
     </li>

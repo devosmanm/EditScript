@@ -1,1 +1,303 @@
 @import 'tailwindcss';
+
+/*
+ * Design tokens for DevAPI Studio (see docs/UIdesign.md, section 19).
+ * Components use the semantic utilities generated from these tokens (bg-brand-600,
+ * text-fg-muted, border-line, ...) and the shared classes below. Do not put raw hex
+ * values in feature components.
+ */
+@theme {
+  /* Brand: monochrome indigo. 600 is the canonical brand color. */
+  --color-brand-950: #20204f;
+  --color-brand-900: #29296b;
+  --color-brand-800: #3f3fb8;
+  --color-brand-700: #5252d9;
+  --color-brand-600: #6767f3;
+  --color-brand-500: #7a7af6;
+  --color-brand-400: #9696f8;
+  --color-brand-300: #b4b4fa;
+  --color-brand-200: #d0d0fc;
+  --color-brand-100: #e7e7fe;
+  --color-brand-50: #f5f5ff;
+
+  /* Neutrals carry most of the interface. */
+  --color-neutral-950: #171923;
+  --color-neutral-900: #202331;
+  --color-neutral-800: #343849;
+  --color-neutral-700: #4b5063;
+  --color-neutral-600: #626879;
+  --color-neutral-500: #7b8192;
+  --color-neutral-400: #a1a6b3;
+  --color-neutral-300: #d0d3dc;
+  --color-neutral-200: #e2e4eb;
+  --color-neutral-100: #eff0f5;
+  --color-neutral-50: #f7f8fc;
+
+  /* Semantic roles (text, borders, surfaces). */
+  --color-fg: #202331;
+  --color-fg-secondary: #626879;
+  --color-fg-muted: #6b7183; /* Neutral 500, nudged darker so small text keeps AA contrast */
+  --color-line: #e2e4eb;
+  --color-line-strong: #d0d3dc;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f7f8fc;
+  --color-surface-muted: #eff0f5;
+
+  /* Semantic status colors. Never replaced by indigo. */
+  --color-success: #15803d;
+  --color-success-soft: #dcfce7;
+  --color-warning: #b45309;
+  --color-warning-soft: #fef3c7;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fee2e2;
+  --color-info: #1d4ed8;
+  --color-info-soft: #dbeafe;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 5%);
+  --shadow-md: 0 4px 12px rgb(16 24 40 / 8%);
+
+  /* No font packages are installed; the named fonts apply when present, else the fallbacks. */
+  --font-sans:
+    'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+  --font-mono:
+    'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+:root {
+  color-scheme: light;
+  --focus-ring: 0 0 0 3px rgb(103 103 243 / 24%);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: var(--color-surface-subtle);
+    color: var(--color-fg);
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* One visible focus indicator for everything that can be focused by keyboard. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    background-color: var(--color-surface-muted);
+    border-radius: var(--radius-sm);
+    padding: 0.1em 0.35em;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Shared building blocks, so every screen gets the same buttons, fields and messages. */
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: 2.25rem;
+    padding: 0 0.875rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    font-size: 0.9286rem;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease,
+      box-shadow 120ms ease;
+  }
+  .btn:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+    border-color: var(--color-brand-600);
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    background-color: var(--color-surface-muted);
+    border-color: var(--color-line);
+    color: var(--color-neutral-400);
+    box-shadow: none;
+  }
+  .btn-sm {
+    min-height: 1.75rem;
+    padding: 0 0.625rem;
+    font-size: 0.857rem;
+    border-radius: var(--radius-sm);
+  }
+  .btn-primary {
+    background-color: var(--color-brand-600);
+    color: #fff;
+    box-shadow: var(--shadow-sm);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--color-brand-700);
+  }
+  .btn-primary:active:not(:disabled) {
+    background-color: var(--color-brand-800);
+  }
+  .btn-secondary {
+    background-color: var(--color-surface);
+    border-color: var(--color-line-strong);
+    color: var(--color-neutral-800);
+    box-shadow: var(--shadow-sm);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--color-neutral-50);
+    border-color: var(--color-neutral-400);
+  }
+  .btn-danger {
+    background-color: var(--color-danger);
+    color: #fff;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background-color: #991b1b;
+  }
+  .btn-danger-outline {
+    background-color: var(--color-surface);
+    border-color: #fca5a5;
+    color: var(--color-danger);
+  }
+  .btn-danger-outline:hover:not(:disabled) {
+    background-color: var(--color-danger-soft);
+  }
+  .btn-ghost {
+    background-color: transparent;
+    color: var(--color-neutral-700);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background-color: var(--color-surface-muted);
+  }
+
+  .field-label {
+    display: block;
+    font-size: 0.857rem;
+    font-weight: 500;
+    color: var(--color-neutral-800);
+  }
+  .field-hint {
+    font-size: 0.857rem;
+    color: var(--color-fg-muted);
+  }
+
+  .input {
+    display: block;
+    width: 100%;
+    min-height: 2.25rem;
+    padding: 0.4375rem 0.75rem;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-md);
+    color: var(--color-fg);
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+  .input::placeholder {
+    color: var(--color-neutral-400);
+  }
+  .input:hover:not(:disabled) {
+    border-color: var(--color-neutral-400);
+  }
+  .input:focus {
+    outline: none;
+    border-color: var(--color-brand-600);
+    box-shadow: var(--focus-ring);
+  }
+  .input[aria-invalid='true'] {
+    border-color: var(--color-danger);
+  }
+  .input[aria-invalid='true']:focus {
+    box-shadow: 0 0 0 3px rgb(185 28 28 / 20%);
+  }
+  .input:disabled {
+    background-color: var(--color-surface-muted);
+    color: var(--color-fg-muted);
+    cursor: not-allowed;
+  }
+  .input-sm {
+    min-height: 1.75rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius-sm);
+  }
+  .input-mono {
+    font-family: var(--font-mono);
+    font-size: 0.929rem;
+  }
+
+  .link {
+    color: var(--color-brand-700);
+    text-decoration: none;
+  }
+  .link:hover {
+    text-decoration: underline;
+  }
+
+  .card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* Inline messages. Always carry text, so color is never the only cue. */
+  .notice {
+    border: 1px solid;
+    border-radius: var(--radius-md);
+    padding: 0.625rem 0.875rem;
+    font-size: 0.9286rem;
+  }
+  .notice-danger {
+    background-color: var(--color-danger-soft);
+    border-color: #fca5a5;
+    color: #7f1d1d;
+  }
+  .notice-warning {
+    background-color: var(--color-warning-soft);
+    border-color: #fcd34d;
+    color: #78350f;
+  }
+  .notice-info {
+    background-color: var(--color-info-soft);
+    border-color: #93c5fd;
+    color: #1e3a8a;
+  }
+
+  /* Method label shown in the sidebar tree and the request bar. */
+  .method-badge {
+    display: inline-block;
+    min-width: 3.25rem;
+    font-family: var(--font-mono);
+    font-size: 0.7857rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--color-neutral-700);
+  }
+}

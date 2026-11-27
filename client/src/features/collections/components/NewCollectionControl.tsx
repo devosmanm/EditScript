@@ -9,11 +9,7 @@ export function NewCollectionControl({ startOpen = false }: { startOpen?: boolea
 
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="rounded border border-slate-300 px-2 py-1 text-sm"
-      >
+      <button type="button" onClick={() => setOpen(true)} className="btn btn-secondary btn-sm">
         New collection
       </button>
     );

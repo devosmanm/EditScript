@@ -42,42 +42,47 @@ export function ContainerRow({ kind, id, collectionId, name, children }: Props) 
           onClick={() => setExpanded((value) => !value)}
           aria-expanded={expanded}
           aria-label={`${expanded ? 'Collapse' : 'Expand'} ${name}`}
-          className="w-4 text-xs"
+          className="w-5 rounded text-xs text-fg-muted hover:bg-surface-muted hover:text-fg"
         >
           {expanded ? '▾' : '▸'}
         </button>
-        <span className={`flex-1 truncate text-sm ${kind === 'collection' ? 'font-medium' : ''}`}>
+        <span
+          className={`flex-1 truncate text-sm ${kind === 'collection' ? 'font-semibold text-fg' : 'text-neutral-800'}`}
+        >
           {name}
         </span>
         <details ref={menu} className="relative">
           <summary
             aria-label={`Actions for ${name}`}
-            className="cursor-pointer list-none rounded px-1 text-sm hover:bg-slate-100"
+            className="cursor-pointer list-none rounded px-1.5 text-sm text-fg-secondary hover:bg-surface-muted hover:text-fg"
           >
             ⋯
           </summary>
-          <div className="absolute right-0 z-10 mt-1 flex w-36 flex-col rounded border border-slate-200 bg-white p-1 text-sm shadow">
-            <Link to={newRequestHref} className="rounded px-2 py-1 hover:bg-slate-100">
+          <div className="absolute right-0 z-10 mt-1 flex w-40 flex-col rounded-lg border border-line bg-surface p-1 text-sm shadow-md">
+            <Link
+              to={newRequestHref}
+              className="rounded-md px-2 py-1.5 hover:bg-brand-50 hover:text-brand-700"
+            >
               New request
             </Link>
             <button
               type="button"
               onClick={() => choose('new-folder')}
-              className="rounded px-2 py-1 text-left hover:bg-slate-100"
+              className="rounded-md px-2 py-1.5 text-left hover:bg-brand-50 hover:text-brand-700"
             >
               New folder
             </button>
             <button
               type="button"
               onClick={() => choose('rename')}
-              className="rounded px-2 py-1 text-left hover:bg-slate-100"
+              className="rounded-md px-2 py-1.5 text-left hover:bg-brand-50 hover:text-brand-700"
             >
               Rename
             </button>
             <button
               type="button"
               onClick={() => choose('confirm-delete')}
-              className="rounded px-2 py-1 text-left text-red-700 hover:bg-red-50"
+              className="rounded-md px-2 py-1.5 text-left text-danger hover:bg-danger-soft"
             >
               Delete
             </button>
@@ -124,11 +129,11 @@ export function ContainerRow({ kind, id, collectionId, name, children }: Props) 
         <div
           role="group"
           aria-label={`Confirm deleting ${name}`}
-          className="mt-1 rounded border border-red-300 bg-red-50 p-2 text-xs"
+          className="notice notice-danger mt-1 p-2 text-xs"
         >
           <p>Delete “{name}” and everything inside it? This cannot be undone.</p>
           {remove.error instanceof ApiError && (
-            <p role="alert" className="mt-1 text-red-700">
+            <p role="alert" className="mt-1 text-danger">
               {remove.error.message}
             </p>
           )}
@@ -137,14 +142,14 @@ export function ContainerRow({ kind, id, collectionId, name, children }: Props) 
               type="button"
               disabled={remove.isPending}
               onClick={() => remove.mutate(id, { onSuccess: () => setMode('idle') })}
-              className="rounded bg-red-700 px-2 py-1 text-white disabled:opacity-50"
+              className="btn btn-danger btn-sm"
             >
               Delete
             </button>
             <button
               type="button"
               onClick={() => setMode('idle')}
-              className="rounded border border-slate-300 bg-white px-2 py-1"
+              className="btn btn-secondary btn-sm"
             >
               Cancel
             </button>
@@ -152,7 +157,7 @@ export function ContainerRow({ kind, id, collectionId, name, children }: Props) 
         </div>
       )}
 
-      {expanded && <ul className="ml-3 border-l border-slate-200 pl-2">{children}</ul>}
+      {expanded && <ul className="ml-3 space-y-0.5 border-l border-line pl-2">{children}</ul>}
     </li>
   );
 }

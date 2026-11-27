@@ -48,17 +48,26 @@ export function AuthForm({ mode }: Props) {
 
   return (
     <main className="mx-auto mt-16 max-w-sm p-6">
+      <p className="mb-4 flex items-center gap-2 font-semibold text-brand-950">
+        <span
+          aria-hidden
+          className="flex size-7 items-center justify-center rounded-md bg-brand-600 font-mono text-xs font-bold text-white"
+        >
+          D
+        </span>
+        DevAPI Studio
+      </p>
       <h1 className="text-2xl font-semibold">{copy.title}</h1>
 
-      <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+      <form onSubmit={handleSubmit} className="card mt-6 space-y-4 p-6" noValidate>
         {formMessage && (
-          <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-red-800">
+          <p role="alert" className="notice notice-danger">
             {formMessage}
           </p>
         )}
 
         <div>
-          <label htmlFor="email" className="block text-sm font-medium">
+          <label htmlFor="email" className="field-label">
             Email
           </label>
           <input
@@ -70,17 +79,17 @@ export function AuthForm({ mode }: Props) {
             onChange={(e) => setEmail(e.target.value)}
             aria-invalid={fieldErrors.has('email')}
             aria-describedby={fieldErrors.has('email') ? 'email-error' : undefined}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2"
+            className="input mt-1"
           />
           {fieldErrors.has('email') && (
-            <p id="email-error" className="mt-1 text-sm text-red-700">
+            <p id="email-error" className="mt-1 text-sm text-danger">
               {fieldErrors.get('email')}
             </p>
           )}
         </div>
 
         <div>
-          <label htmlFor="password" className="block text-sm font-medium">
+          <label htmlFor="password" className="field-label">
             Password
           </label>
           <input
@@ -92,30 +101,26 @@ export function AuthForm({ mode }: Props) {
             onChange={(e) => setPassword(e.target.value)}
             aria-invalid={fieldErrors.has('password')}
             aria-describedby="password-hint"
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2"
+            className="input mt-1"
           />
           {mode === 'register' && (
-            <p id="password-hint" className="mt-1 text-sm text-slate-600">
+            <p id="password-hint" className="field-hint mt-1">
               Use at least 12 characters.
             </p>
           )}
           {fieldErrors.has('password') && (
-            <p className="mt-1 text-sm text-red-700">{fieldErrors.get('password')}</p>
+            <p className="mt-1 text-sm text-danger">{fieldErrors.get('password')}</p>
           )}
         </div>
 
-        <button
-          type="submit"
-          disabled={signIn.isPending}
-          className="w-full rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-60"
-        >
+        <button type="submit" disabled={signIn.isPending} className="btn btn-primary w-full">
           {signIn.isPending ? 'Please wait…' : copy.submit}
         </button>
       </form>
 
-      <p className="mt-4 text-sm text-slate-600">
+      <p className="mt-4 text-sm text-fg-secondary">
         {copy.alt.text}{' '}
-        <Link to={copy.alt.to} className="underline">
+        <Link to={copy.alt.to} className="link font-medium">
           {copy.alt.link}
         </Link>
       </p>

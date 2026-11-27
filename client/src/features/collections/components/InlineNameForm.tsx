@@ -35,35 +35,31 @@ export function InlineNameForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-1 space-y-1" noValidate>
-      <label className="block text-xs font-medium">
+    <form onSubmit={handleSubmit} className="mt-1 space-y-2" noValidate>
+      <label className="field-label text-xs">
         {label}
         <input
           autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={120}
-          className="mt-0.5 w-full rounded border border-slate-300 px-2 py-1 text-sm font-normal"
+          className="input input-sm mt-0.5 text-sm font-normal"
         />
       </label>
       {message && (
-        <p role="alert" className="text-xs text-red-700">
+        <p role="alert" className="text-xs text-danger">
           {message}
         </p>
       )}
-      <div className="flex gap-2 text-xs">
+      <div className="flex gap-2">
         <button
           type="submit"
           disabled={pending || name.trim() === ''}
-          className="rounded bg-slate-900 px-2 py-1 text-white disabled:opacity-50"
+          className="btn btn-primary btn-sm"
         >
           {submitLabel}
         </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded border border-slate-300 px-2 py-1"
-        >
+        <button type="button" onClick={onCancel} className="btn btn-secondary btn-sm">
           Cancel
         </button>
       </div>

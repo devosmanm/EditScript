@@ -132,33 +132,32 @@ export function RequestForm({ initial, mode, saving, error, onSave, actions, lea
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       <div className="flex items-center gap-3">
-        <h1 className="text-xl font-semibold">{mode === 'create' ? 'New request' : 'Request'}</h1>
+        <h1 className="text-2xl font-semibold">{mode === 'create' ? 'New request' : 'Request'}</h1>
         {dirty && mode === 'edit' && (
-          <span role="status" className="text-sm text-amber-700">
+          <span
+            role="status"
+            className="rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-medium text-warning"
+          >
             ● Unsaved changes
           </span>
         )}
       </div>
 
       {blocker.state === 'blocked' && (
-        <div
-          role="alertdialog"
-          aria-label="Unsaved changes"
-          className="rounded border border-amber-300 bg-amber-50 p-3 text-sm"
-        >
+        <div role="alertdialog" aria-label="Unsaved changes" className="notice notice-warning">
           <p>You have unsaved changes. Leave without saving?</p>
           <div className="mt-2 flex gap-2">
             <button
               type="button"
               onClick={() => blocker.reset()}
-              className="rounded bg-slate-900 px-3 py-1 text-white"
+              className="btn btn-primary btn-sm"
             >
               Keep editing
             </button>
             <button
               type="button"
               onClick={() => blocker.proceed()}
-              className="rounded border border-slate-300 bg-white px-3 py-1"
+              className="btn btn-secondary btn-sm"
             >
               Leave without saving
             </button>
@@ -167,13 +166,13 @@ export function RequestForm({ initial, mode, saving, error, onSave, actions, lea
       )}
 
       {generalError && (
-        <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-red-800">
+        <p role="alert" className="notice notice-danger">
           {generalError}
         </p>
       )}
 
       <div>
-        <label htmlFor="req-name" className="block text-sm font-medium">
+        <label htmlFor="req-name" className="field-label">
           Name
         </label>
         <input
@@ -182,23 +181,23 @@ export function RequestForm({ initial, mode, saving, error, onSave, actions, lea
           onChange={(e) => set('name', e.target.value)}
           maxLength={120}
           aria-invalid={Boolean(issues.errors['name'])}
-          className="mt-1 w-full rounded border border-slate-300 px-3 py-2"
+          className="input mt-1"
         />
         {issues.errors['name'] && (
-          <p className="mt-1 text-sm text-red-700">{issues.errors['name']}</p>
+          <p className="mt-1 text-sm text-danger">{issues.errors['name']}</p>
         )}
       </div>
 
-      <div className="flex items-start gap-2">
+      <div className="card flex flex-wrap items-start gap-3 p-4">
         <div>
-          <label htmlFor="req-method" className="block text-sm font-medium">
+          <label htmlFor="req-method" className="field-label">
             Method
           </label>
           <select
             id="req-method"
             value={values.method}
             onChange={(e) => set('method', e.target.value as HttpMethod)}
-            className="mt-1 rounded border border-slate-300 px-2 py-2 font-mono"
+            className="input input-mono mt-1 w-auto pr-8 font-semibold text-brand-800"
           >
             {HTTP_METHODS.map((method) => (
               <option key={method} value={method}>
@@ -207,8 +206,8 @@ export function RequestForm({ initial, mode, saving, error, onSave, actions, lea
             ))}
           </select>
         </div>
-        <div className="flex-1">
-          <label htmlFor="req-url" className="block text-sm font-medium">
+        <div className="min-w-64 flex-1">
+          <label htmlFor="req-url" className="field-label">
             URL
           </label>
           <input
@@ -219,35 +218,29 @@ export function RequestForm({ initial, mode, saving, error, onSave, actions, lea
             spellCheck={false}
             aria-invalid={Boolean(issues.errors['urlTemplate'])}
             aria-describedby="req-url-message"
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 font-mono"
+            className="input input-mono mt-1"
           />
           <div id="req-url-message">
             {issues.errors['urlTemplate'] && (
-              <p className="mt-1 text-sm text-red-700">Error: {issues.errors['urlTemplate']}</p>
+              <p className="mt-1 text-sm text-danger">Error: {issues.errors['urlTemplate']}</p>
             )}
             {!issues.errors['urlTemplate'] && issues.warnings['urlTemplate'] && (
-              <p className="mt-1 text-sm text-amber-700">
-                Warning: {issues.warnings['urlTemplate']}
-              </p>
+              <p className="mt-1 text-sm text-warning">Warning: {issues.warnings['urlTemplate']}</p>
             )}
           </div>
         </div>
         <div>
-          <label htmlFor="req-env" className="block text-sm font-medium">
+          <label htmlFor="req-env" className="field-label">
             Environment
           </label>
-          <select
-            id="req-env"
-            disabled
-            className="mt-1 rounded border border-slate-300 bg-slate-100 px-2 py-2"
-          >
+          <select id="req-env" disabled className="input mt-1 w-auto">
             <option>No environment</option>
           </select>
         </div>
       </div>
 
       <div>
-        <label htmlFor="req-description" className="block text-sm font-medium">
+        <label htmlFor="req-description" className="field-label">
           Description
         </label>
         <textarea
@@ -256,15 +249,15 @@ export function RequestForm({ initial, mode, saving, error, onSave, actions, lea
           onChange={(e) => set('description', e.target.value)}
           rows={2}
           maxLength={2000}
-          className="mt-1 w-full rounded border border-slate-300 px-3 py-2"
+          className="input mt-1"
         />
       </div>
 
-      <div>
+      <div className="card px-4 pb-4 pt-2">
         <div
           role="tablist"
           aria-label="Request configuration"
-          className="flex gap-1 border-b border-slate-200"
+          className="flex gap-1 border-b border-line"
         >
           {tabs.map((item) => (
             <button
@@ -275,19 +268,17 @@ export function RequestForm({ initial, mode, saving, error, onSave, actions, lea
               aria-selected={tab === item.id}
               aria-controls={`panel-${item.id}`}
               onClick={() => setTab(item.id)}
-              className={`-mb-px border-b-2 px-3 py-2 text-sm ${
+              className={`-mb-px rounded-t-md border-b-2 px-3 py-2 text-sm transition-colors ${
                 tab === item.id
-                  ? 'border-slate-900 font-medium'
-                  : 'border-transparent text-slate-600'
+                  ? 'border-brand-600 font-medium text-brand-700'
+                  : 'border-transparent text-fg-secondary hover:text-fg'
               }`}
             >
               {item.label}
-              {item.count > 0 && (
-                <span className="ml-1 text-xs text-slate-500">({item.count})</span>
-              )}
+              {item.count > 0 && <span className="ml-1 text-xs text-fg-muted">({item.count})</span>}
               {tabProblems[item.id] > 0 && (
                 <>
-                  <span aria-hidden className="ml-1 text-amber-700">
+                  <span aria-hidden className="ml-1 text-warning">
                     ●
                   </span>
                   <span className="sr-only"> has problems</span>
@@ -325,7 +316,7 @@ export function RequestForm({ initial, mode, saving, error, onSave, actions, lea
           )}
           {tab === 'settings' && (
             <div>
-              <label htmlFor="req-timeout" className="block text-sm font-medium">
+              <label htmlFor="req-timeout" className="field-label">
                 Timeout (milliseconds)
               </label>
               <input
@@ -338,14 +329,14 @@ export function RequestForm({ initial, mode, saving, error, onSave, actions, lea
                 onChange={(e) => changeTimeout(e.target.value)}
                 placeholder={String(DEFAULT_TIMEOUT_MS)}
                 aria-invalid={Boolean(issues.errors['config.timeoutMs'])}
-                className="mt-1 w-40 rounded border border-slate-300 px-3 py-2"
+                className="input mt-1 w-40"
               />
-              <p className="mt-1 text-xs text-slate-600">
+              <p className="field-hint mt-1 text-xs">
                 Leave empty for the default of {DEFAULT_TIMEOUT_MS / 1000} seconds. Maximum{' '}
                 {MAX_TIMEOUT_MS / 1000} seconds.
               </p>
               {issues.errors['config.timeoutMs'] && (
-                <p className="mt-1 text-sm text-red-700">
+                <p className="mt-1 text-sm text-danger">
                   Error: {issues.errors['config.timeoutMs']}
                 </p>
               )}
@@ -354,20 +345,16 @@ export function RequestForm({ initial, mode, saving, error, onSave, actions, lea
         </div>
       </div>
 
-      <p className="text-sm text-slate-600">
+      <p className="field-hint">
         Sending the request and viewing the response arrive in the next phases.
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="submit"
-          disabled={!canSave}
-          className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50"
-        >
+        <button type="submit" disabled={!canSave} className="btn btn-primary">
           {saving ? 'Saving…' : mode === 'create' ? 'Create request' : 'Save'}
         </button>
         {errorCount > 0 && (
-          <span className="text-sm text-red-700">
+          <span className="text-sm text-danger">
             Fix {errorCount} {errorCount === 1 ? 'problem' : 'problems'} to save.
           </span>
         )}

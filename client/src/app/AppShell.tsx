@@ -8,23 +8,33 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="flex items-center justify-between border-b border-slate-200 px-4 py-2">
-        <span className="font-semibold">DevAPI Studio</span>
+      <header className="flex h-14 items-center justify-between border-b border-line bg-surface px-4">
+        <span className="flex items-center gap-2 font-semibold text-brand-950">
+          <span
+            aria-hidden
+            className="flex size-7 items-center justify-center rounded-md bg-brand-600 font-mono text-xs font-bold text-white"
+          >
+            D
+          </span>
+          DevAPI Studio
+        </span>
         <div className="flex items-center gap-3 text-sm">
-          <span className="text-slate-600">{data?.user.email}</span>
+          <span className="text-fg-secondary">{data?.user.email}</span>
           <button
             type="button"
             onClick={() => signOut.mutate()}
             disabled={signOut.isPending}
-            className="rounded border border-slate-300 px-2 py-1 disabled:opacity-60"
+            className="btn btn-secondary btn-sm"
           >
             Sign out
           </button>
         </div>
       </header>
-      <div className="flex flex-1">
+      <div className="flex min-w-0 flex-1">
         <Sidebar />
-        <Outlet />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Outlet />
+        </div>
       </div>
     </div>
   );

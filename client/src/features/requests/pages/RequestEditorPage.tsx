@@ -23,14 +23,14 @@ export function NewRequestPage() {
 
   if (!collectionId) {
     return (
-      <main className="flex-1 p-8">
+      <main className="flex-1 p-6 lg:p-8">
         <p>Choose a collection first: use “New request” from a collection or folder menu.</p>
       </main>
     );
   }
 
   return (
-    <main className="flex-1 p-8">
+    <main className="flex-1 p-6 lg:p-8">
       <RequestForm
         mode="create"
         initial={BLANK}
@@ -63,23 +63,25 @@ export function EditRequestPage() {
 
   if (isPending)
     return (
-      <main className="flex-1 p-8">
-        <p role="status">Loading request…</p>
+      <main className="flex-1 p-6 lg:p-8">
+        <p role="status" className="text-fg-secondary">
+          Loading request…
+        </p>
       </main>
     );
 
   if (error) {
     const notFound = error instanceof ApiError && error.status === 404;
     return (
-      <main className="flex-1 p-8">
-        <div role="alert" className="rounded border border-red-300 bg-red-50 p-4 text-red-800">
+      <main className="flex-1 p-6 lg:p-8">
+        <div role="alert" className="notice notice-danger">
           <p>{notFound ? 'This request no longer exists.' : 'Could not load this request.'}</p>
           {notFound ? (
-            <Link to="/" className="mt-2 inline-block underline">
+            <Link to="/" className="link mt-2 inline-block font-medium">
               Back to the dashboard
             </Link>
           ) : (
-            <button type="button" className="mt-2 underline" onClick={() => void refetch()}>
+            <button type="button" className="link mt-2 font-medium" onClick={() => void refetch()}>
               Retry
             </button>
           )}
@@ -99,7 +101,7 @@ export function EditRequestPage() {
   const mutationError = update.error ?? duplicate.error ?? remove.error;
 
   return (
-    <main className="flex-1 p-8">
+    <main className="flex-1 p-6 lg:p-8">
       <RequestForm
         // Remounting on every saved version resets the form to what the server now holds.
         key={`${data.id}:${data.updatedAt}`}
@@ -128,14 +130,14 @@ export function EditRequestPage() {
                     },
                   })
                 }
-                className="rounded bg-red-700 px-3 py-1 text-white disabled:opacity-50"
+                className="btn btn-danger btn-sm"
               >
                 Confirm delete
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(false)}
-                className="rounded border border-slate-300 px-3 py-1"
+                className="btn btn-secondary btn-sm"
               >
                 Cancel
               </button>
@@ -150,14 +152,14 @@ export function EditRequestPage() {
                     onSuccess: (copy) => void navigate(`/requests/${copy.id}`),
                   })
                 }
-                className="rounded border border-slate-300 px-4 py-2 disabled:opacity-50"
+                className="btn btn-secondary"
               >
                 Duplicate
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(true)}
-                className="rounded border border-red-300 px-4 py-2 text-red-700"
+                className="btn btn-danger-outline"
               >
                 Delete
               </button>

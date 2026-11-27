@@ -7,16 +7,16 @@ export function RequireAuth() {
 
   if (isPending)
     return (
-      <p role="status" className="p-8">
+      <p role="status" className="p-8 text-fg-secondary">
         Loading…
       </p>
     );
 
   if (isError) {
     return (
-      <div role="alert" className="m-8 rounded border border-red-300 bg-red-50 p-4 text-red-800">
+      <div role="alert" className="notice notice-danger m-8">
         <p>Could not reach the server.</p>
-        <button type="button" className="mt-2 underline" onClick={() => void refetch()}>
+        <button type="button" className="link mt-2 font-medium" onClick={() => void refetch()}>
           Retry
         </button>
       </div>
@@ -31,7 +31,7 @@ export function RedirectIfSignedIn() {
   const { data, isPending } = useSession();
   if (isPending)
     return (
-      <p role="status" className="p-8">
+      <p role="status" className="p-8 text-fg-secondary">
         Loading…
       </p>
     );

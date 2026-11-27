@@ -42,13 +42,17 @@ export function BodyEditor({ body, onChange, issues }: Props) {
   return (
     <div className="space-y-3">
       <fieldset>
-        <legend className="text-sm font-medium">Body type</legend>
+        <legend className="field-label">Body type</legend>
         <div className="mt-1 flex flex-wrap gap-4">
           {TYPES.map((option) => (
-            <label key={option.value} className="flex items-center gap-1 text-sm">
+            <label
+              key={option.value}
+              className="flex items-center gap-1.5 text-sm text-neutral-800"
+            >
               <input
                 type="radio"
                 name="body-type"
+                className="size-4 accent-brand-600"
                 value={option.value}
                 checked={body.type === option.value}
                 onChange={() => onChange(switchType(body, option.value))}
@@ -60,16 +64,16 @@ export function BodyEditor({ body, onChange, issues }: Props) {
       </fieldset>
 
       {CONTENT_TYPES[body.type] && (
-        <p className="text-xs text-slate-600">
+        <p className="field-hint text-xs">
           Default content type: <code>{CONTENT_TYPES[body.type]}</code>
         </p>
       )}
 
-      {body.type === 'none' && <p className="text-sm text-slate-600">This request has no body.</p>}
+      {body.type === 'none' && <p className="field-hint">This request has no body.</p>}
 
       {(body.type === 'json' || body.type === 'text') && (
         <div>
-          <label htmlFor="body-content" className="block text-sm font-medium">
+          <label htmlFor="body-content" className="field-label">
             Body content
           </label>
           <textarea
@@ -79,9 +83,9 @@ export function BodyEditor({ body, onChange, issues }: Props) {
             rows={12}
             spellCheck={false}
             aria-invalid={Boolean(error)}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 font-mono text-sm"
+            className="input input-mono mt-1"
           />
-          <div className="mt-1 flex items-center gap-3">
+          <div className="mt-2 flex items-center gap-3">
             {body.type === 'json' && (
               <button
                 type="button"
@@ -93,14 +97,19 @@ export function BodyEditor({ body, onChange, issues }: Props) {
                     content: JSON.stringify(JSON.parse(body.content), null, 2),
                   })
                 }
-                className="rounded border border-slate-300 px-3 py-1 text-sm disabled:opacity-50"
+                className="btn btn-secondary btn-sm"
               >
                 Format JSON
               </button>
             )}
-            {jsonValid && <span className="text-sm text-green-800">Valid JSON</span>}
-            {warning && <span className="text-sm text-amber-700">Warning: {warning}</span>}
-            {error && <span className="text-sm text-red-700">Error: {error}</span>}
+            {jsonValid && (
+              <span className="inline-flex items-center gap-1 text-sm text-success">
+                <span aria-hidden>✓</span>
+                <span>Valid JSON</span>
+              </span>
+            )}
+            {warning && <span className="text-sm text-warning">Warning: {warning}</span>}
+            {error && <span className="text-sm text-danger">Error: {error}</span>}
           </div>
         </div>
       )}

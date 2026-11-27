@@ -30,9 +30,7 @@ export function KeyValueEditor({
 
   return (
     <div>
-      {rows.length === 0 && (
-        <p className="mb-2 text-sm text-slate-600">No {label.toLowerCase()}s yet.</p>
-      )}
+      {rows.length === 0 && <p className="field-hint mb-2">No {label.toLowerCase()}s yet.</p>}
 
       <ul className="space-y-2">
         {rows.map((row, index) => {
@@ -47,12 +45,15 @@ export function KeyValueEditor({
 
           return (
             <li key={index}>
-              <div className="flex items-center gap-2">
+              <div
+                className={`flex items-center gap-2 transition-opacity ${row.enabled ? '' : 'opacity-60'}`}
+              >
                 <input
                   type="checkbox"
                   checked={row.enabled}
                   onChange={(e) => update(index, { enabled: e.target.checked })}
                   aria-label={`Enable ${label.toLowerCase()} ${index + 1}`}
+                  className="size-4 shrink-0 accent-brand-600"
                 />
                 <input
                   value={row.key}
@@ -61,7 +62,7 @@ export function KeyValueEditor({
                   aria-label={`${label} name ${index + 1}`}
                   aria-invalid={hasError}
                   spellCheck={false}
-                  className="w-1/3 rounded border border-slate-300 px-2 py-1 font-mono text-sm"
+                  className="input input-mono input-sm w-1/3"
                 />
                 <input
                   value={row.value}
@@ -70,13 +71,13 @@ export function KeyValueEditor({
                   aria-label={`${label} value ${index + 1}`}
                   aria-invalid={hasError}
                   spellCheck={false}
-                  className="flex-1 rounded border border-slate-300 px-2 py-1 font-mono text-sm"
+                  className="input input-mono input-sm flex-1"
                 />
                 <button
                   type="button"
                   onClick={() => onChange(rows.filter((_, i) => i !== index))}
                   aria-label={`Remove ${label.toLowerCase()} ${index + 1}`}
-                  className="rounded border border-slate-300 px-2 py-1 text-sm"
+                  className="btn btn-secondary btn-sm"
                 >
                   ✕
                 </button>
@@ -84,7 +85,7 @@ export function KeyValueEditor({
               {messages.map((message) => (
                 <p
                   key={message.text}
-                  className={`ml-6 mt-1 text-xs ${message.kind === 'Error' ? 'text-red-700' : 'text-amber-700'}`}
+                  className={`ml-6 mt-1 text-xs ${message.kind === 'Error' ? 'text-danger' : 'text-warning'}`}
                 >
                   {message.kind}: {message.text}
                 </p>
@@ -98,12 +99,12 @@ export function KeyValueEditor({
         type="button"
         onClick={() => onChange([...rows, { key: '', value: '', enabled: true }])}
         disabled={rows.length >= MAX_ROWS}
-        className="mt-3 rounded border border-slate-300 px-3 py-1 text-sm disabled:opacity-50"
+        className="btn btn-secondary btn-sm mt-3"
       >
         Add {label.toLowerCase()}
       </button>
       {rows.length >= MAX_ROWS && (
-        <p className="mt-1 text-xs text-slate-600">At most {MAX_ROWS} rows.</p>
+        <p className="field-hint mt-1 text-xs">At most {MAX_ROWS} rows.</p>
       )}
     </div>
   );
