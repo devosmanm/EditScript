@@ -4,7 +4,13 @@ import { createApp } from '../app.js';
 import { env } from '../config/env.js';
 import { prisma } from '../infrastructure/database/prisma.js';
 
-export const TEST_EMAIL_DOMAIN = '@example.test';
+// Every `vitest run` gets its own ID (see vitest.config.ts). It is part of every test email, so
+// cleanup can delete exactly the records this run created and never touch anything else.
+export const TEST_RUN_ID = process.env['TEST_RUN_ID'] ?? '';
+if (!/^[a-f0-9]{8}$/.test(TEST_RUN_ID)) {
+  throw new Error('TEST_RUN_ID is missing. Run the tests through vitest so it is set.');
+}
+export const TEST_EMAIL_DOMAIN = `@run-${TEST_RUN_ID}.example.test`;
 export const TEST_PASSWORD = 'correct-horse-battery-staple';
 export const APP_ORIGIN = env.APP_ORIGIN;
 
@@ -73,7 +79,11 @@ export async function createRequest(
   };
 }
 
-/** Removes every user created by tests, plus their workspaces, memberships and sessions. */
+/**
+ * Removes the users created by THIS test run (matched by the run ID in their email), plus their
+ * workspaces and everything inside them. It never truncates tables and never touches records
+ * from other runs or real development data.
+ */
 export async function cleanupTestData(): Promise<void> {
   const users = await prisma.user.findMany({
     where: { email: { endsWith: TEST_EMAIL_DOMAIN } },

@@ -656,7 +656,7 @@ All routes are versioned under `/api/v1` to allow future evolution.
 | POST | /api/v1/requests/:id/assertions | Create/update assertions |
 | POST | /api/v1/requests/:id/test | Execute request and evaluate assertions |
 
-These are proposed routes, not implemented endpoints. Every route needs a Zod input schema, authorization rule, response DTO and tests before implementation.
+Resource routes (collections, folders, requests, and later environments, documentation and history) are nested under `/api/v1/workspaces/:workspaceId/` (accepted 2026-11-27; the table above shows the short form). These are proposed routes, not all implemented endpoints. Every route needs a Zod input schema, authorization rule, response DTO and tests before implementation.
 
 ### 13.1 API response convention
 

@@ -3,6 +3,8 @@ import type { RequestFormValues, SavedRequest } from '../types';
 
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/requests`;
 
+const descriptionForServer = (text: string) => (text.trim() === '' ? null : text);
+
 export const fetchRequest = (workspaceId: string, requestId: string) =>
   apiGet<SavedRequest>(`${base(workspaceId)}/${requestId}`);
 
@@ -16,7 +18,8 @@ export const createRequest = (
     name: values.name,
     method: values.method,
     urlTemplate: values.urlTemplate,
-    description: values.description.trim() === '' ? null : values.description,
+    description: descriptionForServer(values.description),
+    config: values.config,
   });
 
 /** Sends only the fields that changed, so unrelated saved settings are never overwritten. */
@@ -28,7 +31,7 @@ export const updateRequest = (
   apiPatch<SavedRequest>(`${base(workspaceId)}/${requestId}`, {
     ...changes,
     ...(changes.description !== undefined
-      ? { description: changes.description.trim() === '' ? null : changes.description }
+      ? { description: descriptionForServer(changes.description) }
       : {}),
   });
 

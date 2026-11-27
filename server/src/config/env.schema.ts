@@ -9,8 +9,10 @@ export const envSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   /** Max simultaneous database connections for this process. Poolers limit total connections. */
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(20).default(5),
-  /** Absolute session lifetime. Sessions do not slide (proposed default; see docs/tasks.md). */
+  /** Absolute session lifetime. A session always ends after this, however active the user is. */
   SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  /** A session also ends after this long with no requests (accepted decision: 30 minutes). */
+  SESSION_IDLE_MINUTES: z.coerce.number().int().min(1).max(1440).default(30),
   /** Max login/register attempts per IP per 15 minutes. */
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
 });

@@ -37,6 +37,8 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, next) 
   } else if (isMissingRecordError(err)) {
     // A record vanished between the check and the write (for example a concurrent delete).
     appError = new AppError(404, 'NOT_FOUND', 'Resource not found.');
+  } else if (isTooLargeError(err)) {
+    appError = new AppError(413, 'PAYLOAD_TOO_LARGE', 'The request body is too large.');
   } else if (isBodyParserError(err)) {
     appError = new AppError(400, 'VALIDATION_ERROR', 'The request body is invalid.');
   } else {
@@ -60,6 +62,12 @@ function isMissingRecordError(err: unknown): boolean {
   return (
     err instanceof Prisma.PrismaClientKnownRequestError &&
     (err.code === 'P2025' || err.code === 'P2003')
+  );
+}
+
+function isTooLargeError(err: unknown): boolean {
+  return (
+    typeof err === 'object' && err !== null && 'type' in err && err.type === 'entity.too.large'
   );
 }
 

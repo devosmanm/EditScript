@@ -13,7 +13,6 @@ import { MAX_FOLDER_DEPTH } from './collections.constants.js';
 let user: TestUser;
 
 beforeAll(async () => {
-  await cleanupTestData();
   user = await registerWithWorkspace();
 });
 afterAll(cleanupTestData);

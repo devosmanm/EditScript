@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiError, mockApi, renderApp, SESSION } from '../../test/render-app';
+import type { CollectionNode } from '../collections';
 import type { SavedRequest } from './types';
 
 afterEach(() => {
@@ -19,14 +20,55 @@ const saved: SavedRequest = {
   method: 'GET',
   urlTemplate: '{{baseUrl}}/users',
   description: 'Returns all users',
-  config: { queryParams: [], headers: [], body: { type: 'none' } },
+  config: {
+    queryParams: [{ key: 'page', value: '1', enabled: true }],
+    headers: [{ key: 'Accept', value: 'application/json', enabled: true }],
+    body: { type: 'none' },
+  },
   sortOrder: 0,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
-describe('request editor', () => {
-  it('creates a request in the chosen collection and then shows it', async () => {
+const tree: CollectionNode[] = [
+  {
+    id: 'c1',
+    name: 'Users API',
+    description: null,
+    sortOrder: 0,
+    folders: [],
+    requests: [
+      { id: 'r1', name: 'List users', method: 'GET', sortOrder: 0 },
+      { id: 'r9', name: 'Other request', method: 'POST', sortOrder: 1 },
+    ],
+  },
+];
+
+/** A fake API where PATCH updates the stored request, like the real server does. */
+function editableRequest(start: SavedRequest = saved) {
+  let current = start;
+  const mocks = mockApi({
+    ...ME,
+    'GET /api/v1/workspaces/w1/collections': { body: { data: tree } },
+    [`GET ${WS}/requests/r1`]: () => ({ body: { data: current } }),
+    [`PATCH ${WS}/requests/r1`]: ({ body }) => {
+      current = { ...current, ...(body as object), updatedAt: '2026-02-02T00:00:00.000Z' };
+      return { body: { data: current } };
+    },
+    [`GET ${WS}/requests/r9`]: {
+      body: { data: { ...saved, id: 'r9', name: 'Other request', method: 'POST' } },
+    },
+  });
+  return mocks;
+}
+
+const openTab = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }));
+const saveButton = () => screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+const patchBody = (calls: { method: string; body: unknown }[]) =>
+  calls.find((c) => c.method === 'PATCH')?.body as Record<string, unknown> | undefined;
+
+describe('request editor: create, reopen, edit', () => {
+  it('creates a request, sends the full configuration, then shows it without a prompt', async () => {
     const { calls } = mockApi({
       ...ME,
       [`POST ${WS}/requests`]: { status: 201, body: { data: saved } },
@@ -39,15 +81,15 @@ describe('request editor', () => {
     fireEvent.change(screen.getByLabelText('URL'), { target: { value: '{{baseUrl}}/users' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create request' }));
 
-    // After saving, the page navigates from "New request" to the saved request.
     expect(await screen.findByRole('heading', { name: 'Request' })).toBeTruthy();
-    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('List users');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
       collectionId: 'c1',
       folderId: 'f1',
       name: 'List users',
       method: 'POST',
       urlTemplate: '{{baseUrl}}/users',
+      config: { queryParams: [], headers: [], body: { type: 'none' } },
     });
   });
 
@@ -57,8 +99,8 @@ describe('request editor', () => {
     expect(await screen.findByText(/Choose a collection first/)).toBeTruthy();
   });
 
-  it('reopens a saved request with its saved values', async () => {
-    mockApi({ ...ME, [`GET ${WS}/requests/r1`]: { body: { data: saved } } });
+  it('reopens a saved request with every saved setting', async () => {
+    editableRequest();
     renderApp('/requests/r1');
 
     expect(((await screen.findByLabelText('Name')) as HTMLInputElement).value).toBe('List users');
@@ -67,34 +109,263 @@ describe('request editor', () => {
     expect((screen.getByLabelText('Description') as HTMLTextAreaElement).value).toBe(
       'Returns all users',
     );
+    expect((screen.getByLabelText('Parameter name 1') as HTMLInputElement).value).toBe('page');
+    openTab(/Headers/);
+    expect((screen.getByLabelText('Header value 1') as HTMLInputElement).value).toBe(
+      'application/json',
+    );
   });
 
   it('flags unsaved changes, saves only what changed, then clears the flag', async () => {
-    let current = saved;
-    const { calls } = mockApi({
-      ...ME,
-      [`GET ${WS}/requests/r1`]: () => ({ body: { data: current } }),
-      [`PATCH ${WS}/requests/r1`]: ({ body }) => {
-        current = { ...current, ...(body as object), updatedAt: '2026-02-02T00:00:00.000Z' };
-        return { body: { data: current } };
-      },
-    });
+    const { calls } = editableRequest();
     renderApp('/requests/r1');
 
-    const save = (await screen.findByRole('button', { name: 'Save' })) as HTMLButtonElement;
-    expect(save.disabled).toBe(true); // nothing to save yet
+    await screen.findByLabelText('Name');
+    expect(saveButton().disabled).toBe(true);
     expect(screen.queryByText(/Unsaved changes/)).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'List all users' } });
     expect(screen.getByText(/Unsaved changes/)).toBeTruthy();
-    expect(save.disabled).toBe(false);
+    expect(saveButton().disabled).toBe(false);
 
-    fireEvent.click(save);
+    fireEvent.click(saveButton());
     await waitFor(() => expect(screen.queryByText(/Unsaved changes/)).toBeNull());
-    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ name: 'List all users' });
-    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('List all users');
+    expect(patchBody(calls)).toEqual({ name: 'List all users' });
   });
 
+  it('shows an environment selector that is not usable yet', async () => {
+    editableRequest();
+    renderApp('/requests/r1');
+    const env = (await screen.findByLabelText('Environment')) as HTMLSelectElement;
+    expect(env.disabled).toBe(true);
+  });
+});
+
+describe('request editor: params and headers', () => {
+  it('adds a parameter, switches it off, and saves it without losing it', async () => {
+    const { calls } = editableRequest({ ...saved, config: { ...saved.config, queryParams: [] } });
+    renderApp('/requests/r1');
+    await screen.findByLabelText('Name');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add parameter' }));
+    fireEvent.change(screen.getByLabelText('Parameter name 1'), { target: { value: 'debug' } });
+    fireEvent.change(screen.getByLabelText('Parameter value 1'), { target: { value: '1' } });
+    fireEvent.click(screen.getByLabelText('Enable parameter 1'));
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(patchBody(calls)).toBeDefined());
+    expect(patchBody(calls)).toEqual({
+      config: {
+        queryParams: [{ key: 'debug', value: '1', enabled: false }],
+        headers: saved.config.headers,
+        body: { type: 'none' },
+      },
+    });
+  });
+
+  it('removes a header row', async () => {
+    const { calls } = editableRequest();
+    renderApp('/requests/r1');
+    await screen.findByLabelText('Name');
+    openTab(/Headers/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove header 1' }));
+    expect(screen.getByText('No headers yet.')).toBeTruthy();
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(patchBody(calls)).toBeDefined());
+    expect((patchBody(calls)?.['config'] as { headers: unknown[] }).headers).toEqual([]);
+  });
+
+  it('blocks saving for an illegal header name and explains why, on the row', async () => {
+    editableRequest();
+    renderApp('/requests/r1');
+    await screen.findByLabelText('Name');
+    openTab(/Headers/);
+
+    fireEvent.change(screen.getByLabelText('Header name 1'), { target: { value: 'Bad Header' } });
+    expect(screen.getByText(/Header names can only contain/)).toBeTruthy();
+    expect(screen.getByText('Fix 1 problem to save.')).toBeTruthy();
+    expect(saveButton().disabled).toBe(true);
+    // The tab itself shows there is a problem, even when another tab is open.
+    openTab(/Params/);
+    expect(
+      within(screen.getByRole('tab', { name: /Headers/ })).getByText('has problems'),
+    ).toBeTruthy();
+
+    openTab(/Headers/);
+    fireEvent.change(screen.getByLabelText('Header name 1'), {
+      target: { value: 'Accept-Language' },
+    });
+    expect(saveButton().disabled).toBe(false);
+  });
+
+  it('puts a server message on the exact row and hides it once the user edits', async () => {
+    editableRequest();
+    mockApi({
+      ...ME,
+      'GET /api/v1/workspaces/w1/collections': { body: { data: tree } },
+      [`GET ${WS}/requests/r1`]: { body: { data: saved } },
+      [`PATCH ${WS}/requests/r1`]: apiError(400, 'VALIDATION_ERROR', 'The request is invalid.', [
+        { field: 'config.headers.0.value', message: 'Use a variable such as {{apiToken}}.' },
+      ]),
+    });
+    renderApp('/requests/r1');
+    await screen.findByLabelText('Name');
+    openTab(/Headers/);
+
+    fireEvent.change(screen.getByLabelText('Header name 1'), { target: { value: 'X-API-Key' } });
+    fireEvent.change(screen.getByLabelText('Header value 1'), { target: { value: 'real-key' } });
+    fireEvent.click(saveButton());
+
+    expect(await screen.findByText(/Use a variable such as/)).toBeTruthy();
+    expect(screen.getByLabelText('Header value 1').getAttribute('aria-invalid')).toBe('true');
+
+    fireEvent.change(screen.getByLabelText('Header value 1'), { target: { value: '{{apiKey}}' } });
+    expect(screen.queryByText(/Use a variable such as/)).toBeNull();
+  });
+});
+
+describe('request editor: body', () => {
+  it('lets JSON be unfinished, warns, and formats it once valid', async () => {
+    const { calls } = editableRequest();
+    renderApp('/requests/r1');
+    await screen.findByLabelText('Name');
+    openTab(/Body/);
+
+    fireEvent.click(screen.getByLabelText('JSON'));
+    const body = screen.getByLabelText('Body content') as HTMLTextAreaElement;
+    const format = screen.getByRole('button', { name: 'Format JSON' }) as HTMLButtonElement;
+    expect(format.disabled).toBe(true);
+
+    fireEvent.change(body, { target: { value: '{"a": ' } });
+    expect(screen.getByText(/Not valid JSON yet/)).toBeTruthy();
+    expect(saveButton().disabled).toBe(false); // a warning, not an error
+
+    fireEvent.change(body, { target: { value: '{"a":1,"b":[2,3]}' } });
+    expect(screen.getByText('Valid JSON')).toBeTruthy();
+    fireEvent.click(format);
+    expect(body.value).toBe('{\n  "a": 1,\n  "b": [\n    2,\n    3\n  ]\n}');
+
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(patchBody(calls)).toBeDefined());
+    expect(
+      (patchBody(calls)?.['config'] as { body: { type: string; content: string } }).body.type,
+    ).toBe('json');
+  });
+
+  it('keeps typed content when switching between JSON and text, but not for other types', async () => {
+    editableRequest();
+    renderApp('/requests/r1');
+    await screen.findByLabelText('Name');
+    openTab(/Body/);
+
+    fireEvent.click(screen.getByLabelText('JSON'));
+    fireEvent.change(screen.getByLabelText('Body content'), { target: { value: 'hello' } });
+    fireEvent.click(screen.getByLabelText('Text'));
+    expect((screen.getByLabelText('Body content') as HTMLTextAreaElement).value).toBe('hello');
+
+    fireEvent.click(screen.getByLabelText('Form (URL-encoded)'));
+    expect(screen.getByRole('button', { name: 'Add field' })).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('None'));
+    expect(screen.getByText('This request has no body.')).toBeTruthy();
+  });
+
+  it('edits form fields with the same row editor', async () => {
+    const { calls } = editableRequest();
+    renderApp('/requests/r1');
+    await screen.findByLabelText('Name');
+    openTab(/Body/);
+
+    fireEvent.click(screen.getByLabelText('Form (URL-encoded)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.change(screen.getByLabelText('Field name 1'), { target: { value: 'grant_type' } });
+    fireEvent.change(screen.getByLabelText('Field value 1'), { target: { value: 'client' } });
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(patchBody(calls)).toBeDefined());
+    expect((patchBody(calls)?.['config'] as { body: unknown }).body).toEqual({
+      type: 'form',
+      fields: [{ key: 'grant_type', value: 'client', enabled: true }],
+    });
+  });
+});
+
+describe('request editor: settings', () => {
+  it('validates the timeout and removes it when cleared', async () => {
+    const { calls } = editableRequest({
+      ...saved,
+      config: { ...saved.config, timeoutMs: 5000 },
+    });
+    renderApp('/requests/r1');
+    await screen.findByLabelText('Name');
+    openTab(/Settings/);
+
+    const timeout = screen.getByLabelText('Timeout (milliseconds)') as HTMLInputElement;
+    expect(timeout.value).toBe('5000');
+
+    fireEvent.change(timeout, { target: { value: '5' } });
+    expect(screen.getByText(/whole number of milliseconds from 100 to 60000/)).toBeTruthy();
+    expect(saveButton().disabled).toBe(true);
+
+    fireEvent.change(timeout, { target: { value: '' } });
+    expect(saveButton().disabled).toBe(false);
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(patchBody(calls)).toBeDefined());
+    expect(patchBody(calls)?.['config']).toEqual({
+      queryParams: saved.config.queryParams,
+      headers: saved.config.headers,
+      body: { type: 'none' },
+    });
+  });
+});
+
+describe('request editor: unsaved changes prompt', () => {
+  it('asks before leaving with unsaved edits, and Keep editing stays', async () => {
+    editableRequest();
+    renderApp('/requests/r1');
+    await screen.findByLabelText('Name');
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Edited' } });
+    fireEvent.click(await screen.findByRole('link', { name: /Other request/ }));
+
+    const prompt = await screen.findByRole('alertdialog', { name: 'Unsaved changes' });
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Keep editing' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Edited');
+  });
+
+  it('leaves without saving when the user confirms', async () => {
+    editableRequest();
+    renderApp('/requests/r1');
+    await screen.findByLabelText('Name');
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Edited' } });
+    fireEvent.click(await screen.findByRole('link', { name: /Other request/ }));
+    const prompt = await screen.findByRole('alertdialog', { name: 'Unsaved changes' });
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Leave without saving' }));
+
+    await waitFor(() =>
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Other request'),
+    );
+  });
+
+  it('does not ask when nothing was changed', async () => {
+    editableRequest();
+    renderApp('/requests/r1');
+    await screen.findByLabelText('Name');
+
+    fireEvent.click(await screen.findByRole('link', { name: /Other request/ }));
+    await waitFor(() =>
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Other request'),
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});
+
+describe('request editor: other actions', () => {
   it('puts a rejected URL message next to the URL field and keeps what was typed', async () => {
     mockApi({
       ...ME,
@@ -108,14 +379,14 @@ describe('request editor', () => {
     fireEvent.change(await screen.findByLabelText('URL'), {
       target: { value: 'https://u:p@x.test' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(saveButton());
 
-    expect(await screen.findByText('Credentials in the URL are not allowed.')).toBeTruthy();
+    expect(await screen.findByText(/Credentials in the URL are not allowed/)).toBeTruthy();
     expect((screen.getByLabelText('URL') as HTMLInputElement).value).toBe('https://u:p@x.test');
     expect(screen.getByLabelText('URL').getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('deletes only after confirmation and returns to the dashboard', async () => {
+  it('deletes only after confirmation and returns to the dashboard without a prompt', async () => {
     const { calls } = mockApi({
       ...ME,
       [`GET ${WS}/requests/r1`]: { body: { data: saved } },
@@ -123,11 +394,13 @@ describe('request editor', () => {
     });
     renderApp('/requests/r1');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Edited' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
 
     expect(await screen.findByRole('heading', { name: 'Personal workspace' })).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(calls.some((c) => c.method === 'DELETE')).toBe(true);
   });
 
@@ -154,5 +427,21 @@ describe('request editor', () => {
     });
     renderApp('/requests/gone');
     expect(await screen.findByText('This request no longer exists.')).toBeTruthy();
+  });
+
+  it('reloading the page shows the same saved configuration (survives refresh)', async () => {
+    const { calls } = editableRequest();
+    const first = renderApp('/requests/r1');
+    await screen.findByLabelText('Name');
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Persisted' } });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+    await waitFor(() => expect(screen.queryByText(/Unsaved changes/)).toBeNull());
+
+    // A refresh drops all in-memory state; the new page load reads from the server again.
+    first.unmount();
+    renderApp('/requests/r1');
+    expect(((await screen.findByLabelText('Name')) as HTMLInputElement).value).toBe('Persisted');
+    expect((screen.getByLabelText('Parameter name 1') as HTMLInputElement).value).toBe('page');
   });
 });

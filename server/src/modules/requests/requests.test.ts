@@ -13,7 +13,6 @@ let user: TestUser;
 let collectionId: string;
 
 beforeAll(async () => {
-  await cleanupTestData();
   user = await registerWithWorkspace();
   collectionId = (await createCollection(user, 'Requests')).id;
 });
@@ -159,7 +158,7 @@ describe('saved requests: secrets are never stored in plain text', () => {
     const id = (await create({})).body.data.id as string;
     const res = await user.browser
       .patch(`${user.base}/requests/${id}`)
-      .send({ config: { headers: [{ key: 'Cookie', value: 'sid=abc', enabled: true }] } });
+      .send({ config: { headers: [{ key: 'X-Auth-Token', value: 'abc', enabled: true }] } });
     expect(res.status).toBe(400);
   });
 });
@@ -262,5 +261,51 @@ describe('saved requests: folders, moving and duplicating', () => {
     const inside = await prisma.savedRequest.findFirstOrThrow({ where: { collectionId: full.id } });
     const dup = await fresh.browser.post(`${fresh.base}/requests/${inside.id}/duplicate`);
     expect(dup.status).toBe(422);
+  });
+});
+
+describe('saved requests: accepted size limits and cookies', () => {
+  it('accepts a URL of exactly 8 KB and rejects one byte more', async () => {
+    const base = 'https://a.test/';
+    const ok = await create({ urlTemplate: base + 'a'.repeat(8192 - base.length) });
+    expect(ok.status).toBe(201);
+
+    const tooLong = await create({ urlTemplate: base + 'a'.repeat(8193 - base.length) });
+    expect(tooLong.status).toBe(400);
+    expect(tooLong.body.error.details[0].field).toBe('urlTemplate');
+  });
+
+  it('rejects a body over 5 MB with a clear field error', async () => {
+    const res = await create({
+      config: { body: { type: 'text', content: 'x'.repeat(5 * 1024 * 1024 + 1) } },
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0].field).toBe('config.body.content');
+  });
+
+  it('refuses a request larger than the 6 MB transport limit with 413', async () => {
+    const res = await create({
+      config: { body: { type: 'text', content: 'x'.repeat(6.5 * 1024 * 1024) } },
+    });
+    expect(res.status).toBe(413);
+    expect(res.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+
+  it('rejects more than 100 headers and a timeout above 60 seconds', async () => {
+    const headers = Array.from({ length: 101 }, (_, i) => ({
+      key: `X-H-${i}`,
+      value: 'v',
+      enabled: true,
+    }));
+    expect((await create({ config: { headers } })).status).toBe(400);
+    expect((await create({ config: { timeoutMs: 60_001 } })).status).toBe(400);
+  });
+
+  it('lets users send a manually configured Cookie header', async () => {
+    const res = await create({
+      config: { headers: [{ key: 'Cookie', value: 'theme=dark', enabled: true }] },
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.data.config.headers[0]).toMatchObject({ key: 'Cookie', value: 'theme=dark' });
   });
 });

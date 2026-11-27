@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { vi } from 'vitest';
-import { App } from '../app/App';
+import { appRoutes } from '../app/App';
 import { AppProviders } from '../app/providers';
 
 export type MockReply = { status?: number; body?: unknown };
@@ -51,9 +51,7 @@ export const SESSION = {
 export function renderApp(route = '/') {
   return render(
     <AppProviders>
-      <MemoryRouter initialEntries={[route]}>
-        <App />
-      </MemoryRouter>
+      <RouterProvider router={createMemoryRouter(appRoutes, { initialEntries: [route] })} />
     </AppProviders>,
   );
 }

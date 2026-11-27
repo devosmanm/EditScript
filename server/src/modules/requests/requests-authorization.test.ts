@@ -19,7 +19,6 @@ let aliceIds: { collection: string; folder: string; request: string };
 let bobIds: { collection: string; folder: string; request: string };
 
 beforeAll(async () => {
-  await cleanupTestData();
   alice = await registerWithWorkspace();
   bob = await registerWithWorkspace();
 

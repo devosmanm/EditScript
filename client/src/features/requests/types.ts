@@ -29,10 +29,13 @@ export type SavedRequest = {
   updatedAt: string;
 };
 
-/** The fields the Phase 2 editor can change. Headers, params and body come in Phase 3. */
+/** Everything the request builder can edit. */
 export type RequestFormValues = {
   name: string;
   method: HttpMethod;
   urlTemplate: string;
   description: string;
+  config: RequestConfig;
 };
+
+export const EMPTY_CONFIG: RequestConfig = { queryParams: [], headers: [], body: { type: 'none' } };

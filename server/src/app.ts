@@ -6,6 +6,7 @@ import { logger } from './infrastructure/logging/logger.js';
 import { requireTrustedOrigin } from './middleware/csrf-origin.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { requestId } from './middleware/request-id.js';
+import { JSON_LIMIT_AUTH, JSON_LIMIT_DEFAULT, JSON_LIMIT_REQUESTS } from './shared/limits.js';
 import { requireAuth } from './middleware/require-auth.js';
 import { requireWorkspace } from './middleware/require-workspace.js';
 import { authRouter } from './modules/auth/auth.routes.js';
@@ -37,19 +38,23 @@ export function createApp(): express.Express {
   app.use(helmet());
   app.use(cookieParser());
   app.use(requireTrustedOrigin);
-  app.use(express.json({ limit: '1mb' }));
-
   app.use('/api/v1/health', healthRouter);
-  app.use('/api/v1/auth', authRouter);
+  // JSON bodies are parsed per area with a limit that fits it, so an anonymous caller can never
+  // make the server read a large body (only a signed-in workspace member reaches the 6 MB limit).
+  app.use('/api/v1/auth', express.json({ limit: JSON_LIMIT_AUTH }), authRouter);
   app.use('/api/v1/workspaces', workspacesRouter);
 
   // Everything below belongs to one workspace. The URL's workspace ID is only a selector:
   // requireWorkspace accepts it only if the signed-in user is a member.
   const workspaceScoped = Router({ mergeParams: true });
   workspaceScoped.use(requireAuth, requireWorkspace);
-  workspaceScoped.use('/collections', collectionsRouter);
-  workspaceScoped.use('/folders', foldersRouter);
-  workspaceScoped.use('/requests', requestsRouter);
+  workspaceScoped.use(
+    '/collections',
+    express.json({ limit: JSON_LIMIT_DEFAULT }),
+    collectionsRouter,
+  );
+  workspaceScoped.use('/folders', express.json({ limit: JSON_LIMIT_DEFAULT }), foldersRouter);
+  workspaceScoped.use('/requests', express.json({ limit: JSON_LIMIT_REQUESTS }), requestsRouter);
   app.use('/api/v1/workspaces/:workspaceId', workspaceScoped);
 
   app.use(notFoundHandler);

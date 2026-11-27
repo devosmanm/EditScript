@@ -1,16 +1,23 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../../lib/api-client';
 import { RequestForm } from '../components/RequestForm';
 import { useRequest, useRequestActions } from '../hooks/useRequests';
-import type { RequestFormValues } from '../types';
+import { EMPTY_CONFIG, type RequestFormValues } from '../types';
 
-const BLANK: RequestFormValues = { name: '', method: 'GET', urlTemplate: '', description: '' };
+const BLANK: RequestFormValues = {
+  name: '',
+  method: 'GET',
+  urlTemplate: '',
+  description: '',
+  config: EMPTY_CONFIG,
+};
 
 export function NewRequestPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { create } = useRequestActions();
+  const leaveGuard = useRef({ allow: false });
   const collectionId = params.get('collectionId');
   const folderId = params.get('folderId');
 
@@ -29,10 +36,16 @@ export function NewRequestPage() {
         initial={BLANK}
         saving={create.isPending}
         error={create.error}
+        leaveGuard={leaveGuard}
         onSave={(values) =>
           create.mutate(
             { target: { collectionId, folderId }, values },
-            { onSuccess: (saved) => void navigate(`/requests/${saved.id}`, { replace: true }) },
+            {
+              onSuccess: (saved) => {
+                leaveGuard.current.allow = true; // saved: leaving is intended, do not prompt
+                void navigate(`/requests/${saved.id}`, { replace: true });
+              },
+            },
           )
         }
       />
@@ -46,6 +59,7 @@ export function EditRequestPage() {
   const { data, isPending, error, refetch } = useRequest(requestId);
   const { update, remove, duplicate } = useRequestActions();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const leaveGuard = useRef({ allow: false });
 
   if (isPending)
     return (
@@ -79,6 +93,7 @@ export function EditRequestPage() {
     method: data.method,
     urlTemplate: data.urlTemplate,
     description: data.description ?? '',
+    config: data.config,
   };
 
   const mutationError = update.error ?? duplicate.error ?? remove.error;
@@ -92,6 +107,7 @@ export function EditRequestPage() {
         initial={saved}
         saving={update.isPending}
         error={mutationError}
+        leaveGuard={leaveGuard}
         onSave={(_values, changes) => update.mutate({ id: data.id, changes })}
         actions={
           confirmingDelete ? (
@@ -105,7 +121,12 @@ export function EditRequestPage() {
                 type="button"
                 disabled={remove.isPending}
                 onClick={() =>
-                  remove.mutate(data.id, { onSuccess: () => void navigate('/', { replace: true }) })
+                  remove.mutate(data.id, {
+                    onSuccess: () => {
+                      leaveGuard.current.allow = true; // deleted: its unsaved edits no longer matter
+                      void navigate('/', { replace: true });
+                    },
+                  })
                 }
                 className="rounded bg-red-700 px-3 py-1 text-white disabled:opacity-50"
               >

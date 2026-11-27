@@ -1,0 +1,21 @@
+// Initial numeric limits (accepted decision, 2026-11-27). One place, so the saved-request rules
+// and the future execution engine cannot drift apart. These are proposed MVP thresholds, not
+// measured guarantees.
+export const MAX_URL_LENGTH = 8 * 1024; // 8 KB
+export const MAX_REQUEST_BODY_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_HEADERS = 100;
+export const MAX_QUERY_PARAMS = 100;
+
+// Used by the execution engine (Phase 4). The engine must enforce them even when the front end
+// sends different values.
+export const MAX_RESPONSE_BYTES = 10 * 1024 * 1024; // 10 MB after decompression
+export const DEFAULT_TIMEOUT_MS = 30_000;
+export const MAX_TIMEOUT_MS = 60_000;
+export const MAX_REDIRECTS = 3;
+export const MAX_CONCURRENT_EXECUTIONS_PER_USER = 5;
+
+// Per-route JSON body limits for our own API (bytes of JSON text, not decoded content).
+export const JSON_LIMIT_AUTH = '10kb';
+export const JSON_LIMIT_DEFAULT = '100kb';
+// A saved request may hold a 5 MB body, and JSON escaping adds a little overhead.
+export const JSON_LIMIT_REQUESTS = '6mb';

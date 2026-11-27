@@ -1,7 +1,7 @@
 **File:** `tasks.md`
 **Document type:** Project backlog and progress tracker
 **Version:** 1.0
-**Status:** Phases 0, 1 and 2 implemented and verified locally; Phase 3 (request builder) not started
+**Status:** Phases 0 to 3 implemented and verified; Phase 4 (secure execution engine) not started
 **Last updated:** 2026-11-26
 
 # 1. Current project status
@@ -94,12 +94,12 @@ Goal: establish the documents and coding standards that will guide implementatio
 
 ## P4 — Phase 3: Request builder
 
-- [ ]  Implement method and URL controls.
-- [ ]  Implement query parameter and header editors.
-- [ ]  Implement JSON/raw request body editor.
-- [ ]  Implement client-side validation and unsaved-change handling.
-- [ ]  Add environment selector placeholder/state.
-- [ ]  Verify saved request configuration survives refresh.
+- [x]  Implement method and URL controls.
+- [x]  Implement query parameter and header editors.
+- [x]  Implement JSON/raw request body editor.
+- [x]  Implement client-side validation and unsaved-change handling.
+- [x]  Add environment selector placeholder/state. (A disabled "No environment" selector; real environments come in a later phase.)
+- [x]  Verify saved request configuration survives refresh.
 
 ## P5 — Phase 4: Secure execution engine
 
@@ -156,6 +156,7 @@ Goal: establish the documents and coding standards that will guide implementatio
 | Date | Update |
 | --- | --- |
 | 2026-11-26 | Organized project requirements and architecture documentation; added coding rules, design direction, task tracker and project memory. |
+| 2026-11-27 | The user accepted the 12 pending decisions and set the test-data rules (section 14). Applied to code: idle session expiry, session rotation, 8 KB URL, 5 MB body, per-route body limits, Cookie headers allowed, run-scoped test cleanup. Phase 3 (request builder) built and verified (section 15). |
 | 2026-11-27 | Phase 1 front end (login/register/sign-out screens) and Phase 2 (collections, folders, saved requests) built and verified (see sections 12 and 13). |
 | 2026-11-27 | Phase 1 built and verified (see sections 10 and 11). |
 | 2026-11-27 | Phase 0 built and verified (see section 8). Accepted review decision 1: auth, sessions and workspace are Phase 1 prerequisites (PRD milestones updated). `controller` renamed to `handler` in rules.md. |
@@ -261,3 +262,45 @@ Nothing here blocks progress. Each is easy to change.
 | 12 | Test database | Tests use the hosted dev database. Each query has real network latency, so the full server suite takes several minutes, and one run had a network stall. A local Docker Postgres would be much faster. CI already uses a container. | Install Docker Desktop |
 
 Known advisory: `npm audit` reports 3 high-severity findings, all from `effect` inside the Prisma CLI (dev tool only, not in the running server). The suggested fix would downgrade Prisma to an old major version, so it was not applied. Revisit when Prisma 8 is stable.
+
+## 14. Accepted decisions — 2026-11-27 (supersede the PROPOSED items where they overlap)
+
+The user answered the 12 pending decisions. Status shows what the code does today.
+
+| # | Decision | Status |
+| --- | --- | --- |
+| 1 | Nested routes under `/api/v1/workspaces/:workspaceId/...`; membership verified on every call | Implemented |
+| 2 | Authentication and workspace ownership are Phase 1 prerequisites | Implemented |
+| 3 | Backend-enforced authorization; two-user tests | Implemented (28 cross-user cases) |
+| 4 | Strict SSRF protection in the execution engine; execution stays disabled until security tests pass | Phase 4, not built |
+| 5 | OpenAPI JSON document is the source of truth; no separate endpoint table; OpenAPI 3.1 | Later phase |
+| 6 | Declarative assertions attached to saved requests; no TestSuite in the MVP | Later phase |
+| 7 | No persistent cookie jar. Users may send manually configured Cookie headers; show response cookies safely; redact cookie values in logs and history | Cookie header allowed now. Response cookies and history redaction come with Phases 4 to 5 |
+| 8 | Deleting a collection removes its folders and requests; deleting a folder removes subfolders and requests; deleting a request removes only itself; workspace deletion needs confirmation; history retention is configurable later | Collection, folder and request deletion implemented. Workspace deletion and history retention not built |
+| 9 | Sessions: 30-minute idle expiry, 7-day absolute expiry, HttpOnly, Secure in production, SameSite Lax, CSRF protection, rotation on login, logout invalidates | Implemented (CSRF uses the Origin check) |
+| 10 | Limits: request body 5 MB, response 10 MB decompressed, default timeout 30 s, max 60 s, 3 redirects, 5 concurrent executions per user, 100 headers, URL 8 KB, CRUD p95 under 300 ms | URL, body, headers and timeout applied to saved requests. The rest are recorded in `server/src/shared/limits.ts` for Phase 4. The 300 ms target has **not been measured** |
+| 11 | No separate egress proxy in the MVP, but application-level SSRF protection is still required; review before public launch | Deferred |
+| 12 | OpenAPI import shows a preview and needs confirmation; never silently overwrite; keep the previous document if import fails | Later phase |
+
+**Test and database rules (explicit user instruction):** use the existing hosted PostgreSQL for development and automated tests; do not install Docker or local PostgreSQL; do not create another database; tag test records with a unique test-run identifier; clean up only the current run's records; never truncate tables, reset the database or delete existing development data; keep Prisma and the stack unchanged; review and clean test data separately before public launch.
+
+Implemented: each `vitest run` gets an 8-character run ID, every test user's email ends in `@run-<id>.example.test`, and cleanup deletes only that domain. The old start-of-file wipe was removed. If a run crashes, its records stay until reviewed.
+
+Open question: CI still uses a throwaway Postgres container on GitHub's runner (nothing is installed or created on your side, and it passed). Switching CI to the hosted database would need a GitHub secret and would write test rows from every push. Not changed.
+
+Changes to the earlier PROPOSED table (section 13): #1 accepted; #4 accepted (decision 8); #7 amended (Cookie headers are allowed; other sensitive headers, sensitive query parameters and URL credentials must still use a {{variable}}; saved Cookie values are stored unencrypted); #10 done in Phase 3; #12 replaced by the test-data rules above. Still open: #2 duplicate names, #3 the count limits (50 collections, 200 folders, 500 requests, depth 5), #5 moving rules, #6 ordering, #8 request config shape, #9 same-collection integrity method, #11 account features (password reset, email verification, account deletion).
+
+## 15. Phase 3 verification — 2026-11-27
+
+Result: format, lint, type-check, production build, 160 server tests (against the real dev database, 394 seconds) and 48 client tests all pass. The dev database tables were empty afterwards, so the run-scoped cleanup works.
+
+**Known intermittent problem:** the server test `requests.test.ts > deletes a request` hung in 2 of 5 full runs (once for about 5 minutes, once until the 30-second test timeout). It passed every time it was run alone or in a smaller group, and the last full run passed. The 5-minute length matches an operating-system network timeout, so the likely cause is a database connection dying silently. Nothing proves that. As a precaution the database pool now has connection (15 s) and query (25 s) timeouts and TCP keep-alive, so a dead connection should fail in seconds instead of hanging. If the stall returns, treat it as unresolved and investigate.
+
+- Client: 48 tests (validation rules, both row editors, JSON/text/form body editor with Format JSON, timeout, server messages on the exact row, unsaved-changes prompt, create/edit/delete/duplicate, reload shows saved configuration). Stable across three runs. Lint, format, type-check and build pass.
+- Router changed to a data router (route table in `client/src/app/App.tsx`) so the unsaved-changes prompt can block in-app navigation.
+
+**Not verified:**
+
+- No real-browser click-through, and no keyboard-only or screen-reader testing of tabs and row editors. Tabs do not yet support arrow-key navigation.
+- Sending requests is Phase 4; the editor does not send anything.
+- CRUD p95 latency is not measured.

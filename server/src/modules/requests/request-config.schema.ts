@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import {
+  MAX_HEADERS,
+  MAX_QUERY_PARAMS,
+  MAX_REQUEST_BODY_BYTES,
+  MAX_TIMEOUT_MS,
+} from '../../shared/limits.js';
+import {
   isLiteralSecretValue,
   isSensitiveHeaderName,
   isSensitiveQueryName,
@@ -16,9 +22,12 @@ const keyValueSchema = z.strictObject({
 // Only body types that are implemented are accepted. Multipart comes later.
 const bodySchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('none') }),
-  z.strictObject({ type: z.literal('json'), content: z.string().max(100_000) }),
-  z.strictObject({ type: z.literal('text'), content: z.string().max(100_000) }),
-  z.strictObject({ type: z.literal('form'), fields: z.array(keyValueSchema).max(100) }),
+  z.strictObject({ type: z.literal('json'), content: z.string().max(MAX_REQUEST_BODY_BYTES) }),
+  z.strictObject({ type: z.literal('text'), content: z.string().max(MAX_REQUEST_BODY_BYTES) }),
+  z.strictObject({
+    type: z.literal('form'),
+    fields: z.array(keyValueSchema).max(MAX_QUERY_PARAMS),
+  }),
 ]);
 
 /**
@@ -27,10 +36,10 @@ const bodySchema = z.discriminatedUnion('type', [
  */
 export const requestConfigSchema = z
   .strictObject({
-    queryParams: z.array(keyValueSchema).max(100).default([]),
-    headers: z.array(keyValueSchema).max(100).default([]),
+    queryParams: z.array(keyValueSchema).max(MAX_QUERY_PARAMS).default([]),
+    headers: z.array(keyValueSchema).max(MAX_HEADERS).default([]),
     body: bodySchema.default({ type: 'none' }),
-    timeoutMs: z.number().int().min(100).max(60_000).optional(),
+    timeoutMs: z.number().int().min(100).max(MAX_TIMEOUT_MS).optional(),
   })
   .superRefine((config, ctx) => {
     config.headers.forEach((header, index) => {

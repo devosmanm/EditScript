@@ -15,7 +15,6 @@ import { MAX_COLLECTIONS_PER_WORKSPACE } from './collections.constants.js';
 let user: TestUser;
 
 beforeAll(async () => {
-  await cleanupTestData();
   user = await registerWithWorkspace();
 });
 afterAll(cleanupTestData);
@@ -140,5 +139,14 @@ describe('collections', () => {
       .set('Cookie', 'devapi_sid=whatever')
       .send({ name: 'X' });
     expect(noOrigin.status).toBe(403);
+  });
+});
+
+describe('collections: body size limit', () => {
+  it('refuses a body over 100 KB for ordinary resources', async () => {
+    const res = await user.browser
+      .post(`${user.base}/collections`)
+      .send({ name: 'x', description: 'y'.repeat(150_000) });
+    expect(res.status).toBe(413);
   });
 });

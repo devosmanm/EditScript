@@ -13,6 +13,7 @@ describe('parseEnv', () => {
     expect(env.NODE_ENV).toBe('development');
     expect(env.LOG_LEVEL).toBe('info');
     expect(env.SESSION_TTL_DAYS).toBe(7);
+    expect(env.SESSION_IDLE_MINUTES).toBe(30);
     expect(env.AUTH_RATE_LIMIT_MAX).toBe(10);
   });
 

@@ -5,6 +5,7 @@ import {
   requestConfigSchema,
   SECRET_HINT,
 } from './request-config.schema.js';
+import { MAX_URL_LENGTH } from '../../shared/limits.js';
 import { findPlainSecretInUrl } from './sensitive-values.js';
 
 export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const;
@@ -12,7 +13,7 @@ const methodSchema = z.enum(HTTP_METHODS);
 
 const urlTemplateSchema = z
   .string()
-  .max(2048)
+  .max(MAX_URL_LENGTH)
   .superRefine((url, ctx) => {
     const problem = findPlainSecretInUrl(url);
     if (problem?.kind === 'credentials') {

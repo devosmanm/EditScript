@@ -2,13 +2,16 @@
 // (a later phase). Instead, credentials are written as a variable reference such as
 // {{apiToken}}, and the real value lives in an environment secret.
 //
+// Cookie headers are deliberately NOT checked: users may send manually configured Cookie headers
+// (accepted decision, 2026-11-27). Values typed there are stored as written, so prefer a
+// {{variable}} for real session cookies.
+//
 // This is a guardrail for obvious mistakes, not a secret scanner: it checks header names,
 // query-parameter names and URL credentials. It cannot find secrets inside a request body.
 
 const SENSITIVE_HEADER_NAMES = new Set([
   'authorization',
   'proxy-authorization',
-  'cookie',
   'x-api-key',
   'x-auth-token',
   'x-access-token',

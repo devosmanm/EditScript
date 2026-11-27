@@ -29,7 +29,7 @@ describe('health module', () => {
 
   it('returns a safe validation error for malformed JSON bodies', async () => {
     const res = await request(app)
-      .post('/api/v1/health/live')
+      .post('/api/v1/auth/login')
       .set('Origin', 'http://localhost:5173')
       .set('Content-Type', 'application/json')
       .send('{"broken":');

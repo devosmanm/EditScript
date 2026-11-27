@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { prisma } from '../../infrastructure/database/prisma.js';
 import {
   app,
@@ -20,7 +20,6 @@ function sessionCookieValue(res: request.Response): string {
   return decodeURIComponent(header.split(';')[0]!.slice('devapi_sid='.length));
 }
 
-beforeAll(cleanupTestData);
 afterAll(async () => {
   await cleanupTestData();
   await prisma.$disconnect();
@@ -231,5 +230,90 @@ describe('CSRF origin check', () => {
     expect(ok.status).toBe(204);
     const read = await request(app).get('/api/v1/health/live');
     expect(read.status).toBe(200);
+  });
+});
+
+describe('idle expiry (30 minutes) and session rotation', () => {
+  const MINUTE = 60 * 1000;
+
+  it('ends a session that has been idle longer than the idle limit', async () => {
+    const { browser, userId } = await registerUser();
+    await prisma.session.updateMany({
+      where: { userId },
+      data: { lastSeenAt: new Date(Date.now() - 31 * MINUTE) },
+    });
+
+    expect((await browser.get('/api/v1/auth/me')).status).toBe(401);
+    expect(await prisma.session.count({ where: { userId } })).toBe(0);
+  });
+
+  it('keeps a recently active session alive and refreshes its last-seen time', async () => {
+    const { browser, userId } = await registerUser();
+    const fiveMinutesAgo = new Date(Date.now() - 5 * MINUTE);
+    await prisma.session.updateMany({ where: { userId }, data: { lastSeenAt: fiveMinutesAgo } });
+
+    expect((await browser.get('/api/v1/auth/me')).status).toBe(200);
+    const session = await prisma.session.findFirstOrThrow({ where: { userId } });
+    expect(session.lastSeenAt.getTime()).toBeGreaterThan(Date.now() - MINUTE);
+  });
+
+  it('does not write to the database on every request', async () => {
+    const { browser, userId } = await registerUser();
+    const tenSecondsAgo = new Date(Date.now() - 10 * 1000);
+    await prisma.session.updateMany({ where: { userId }, data: { lastSeenAt: tenSecondsAgo } });
+
+    expect((await browser.get('/api/v1/auth/me')).status).toBe(200);
+    const session = await prisma.session.findFirstOrThrow({ where: { userId } });
+    expect(session.lastSeenAt.getTime()).toBe(tenSecondsAgo.getTime());
+  });
+
+  it('removes idle sessions of the same user when they sign in again', async () => {
+    const { email, userId } = await registerUser();
+    await prisma.session.updateMany({
+      where: { userId },
+      data: { lastSeenAt: new Date(Date.now() - 45 * MINUTE) },
+    });
+    await newBrowser().post('/api/v1/auth/login').send({ email, password: TEST_PASSWORD });
+    expect(await prisma.session.count({ where: { userId } })).toBe(1);
+  });
+
+  it('ends the old session when the same browser signs in again (rotation)', async () => {
+    const browser = newBrowser();
+    const email = uniqueEmail();
+    const reg = await browser
+      .post('/api/v1/auth/register')
+      .send({ email, password: TEST_PASSWORD });
+    const oldCookie = `devapi_sid=${encodeURIComponent(sessionCookieValue(reg))}`;
+
+    const login = await browser.post('/api/v1/auth/login').send({ email, password: TEST_PASSWORD });
+    expect(login.status).toBe(200);
+    expect(`devapi_sid=${encodeURIComponent(sessionCookieValue(login))}`).not.toBe(oldCookie);
+
+    expect((await request(app).get('/api/v1/auth/me').set('Cookie', oldCookie)).status).toBe(401);
+    expect((await browser.get('/api/v1/auth/me')).status).toBe(200);
+  });
+
+  it('also rotates when a signed-in browser registers a different account', async () => {
+    const browser = newBrowser();
+    const first = await browser
+      .post('/api/v1/auth/register')
+      .send({ email: uniqueEmail(), password: TEST_PASSWORD });
+    const oldCookie = `devapi_sid=${encodeURIComponent(sessionCookieValue(first))}`;
+
+    const second = await browser
+      .post('/api/v1/auth/register')
+      .send({ email: uniqueEmail(), password: TEST_PASSWORD });
+    expect(second.status).toBe(201);
+    expect((await request(app).get('/api/v1/auth/me').set('Cookie', oldCookie)).status).toBe(401);
+  });
+});
+
+describe('request body size limits', () => {
+  it('rejects an oversized sign-in body before parsing it', async () => {
+    const res = await newBrowser()
+      .post('/api/v1/auth/login')
+      .send({ email: uniqueEmail(), password: 'x'.repeat(20_000) });
+    expect(res.status).toBe(413);
+    expect(res.body.error.code).toBe('PAYLOAD_TOO_LARGE');
   });
 });

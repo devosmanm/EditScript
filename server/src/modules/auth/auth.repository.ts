@@ -53,8 +53,12 @@ export function createSession(data: { userId: string; tokenHash: string; expires
 export function findSessionByTokenHash(tokenHash: string) {
   return prisma.session.findUnique({
     where: { tokenHash },
-    select: { id: true, userId: true, expiresAt: true },
+    select: { id: true, userId: true, expiresAt: true, lastSeenAt: true },
   });
+}
+
+export function touchSession(id: string, now: Date) {
+  return prisma.session.updateMany({ where: { id }, data: { lastSeenAt: now } });
 }
 
 export function deleteSessionByTokenHash(tokenHash: string) {
@@ -65,6 +69,9 @@ export function deleteSessionById(id: string) {
   return prisma.session.deleteMany({ where: { id } });
 }
 
-export function deleteExpiredSessionsForUser(userId: string, now: Date) {
-  return prisma.session.deleteMany({ where: { userId, expiresAt: { lte: now } } });
+/** Removes a user's sessions that are past absolute expiry or idle since `idleCutoff`. */
+export function deleteExpiredSessionsForUser(userId: string, now: Date, idleCutoff: Date) {
+  return prisma.session.deleteMany({
+    where: { userId, OR: [{ expiresAt: { lte: now } }, { lastSeenAt: { lt: idleCutoff } }] },
+  });
 }

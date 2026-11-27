@@ -1,27 +1,34 @@
-import { Route, Routes } from 'react-router-dom';
+import type { RouteObject } from 'react-router-dom';
 import { AuthForm, RedirectIfSignedIn, RequireAuth } from '../features/auth';
 import { EditRequestPage, NewRequestPage } from '../features/requests';
 import { AppShell } from './AppShell';
 import { DashboardPage } from './DashboardPage';
 import { NotFoundPage } from './NotFoundPage';
 
-export function App() {
-  return (
-    <Routes>
-      <Route element={<RedirectIfSignedIn />}>
-        <Route path="/login" element={<AuthForm mode="login" />} />
-        <Route path="/register" element={<AuthForm mode="register" />} />
-      </Route>
-
-      <Route element={<RequireAuth />}>
-        <Route element={<AppShell />}>
-          <Route index element={<DashboardPage />} />
-          <Route path="requests/new" element={<NewRequestPage />} />
-          <Route path="requests/:requestId" element={<EditRequestPage />} />
-        </Route>
-      </Route>
-
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
-  );
-}
+/**
+ * Route table. It is plain data so the real app (browser router) and the tests (in-memory
+ * router) share it. A "data router" is required for the unsaved-changes navigation prompt.
+ */
+export const appRoutes: RouteObject[] = [
+  {
+    element: <RedirectIfSignedIn />,
+    children: [
+      { path: '/login', element: <AuthForm mode="login" /> },
+      { path: '/register', element: <AuthForm mode="register" /> },
+    ],
+  },
+  {
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <AppShell />,
+        children: [
+          { index: true, element: <DashboardPage /> },
+          { path: 'requests/new', element: <NewRequestPage /> },
+          { path: 'requests/:requestId', element: <EditRequestPage /> },
+        ],
+      },
+    ],
+  },
+  { path: '*', element: <NotFoundPage /> },
+];
