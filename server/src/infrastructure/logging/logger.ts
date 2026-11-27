@@ -1,5 +1,6 @@
 import { pino } from 'pino';
 import { env } from '../../config/env.js';
+import { serializeError } from './http-serializers.js';
 
 /**
  * Paths whose values must never reach the logs. The application does not log request
@@ -33,5 +34,7 @@ export const REDACT_PATHS = [
 export const logger = pino({
   level: env.NODE_ENV === 'test' ? 'silent' : env.LOG_LEVEL,
   redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
+  // Every { err } the application logs goes through the allow-list above.
+  serializers: { err: serializeError },
   ...(env.NODE_ENV === 'development' ? { transport: { target: 'pino-pretty' } } : {}),
 });

@@ -35,7 +35,7 @@ import type {
   RevisionDetailDto,
   RevisionSummaryDto,
 } from './documentation.types.js';
-import { analyzeOpenApi } from './openapi/analyze.js';
+import { analyzeOpenApiIsolated } from './openapi/analyze-isolated.js';
 import { listEndpoints } from './openapi/endpoints.js';
 import type { AnalysisReport } from './openapi/types.js';
 
@@ -65,13 +65,16 @@ function toRevisionDto(row: RevisionRow): RevisionSummaryDto {
 }
 
 /** Reads and validates a document without saving anything: the "preview" step of an import. */
-export function checkDocument(input: CheckDocumentInput): AnalysisReport {
-  return analyzeOpenApi(input.content, input.format).report;
+export async function checkDocument(input: CheckDocumentInput): Promise<AnalysisReport> {
+  return (await analyzeOpenApiIsolated(input.content, input.format)).report;
 }
 
 /** The same analysis the preview used, now deciding what may be saved. Never trusts the client. */
-function acceptableDocument(input: { content: string; format?: 'json' | 'yaml' | undefined }) {
-  const analysis = analyzeOpenApi(input.content, input.format);
+async function acceptableDocument(input: {
+  content: string;
+  format?: 'json' | 'yaml' | undefined;
+}) {
+  const analysis = await analyzeOpenApiIsolated(input.content, input.format);
   if (!analysis.report.valid || analysis.document === null) {
     throw new AppError(
       422,
@@ -90,7 +93,7 @@ async function saveRevision(
   tx: Db,
   projectId: string,
   userId: string,
-  accepted: ReturnType<typeof acceptableDocument>,
+  accepted: Awaited<ReturnType<typeof acceptableDocument>>,
 ): Promise<RevisionSummaryDto> {
   const version = (await latestVersion(tx, projectId)) + 1;
   const row = await createRevisionRow(tx, {
@@ -140,7 +143,7 @@ export async function createProject(
   // Validate first, outside the transaction: parsing a large document should not hold locks.
   const accepted =
     input.content !== undefined
-      ? acceptableDocument({ content: input.content, format: input.format })
+      ? await acceptableDocument({ content: input.content, format: input.format })
       : null;
 
   const projectId = await prisma.$transaction(async (tx) => {
@@ -192,7 +195,7 @@ export async function addRevision(
   projectId: string,
   input: CreateRevisionInput,
 ): Promise<RevisionSummaryDto> {
-  const accepted = acceptableDocument(input);
+  const accepted = await acceptableDocument(input);
   return prisma.$transaction(async (tx) => {
     // Checked inside the workspace, so another workspace's project is just "not found".
     if (!(await findProjectInWorkspace(tx, workspaceId, projectId))) throw projectNotFound();
@@ -243,7 +246,7 @@ export async function exportRevision(
   const row = await findRevision(prisma, workspaceId, projectId, query.version);
   if (!row) throw query.version === undefined ? projectNotFound() : revisionNotFound();
 
-  const recheck = analyzeOpenApi(JSON.stringify(row.documentJson), 'json');
+  const recheck = await analyzeOpenApiIsolated(JSON.stringify(row.documentJson), 'json');
   if (!recheck.report.valid) {
     throw new AppError(
       422,

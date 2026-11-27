@@ -138,3 +138,9 @@ All of these must be true before `EXECUTION_ENABLED=true` on a public server:
 - **No fallback.** With no environment, or an environment that lacks a name, the request is refused and nothing is sent; messages name variables, never values.
 - **Secrets in transit through our code.** Decrypted after an execution slot is held, kept in memory for the call, never in history (stored as `{{name}}`), logs (the audit line hides the host if a secret is in the URL) or responses.
 - Residual risk: the other server may echo a secret back; the user who owns it sees it in their response, and it is not stored.
+
+# 10. Uploaded documents and logging (security review of Phases 5 to 8)
+
+- **Untrusted documents are read in a worker thread** (`documentation/openapi/analyze-isolated.ts`) with a time limit (4 s), a memory limit (512 MB) and an empty environment, because validating a hostile 2 MB document on the main thread took 6.3 s and would freeze every user. Reading a document never touches the database or the network.
+- **Errors are logged through an allow-list** (`serializeError`): kind, message, code, stack and the table name only. A database error otherwise carries the failing row with every value.
+- Details and residual risks: `docs/tasks.md` section 23.

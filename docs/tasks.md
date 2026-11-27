@@ -156,6 +156,7 @@ Goal: establish the documents and coding standards that will guide implementatio
 | Date | Update |
 | --- | --- |
 | 2026-11-26 | Organized project requirements and architecture documentation; added coding rules, design direction, task tracker and project memory. |
+| 2026-11-27 | Security review of the backend of Phases 5 to 8: 2 real findings fixed (section 24). |
 | 2026-11-27 | Phase 8 backend (declarative assertions: storage, evaluator, test endpoint) built (section 22). Not committed yet. |
 | 2026-11-27 | Phase 7 (OpenAPI 3.1 import, revisions, export) built (section 21). Not committed yet. |
 | 2026-11-27 | Phase 6 (environments, `{{variables}}`, encrypted secret variables) built (section 20). Not committed yet. |
@@ -547,3 +548,30 @@ The user is changing the client shell in parallel (`App.tsx`, `AppShell.tsx` and
 - A 10 MB JSON body is parsed on the server's single thread when a JSON assertion runs (the per-user rate limit and execution limits apply).
 - CI for this commit has not been seen.
 
+## 24. Security review of the backend of Phases 5 to 8 — 2026-11-27
+
+### Method
+
+Read the new modules (history, environments, documentation, assertions) and the changes to execution with an attacker's eye, wrote a hostile-input measurement for the OpenAPI importer (the one place that accepts large untrusted text), and checked what the logs would contain when the database rejects a row.
+
+### Findings
+
+| # | Finding | Severity | Status |
+| --- | --- | --- | --- |
+| 1 | **A signed-in user could freeze the whole server with one request.** A 2 MB OpenAPI document made of tiny invalid operations took **6.3 seconds** to validate, on the one thread that serves every user. The check and import endpoints allow 30 requests a minute per user, so one account could keep the server frozen. A first fix (stop at the first error) did not help: the cost is in how the validator treats each invalid item, and a hostile document can hide such items in many places | High | **Fixed.** All parsing and validation of an uploaded document now runs in a **worker thread** with a 4 second time limit and a 512 MB memory limit. When a limit is hit the worker is stopped and the user gets a plain "too complex to check" error; the server keeps answering other requests (a test measures the main thread's heartbeat during a hostile upload). Documents are checked one at a time, up to 10 may wait, then the caller gets HTTP 429. The worker gets no secrets in its environment (only temp-folder variables) and never keeps the process alive. The compiled build was run once to confirm the production path |
+| 2 | **Database errors could write plain values into the logs.** When Postgres rejects a row it puts every value of the row in the error ("Failing row contains (...)"), and the Prisma error keeps it in `meta` and `cause`. The error handler logged the whole error, so a failed insert could copy a plain environment variable, a request configuration or a whole OpenAPI document into the logs. Shown with a real constraint violation | Medium (needs an insert that already passed validation to fail, such as a race or a bug) | **Fixed.** Logs now use an allow-list for errors: kind, message, code and stack, plus the table name. Everything else is dropped. A test shows the raw error does carry the value and the logged form does not |
+| 3 | History, environments, assertions and documentation: authorization, mass assignment, limits, secrets and output | — | **Checked, no problem found.** Every query is scoped by the workspace from the verified session; unknown fields are refused (strict schemas); lists are bounded; secrets are encrypted, masked and never logged; downloads are attachments with safe names and `nosniff`; all text from documents and responses is shown as text only |
+
+### Residual risks (not fixed)
+
+- The test endpoint has its own per-user rate limit next to the one for sending, so one user can make up to twice the configured number of requests a minute. The number running at once is still limited by the shared concurrency limit.
+- Storage is limited per workspace (10 projects of 20 revisions of up to 2 MB) but not per account: there is no limit on how many accounts someone can register. Abuse controls for new accounts are already a release-gate item.
+- Encrypted secrets are bound to their purpose, not to the row they are in: someone who could write to the database could move an encrypted value between rows. That is outside the threat model.
+- Only one document is checked at a time on one server process.
+- The importer does not look for secrets inside example values of a document.
+
+### Verified
+
+- Server: the documentation module passed 70 tests (49 of them for the importer and its worker, including the hostile-document and heartbeat tests) and the logging module 11 tests (including the real database error); after the last small worker edits the worker tests (6) and 13 API tests that use it were run again and passed. ESLint, Prettier and TypeScript: clean. The compiled build's worker was run once.
+- The full server suite was not run locally (the user asked that it not be run often); CI runs it on push.
+- Not checked: CI for the earlier pushes, and a real browser.

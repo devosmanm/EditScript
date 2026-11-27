@@ -62,10 +62,10 @@ export const removeProject: RequestHandler = async (req, res) => {
   res.status(204).end();
 };
 
-export const postCheck: RequestHandler = (req, res) => {
+export const postCheck: RequestHandler = async (req, res) => {
   // Needs a signed-in workspace member (the router enforces it) but saves nothing.
   const input = checkDocumentSchema.parse(req.body);
-  res.status(200).json({ data: checkDocument(input) });
+  res.status(200).json({ data: await checkDocument(input) });
 };
 
 export const postRevision: RequestHandler = async (req, res) => {
