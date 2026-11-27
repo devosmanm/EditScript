@@ -1,33 +1,18 @@
-// Saved requests must not hold plaintext credentials until encrypted secret storage exists
-// (a later phase). Instead, credentials are written as a variable reference such as
-// {{apiToken}}, and the real value lives in an environment secret.
+// Rules about credentials in saved requests.
 //
-// Cookie headers are deliberately NOT checked: users may send manually configured Cookie headers
-// (accepted decision, 2026-11-27). Values typed there are stored as written, so prefer a
-// {{variable}} for real session cookies.
+// HEADERS: a credential typed into a sensitive header (Authorization, Cookie, an API-key header)
+// is encrypted before it is stored (see request-secrets.ts). A value that is just a
+// {{variable}} reference is not a secret and is stored as written.
+//
+// QUERY STRINGS AND URLS: credentials typed into a URL or a sensitive query parameter are still
+// refused, because URLs are shown and logged in many places. Use a header, or a {{variable}}.
 //
 // This is a guardrail for obvious mistakes, not a secret scanner: it checks header names,
 // query-parameter names and URL credentials. It cannot find secrets inside a request body.
 
-const SENSITIVE_HEADER_NAMES = new Set([
-  'authorization',
-  'proxy-authorization',
-  'x-api-key',
-  'x-auth-token',
-  'x-access-token',
-]);
+import { isSensitiveHeaderName, isSensitiveQueryName } from '../../shared/sensitive-names.js';
 
-const SENSITIVE_QUERY_NAMES = new Set([
-  'api_key',
-  'apikey',
-  'api-key',
-  'access_token',
-  'token',
-  'auth',
-  'secret',
-  'password',
-  'key',
-]);
+export { isSensitiveHeaderName, isSensitiveQueryName };
 
 // Allows "{{apiToken}}", "Bearer {{apiToken}}" and "Basic {{basicCredentials}}" and nothing else.
 const VARIABLE_REFERENCE = /^\s*(?:(?:bearer|basic|token)\s+)?\{\{\s*[A-Za-z_][\w.-]*\s*\}\}\s*$/i;
@@ -36,14 +21,6 @@ const URL_WITH_CREDENTIALS = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i;
 
 export function isVariableReference(value: string): boolean {
   return VARIABLE_REFERENCE.test(value);
-}
-
-export function isSensitiveHeaderName(name: string): boolean {
-  return SENSITIVE_HEADER_NAMES.has(name.trim().toLowerCase());
-}
-
-export function isSensitiveQueryName(name: string): boolean {
-  return SENSITIVE_QUERY_NAMES.has(name.trim().toLowerCase());
 }
 
 /** True for a non-empty value that is a literal, not a {{variable}} reference. */

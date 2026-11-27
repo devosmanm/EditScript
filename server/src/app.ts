@@ -3,6 +3,7 @@ import express, { Router } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { env } from './config/env.js';
+import { createStrictPolicy } from './infrastructure/http/destination-policy.js';
 import {
   createSafeHttpClient,
   type SafeHttpClient,
@@ -19,16 +20,11 @@ import { collectionsRouter, foldersRouter } from './modules/collections/collecti
 import { createConcurrencyLimiter } from './modules/execution/concurrency-limiter.js';
 import { createExecutionService } from './modules/execution/execution.service.js';
 import { createExecutionRouter } from './modules/execution/execution.routes.js';
+import { perInstanceShare } from './modules/execution/instance-share.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { requestsRouter } from './modules/requests/requests.routes.js';
 import { workspacesRouter } from './modules/workspaces/workspaces.routes.js';
-import {
-  JSON_LIMIT_AUTH,
-  JSON_LIMIT_DEFAULT,
-  JSON_LIMIT_REQUESTS,
-  MAX_CONCURRENT_EXECUTIONS_GLOBAL,
-  MAX_CONCURRENT_EXECUTIONS_PER_USER,
-} from './shared/limits.js';
+import { JSON_LIMIT_AUTH, JSON_LIMIT_DEFAULT, JSON_LIMIT_REQUESTS } from './shared/limits.js';
 
 export type AppOptions = {
   /**
@@ -39,7 +35,35 @@ export type AppOptions = {
   httpClient?: SafeHttpClient;
   /** Tests only: overrides the on/off switch from the environment. */
   executionEnabled?: boolean;
+  /** Tests only: overrides individual execution settings that normally come from the environment. */
+  executionSettings?: Partial<ExecutionSettings>;
 };
+
+type ExecutionSettings = {
+  instanceCount: number;
+  allowedPorts: number[];
+  maxConcurrentPerUser: number;
+  maxConcurrentGlobal: number;
+  rateLimitPerMinute: number;
+  defaultTimeoutMs: number;
+  maxTimeoutMs: number;
+  maxResponseBytes: number;
+  maxRedirects: number;
+};
+
+function executionSettingsFromEnv(): ExecutionSettings {
+  return {
+    instanceCount: env.EXECUTION_INSTANCE_COUNT,
+    allowedPorts: env.EXECUTION_ALLOWED_PORTS,
+    maxConcurrentPerUser: env.EXECUTION_MAX_CONCURRENT_PER_USER,
+    maxConcurrentGlobal: env.EXECUTION_MAX_CONCURRENT_GLOBAL,
+    rateLimitPerMinute: env.EXECUTION_RATE_LIMIT_PER_MINUTE,
+    defaultTimeoutMs: env.EXECUTION_DEFAULT_TIMEOUT_MS,
+    maxTimeoutMs: env.EXECUTION_MAX_TIMEOUT_MS,
+    maxResponseBytes: env.EXECUTION_MAX_RESPONSE_BYTES,
+    maxRedirects: env.EXECUTION_MAX_REDIRECTS,
+  };
+}
 
 export function createApp(options: AppOptions = {}): express.Express {
   const app = express();
@@ -63,12 +87,24 @@ export function createApp(options: AppOptions = {}): express.Express {
   app.use('/api/v1/auth', express.json({ limit: JSON_LIMIT_AUTH }), authRouter);
   app.use('/api/v1/workspaces', workspacesRouter);
 
+  // Limits come from validated configuration. With several server processes, each enforces its
+  // share so the whole deployment stays within them (see instance-share.ts).
+  const exec = { ...executionSettingsFromEnv(), ...options.executionSettings };
+  const share = (limit: number) => perInstanceShare(limit, exec.instanceCount);
   const executionService = createExecutionService({
-    httpClient: options.httpClient ?? createSafeHttpClient(),
+    httpClient:
+      options.httpClient ??
+      createSafeHttpClient({ policy: createStrictPolicy({ allowedPorts: exec.allowedPorts }) }),
     limiter: createConcurrencyLimiter({
-      perUser: MAX_CONCURRENT_EXECUTIONS_PER_USER,
-      global: MAX_CONCURRENT_EXECUTIONS_GLOBAL,
+      perUser: share(exec.maxConcurrentPerUser),
+      global: share(exec.maxConcurrentGlobal),
     }),
+    limits: {
+      defaultTimeoutMs: exec.defaultTimeoutMs,
+      maxTimeoutMs: exec.maxTimeoutMs,
+      maxResponseBytes: exec.maxResponseBytes,
+      maxRedirects: exec.maxRedirects,
+    },
     enabled: options.executionEnabled ?? env.EXECUTION_ENABLED,
   });
 
@@ -86,7 +122,7 @@ export function createApp(options: AppOptions = {}): express.Express {
   workspaceScoped.use(
     '/executions',
     express.json({ limit: JSON_LIMIT_REQUESTS }),
-    createExecutionRouter(executionService),
+    createExecutionRouter(executionService, { rateLimitPerMinute: share(exec.rateLimitPerMinute) }),
   );
   app.use('/api/v1/workspaces/:workspaceId', workspaceScoped);
 

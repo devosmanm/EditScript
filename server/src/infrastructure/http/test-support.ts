@@ -55,7 +55,7 @@ export async function readRequestBody(req: http.IncomingMessage): Promise<Buffer
  */
 export const TEST_POLICY: DestinationPolicy = {
   isAddressAllowed: (address) => address === '127.0.0.1' || isPublicAddress(address),
-  blockedPorts: new Set(),
+  isPortAllowed: () => true, // test servers use random ports
 };
 
 export const TEST_LIMITS = {

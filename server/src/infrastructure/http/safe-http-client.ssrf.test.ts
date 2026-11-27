@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { STRICT_POLICY } from './destination-policy.js';
+import { createStrictPolicy } from './destination-policy.js';
+import { DEFAULT_ALLOWED_PORTS } from '../../shared/ports.js';
 import { createSafeHttpClient, type ResolveFn } from './safe-http-client.js';
 import { startServer, TEST_LIMITS, TEST_POLICY, type TestServer } from './test-support.js';
 
@@ -28,8 +29,14 @@ function spyResolver(table: Record<string, string[]>) {
   return { resolve, calls };
 }
 
-const strict = (resolve?: ResolveFn) =>
-  createSafeHttpClient({ policy: STRICT_POLICY, ...(resolve ? { resolve } : {}) });
+// The real strict policy, with the target's random port added to the allowed ports. That way a
+// request is stopped by the ADDRESS rules (what these tests are about), not merely because the
+// random port is not on the list. Port rules have their own tests.
+const strict = (resolve?: ResolveFn, extraPorts: number[] = []) =>
+  createSafeHttpClient({
+    policy: createStrictPolicy({ allowedPorts: [...DEFAULT_ALLOWED_PORTS, ...extraPorts] }),
+    ...(resolve ? { resolve } : {}),
+  });
 const fetchWith = (client: ReturnType<typeof strict>, url: string) =>
   client.execute({ method: 'GET', url, headers: {}, body: null }, TEST_LIMITS);
 
@@ -47,7 +54,7 @@ describe('SSRF: IP literals and local names', () => {
   ])('blocks loopback in disguise and never contacts the server (%#)', async (build) => {
     const target = await serve((_req, res) => res.end('PRIVATE'));
     const spy = spyResolver({});
-    const result = await fetchWith(strict(spy.resolve), build(target.port));
+    const result = await fetchWith(strict(spy.resolve, [target.port]), build(target.port));
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe('BLOCKED_DESTINATION');
@@ -68,7 +75,7 @@ describe('SSRF: IP literals and local names', () => {
     const target = await serve((_req, res) => res.end('PRIVATE'));
     const spy = spyResolver({ localhost: ['127.0.0.1'] });
     const result = await fetchWith(
-      strict(spy.resolve),
+      strict(spy.resolve, [target.port]),
       template.replace('PORT', String(target.port)),
     );
 
@@ -117,6 +124,42 @@ describe('SSRF: IP literals and local names', () => {
   });
 });
 
+describe('SSRF: destination ports', () => {
+  it('refuses any port that is not on the allow list, before any DNS lookup', async () => {
+    const spy = spyResolver({ 'example.com': ['93.184.216.34'] });
+    for (const port of [81, 3000, 9000, 8081, 65535, 22, 6379]) {
+      const result = await fetchWith(strict(spy.resolve), `http://example.com:${port}/`);
+      expect(!result.ok && result.error.code, String(port)).toBe('BLOCKED_DESTINATION');
+    }
+    expect(spy.calls).toEqual([]);
+  });
+
+  it('never allows the always-blocked ports, even if an operator lists them', async () => {
+    const spy = spyResolver({ 'example.com': ['93.184.216.34'] });
+    const client = strict(spy.resolve, [22, 25, 3306, 5432, 6379, 3389, 445, 27017]);
+    for (const port of [22, 25, 3306, 5432, 6379, 3389, 445, 27017]) {
+      const result = await fetchWith(client, `http://example.com:${port}/`);
+      expect(!result.ok && result.error.code, String(port)).toBe('BLOCKED_DESTINATION');
+    }
+    expect(spy.calls).toEqual([]);
+  });
+
+  it('allows the scheme default ports and the configured extra ports to reach DNS', async () => {
+    const spy = spyResolver({ 'example.com': ['10.0.0.1'] }); // forbidden answer: we only watch the lookup
+    const client = strict(spy.resolve, [3000]);
+    for (const url of [
+      'http://example.com/',
+      'https://example.com/',
+      'http://example.com:8080/',
+      'https://example.com:8443/',
+      'http://example.com:3000/',
+    ]) {
+      await fetchWith(client, url);
+    }
+    expect(spy.calls).toHaveLength(5); // every one passed the port check and went on to DNS
+  });
+});
+
 describe('SSRF: host names that resolve to forbidden addresses', () => {
   it.each([
     ['loopback', ['127.0.0.1']],
@@ -132,7 +175,10 @@ describe('SSRF: host names that resolve to forbidden addresses', () => {
   ])('blocks a name that resolves to %s', async (_label, answers) => {
     const target = await serve((_req, res) => res.end('PRIVATE'));
     const spy = spyResolver({ 'evil.example.com': answers });
-    const result = await fetchWith(strict(spy.resolve), `http://evil.example.com:${target.port}/`);
+    const result = await fetchWith(
+      strict(spy.resolve, [target.port]),
+      `http://evil.example.com:${target.port}/`,
+    );
 
     expect(!result.ok && result.error.code).toBe('BLOCKED_DESTINATION');
     expect(target.requestCount()).toBe(0);
@@ -141,7 +187,10 @@ describe('SSRF: host names that resolve to forbidden addresses', () => {
   it('blocks the whole host when even one answer is forbidden', async () => {
     const target = await serve((_req, res) => res.end('PRIVATE'));
     const spy = spyResolver({ 'mixed.example.com': ['93.184.216.34', '127.0.0.1'] });
-    const result = await fetchWith(strict(spy.resolve), `http://mixed.example.com:${target.port}/`);
+    const result = await fetchWith(
+      strict(spy.resolve, [target.port]),
+      `http://mixed.example.com:${target.port}/`,
+    );
     expect(!result.ok && result.error.code).toBe('BLOCKED_DESTINATION');
     expect(target.requestCount()).toBe(0);
   });

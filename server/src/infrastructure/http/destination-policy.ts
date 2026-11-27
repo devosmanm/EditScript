@@ -1,24 +1,32 @@
 import { isIP } from 'node:net';
+import { ALWAYS_BLOCKED_PORTS, DEFAULT_ALLOWED_PORTS } from '../../shared/ports.js';
 import { isPublicAddress } from './ip-policy.js';
 import { TransportFailure } from './transport-errors.js';
 
 /** The rules for where the server may connect. Tests can supply a looser one; production never does. */
 export type DestinationPolicy = {
   isAddressAllowed: (address: string) => boolean;
-  blockedPorts: ReadonlySet<number>;
+  isPortAllowed: (port: number) => boolean;
 };
 
-// Ports used by services that should never be reached through an HTTP tool (mail, remote login,
-// databases, file sharing, and similar). PROPOSED default: see docs/threat-model-execution.md.
-const BLOCKED_PORTS = new Set([
-  22, 23, 25, 110, 111, 119, 135, 137, 138, 139, 143, 445, 465, 587, 993, 995, 1433, 3306, 3389,
-  5432, 5900, 6379,
-]);
+/**
+ * The policy the application uses. Addresses: public ones only. Ports: an explicit allow list
+ * (default 80, 443, 8080, 8443; the operator can change it) minus a set of ports that are
+ * refused no matter what the list says.
+ */
+export function createStrictPolicy(options: {
+  allowedPorts: readonly number[];
+}): DestinationPolicy {
+  const allowed = new Set(options.allowedPorts);
+  return {
+    isAddressAllowed: isPublicAddress,
+    isPortAllowed: (port) => allowed.has(port) && !ALWAYS_BLOCKED_PORTS.has(port),
+  };
+}
 
-export const STRICT_POLICY: DestinationPolicy = {
-  isAddressAllowed: isPublicAddress,
-  blockedPorts: BLOCKED_PORTS,
-};
+export const STRICT_POLICY: DestinationPolicy = createStrictPolicy({
+  allowedPorts: DEFAULT_ALLOWED_PORTS,
+});
 
 // Names that mean "this machine or an internal network". Defence in depth: the IP check after
 // DNS resolution is what actually decides, but there is no reason to even look these up.
@@ -61,7 +69,7 @@ export function checkDestination(raw: string, policy: DestinationPolicy): URL {
   if (hostname === '') throw new TransportFailure('INVALID_URL');
 
   const port = url.port === '' ? (url.protocol === 'https:' ? 443 : 80) : Number(url.port);
-  if (port < 1 || port > 65535 || policy.blockedPorts.has(port)) {
+  if (port < 1 || port > 65535 || !policy.isPortAllowed(port)) {
     throw new TransportFailure('BLOCKED_DESTINATION');
   }
 

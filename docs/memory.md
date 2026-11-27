@@ -165,6 +165,7 @@ Do not copy every chat message here. Keep detailed requirements in PRD, implemen
 ## Current state — 2026-11-27 (supersedes sections 3 and 10 where they differ)
 
 - **UI restyle (2026-11-27):** the client uses the `docs/UIdesign.md` section 19 indigo palette. Tokens are in `client/src/styles/index.css` (`@theme`: `brand-*`, `neutral-*`, `fg*`, `line*`, `surface*`, semantic status colors). Shared classes there: `btn btn-primary|secondary|danger|danger-outline|ghost`, `btn-sm`, `input`, `input-sm`, `input-mono`, `field-label`, `field-hint`, `card`, `notice notice-danger|warning|info`, `link`, `method-badge`. Use these, not raw colors. Inter / JetBrains Mono are named with system fallbacks only (no font package installed). Not yet done: response viewer (no such screen exists yet), real-browser visual check, dark theme.
+- **Hardening round done and committed** (`tasks.md` section 18): credential encryption (`docs/secrets-management.md`), configurable execution limits, port allow list, second security review. `ENCRYPTION_KEY` is now REQUIRED in `server/.env` (a key was generated there; never print or commit it; tests use their own key). The user approved Phase 5 on 2026-11-27.
 - **Phase 4 (secure execution engine) is built and verified on the server** (`tasks.md` sections 16 and 17, `docs/threat-model-execution.md`). No Send button yet. Execution is off by default in production. The user is restyling the client UI in parallel (uncommitted changes to many client files, `docs/UIdesign.md`): do not touch or commit those files unless asked.
 - **Phase 3 (request builder UI) is built and verified** (`tasks.md` section 15). The user accepted the 12 pending decisions on 2026-11-27 (`tasks.md` section 14): read that section before Phase 4. Do not add a Claude co-author line to commits; keep the existing git identity.
 - **Phase 2 (collections, folders, saved requests) is built and verified** (`tasks.md` sections 12 and 13; decisions there are PROPOSED). The Phase 1 front end (login, register, sign out) is done too.
@@ -173,7 +174,7 @@ Do not copy every chat message here. Keep detailed requirements in PRD, implemen
 - **Stack versions in use:** Node 26 (LTS), npm workspaces, Express 5, Zod 4, pino 10, Vite 8, React 19, Tailwind 4, TanStack Query 5, Vitest 5, TypeScript 6.
 - **Approved decisions:** npm workspaces; pino logger; `*.handler.ts` naming; health at `/api/v1/health/live`; hosted dev database; auth/sessions/workspace are Phase 1 prerequisites (review decision 1).
 - **Prettier ignores `docs/` and `AGENTS.md`** so formatting never rewrites the user's documents. Never run `npm run format` on the whole repo without asking.
-- **Next action:** Phase 5 (response viewer and sanitized history): add the Send button and result panel (after the user finishes the UI redesign), render responses as text only, redact Set-Cookie and Authorization in history, apply retention limits. Review the PROPOSED defaults in `docs/threat-model-execution.md` section 5 and the Cookie header storage decision first.
+- **Next action:** Phase 5 (response viewer and history): history MUST use `server/src/shared/redaction.ts`; the UI must follow the masked-credential contract in `docs/secrets-management.md` section 4 (mask + `secretId`, send `requestId` with a snapshot). The user confirmed their UI redesign is done and had it committed (2026-11-27), so the client is open for editing. The user asked that the full server test suite (about 14 minutes) not be run often: run targeted tests while iterating and the full suite once per milestone.
 
 ### Lessons (do not repeat)
 
@@ -195,6 +196,9 @@ Do not copy every chat message here. Keep detailed requirements in PRD, implemen
 - Execution tests: the app has two builds in tests, the shipped strict one and one with a client that also allows 127.0.0.1 (a constructor argument, never configuration). Use `startServer` from `server/src/infrastructure/http/test-support.ts` for target servers; never contact real hosts. TLS tests generate certificates with the `selfsigned` dev dependency, so no key is committed.
 - The IP policy (`ip-policy.ts`) is the single authoritative rule. Do not add a second implementation anywhere.
 - `git add -A` would commit the user's in-progress UI work. Stage specific paths instead.
+- Secrets: credentials in Cookie/Authorization/API-key headers are encrypted (`request-secrets.ts`); API rows carry mask + `secretId`; matching is by id inside the request's own stored headers. `resolveExecutionSource` is the only place stored secrets are decrypted, after a concurrency slot is taken. The one definition of a credential header is `shared/sensitive-names.ts`.
+- Tests that need a target on a random port must allow that port in the policy (`createStrictPolicy({ allowedPorts })`), or the port rule hides what the test is meant to prove.
+- Large code edits through the shell lose backticks and template literals. Use the Write and Edit tools for source files, never `node -e` with embedded template strings.
 - Access logs must never include headers or query strings (they can carry secrets). The serializers in `server/src/app.ts` enforce this.
 
 ## Confirmed backend module convention

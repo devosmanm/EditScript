@@ -289,8 +289,17 @@ describe('input checks', () => {
     ['a dns setting', { request: { ...snapshot('https://a.test/').request, dns: '10.0.0.1' } }],
     ['a workspace id in the body', { workspaceId: 'x', ...snapshot('https://a.test/') }],
     [
-      'both a saved id and a snapshot',
-      { requestId: '00000000-0000-4000-8000-000000000000', ...snapshot('https://a.test/') },
+      'a saved id together with unknown extra fields',
+      {
+        requestId: '00000000-0000-4000-8000-000000000000',
+        ...snapshot('https://a.test/'),
+        proxy: 'http://evil',
+      },
+    ],
+    ['a saved id that is not a UUID', { requestId: 'not-a-uuid' }],
+    [
+      'a snapshot naming a request id that is not a UUID',
+      { requestId: '123', ...snapshot('https://a.test/') },
     ],
     ['an empty body', {}],
     [
@@ -301,6 +310,17 @@ describe('input checks', () => {
     const res = await post(body);
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('accepts a snapshot that names the saved request it came from, and answers 404 when there is none', async () => {
+    // Naming the saved request is how masked credentials are matched to the stored ones. A request
+    // that does not exist (or is not in this workspace) is simply "not found".
+    const res = await post({
+      requestId: '00000000-0000-4000-8000-000000000000',
+      ...snapshot('https://a.test/'),
+    });
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('NOT_FOUND');
   });
 });
 

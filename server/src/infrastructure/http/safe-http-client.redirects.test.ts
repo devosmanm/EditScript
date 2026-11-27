@@ -184,6 +184,48 @@ describe('method and body across redirects', () => {
   });
 });
 
+describe('every credential header stays with its origin', () => {
+  it.each([
+    'Authorization',
+    'Cookie',
+    'Proxy-Authorization',
+    'X-API-Key',
+    'x-auth-token',
+    'X-ACCESS-TOKEN',
+  ])('removes %s when a redirect goes to another origin', async (header) => {
+    const other = await recordingServer();
+    const first = await serve((_req, res) => {
+      res.writeHead(302, { Location: `http://127.0.0.1:${other.server.port}/` });
+      res.end();
+    });
+    await get(`http://127.0.0.1:${first.port}/`, {
+      headers: { [header]: 'SECRET-VALUE', 'X-Trace': 'keep' },
+    });
+    const received = other.seen()?.headers ?? {};
+    expect(received[header.toLowerCase()], header).toBeUndefined();
+    expect(JSON.stringify(received)).not.toContain('SECRET-VALUE');
+    expect(received['x-trace']).toBe('keep');
+  });
+
+  it.each(['X-API-Key', 'x-auth-token', 'X-ACCESS-TOKEN'])(
+    'keeps %s when the redirect stays on the same origin',
+    async (header) => {
+      let last: Record<string, unknown> = {};
+      const server = await serve((req, res) => {
+        if (req.url === '/start') {
+          res.writeHead(302, { Location: '/next' });
+          res.end();
+        } else {
+          last = req.headers;
+          res.end('ok');
+        }
+      });
+      await get(`http://127.0.0.1:${server.port}/start`, { headers: { [header]: 'SECRET-VALUE' } });
+      expect(last[header.toLowerCase()]).toBe('SECRET-VALUE');
+    },
+  );
+});
+
 describe('credentials across redirects', () => {
   const credentials = { Authorization: 'Bearer abc', Cookie: 'sid=1', 'X-Trace': 'keep' };
 

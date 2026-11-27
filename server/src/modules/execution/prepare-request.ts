@@ -15,7 +15,13 @@ export type PreparedRequest = {
   timeoutMs: number;
 };
 
-type PrepareInput = { method: string; urlTemplate: string; config: RequestConfig };
+type PrepareInput = {
+  method: string;
+  urlTemplate: string;
+  config: RequestConfig;
+  /** From server configuration. Defaults to the accepted values (30 s default, 60 s maximum). */
+  timeouts?: { defaultMs: number; maxMs: number };
+};
 
 // Headers the engine controls itself. Letting a user set them would break framing, connection
 // handling or decompression limits, or let one request pretend to be another.
@@ -115,7 +121,8 @@ export function prepareRequest(input: PrepareInput): PreparedRequest {
     const name = row.key.trim();
     const path = `config.headers.${index}`;
 
-    if (!HEADER_NAME.test(name)) {
+    // "__proto__" is a valid token but would act on the headers object itself, not as a header.
+    if (!HEADER_NAME.test(name) || name === '__proto__') {
       problem(`${path}.key`, 'This is not a valid header name.');
       return;
     }
@@ -177,7 +184,8 @@ export function prepareRequest(input: PrepareInput): PreparedRequest {
   }
 
   // ---- Timeout ------------------------------------------------------------------------------
-  const timeoutMs = Math.min(config.timeoutMs ?? DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS);
+  const timeouts = input.timeouts ?? { defaultMs: DEFAULT_TIMEOUT_MS, maxMs: MAX_TIMEOUT_MS };
+  const timeoutMs = Math.min(config.timeoutMs ?? timeouts.defaultMs, timeouts.maxMs);
 
   if (problems.length > 0 || !url) {
     throw new AppError(

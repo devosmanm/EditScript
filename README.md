@@ -29,13 +29,19 @@ A web app for composing and sending HTTP requests, organizing them into collecti
 
 ```bash
 npm install
-cp server/.env.example server/.env   # then set DATABASE_URL (never commit this file)
+cp server/.env.example server/.env   # then set DATABASE_URL and ENCRYPTION_KEY (never commit this file)
 npm run db:migrate -w server        # apply database migrations
 npm run dev -w server                # API on http://localhost:3001
 npm run dev -w client                # app on http://localhost:5173 (proxies /api to the API)
 ```
 
 The server refuses to start if its environment configuration is missing or invalid.
+
+`ENCRYPTION_KEY` is required: it encrypts saved credentials. Generate one with
+`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`, and **back it up**: if it is
+lost, saved credentials cannot be recovered. See [docs/secrets-management.md](docs/secrets-management.md).
+Sending requests to other servers is on in development and **off in production** until it is deliberately
+enabled; see [docs/threat-model-execution.md](docs/threat-model-execution.md).
 
 ## Scripts (run from the repo root)
 

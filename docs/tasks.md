@@ -156,6 +156,7 @@ Goal: establish the documents and coding standards that will guide implementatio
 | Date | Update |
 | --- | --- |
 | 2026-11-26 | Organized project requirements and architecture documentation; added coding rules, design direction, task tracker and project memory. |
+| 2026-11-27 | Hardening round before Phase 5: credential encryption, configurable limits, port allow list, second security review (section 18). Committed and pushed on 2026-11-27 with the user's approval. |
 | 2026-11-27 | Phase 4 (secure execution engine) built and verified (sections 16 and 17). New: `docs/threat-model-execution.md`. |
 | 2026-11-27 | The user accepted the 12 pending decisions and set the test-data rules (section 14). Applied to code: idle session expiry, session rotation, 8 KB URL, 5 MB body, per-route body limits, Cookie headers allowed, run-scoped test cleanup. Phase 3 (request builder) built and verified (section 15). |
 | 2026-11-27 | Phase 1 front end (login/register/sign-out screens) and Phase 2 (collections, folders, saved requests) built and verified (see sections 12 and 13). |
@@ -334,3 +335,52 @@ Verified by running the code: about 260 tests for the address policy, URL checks
 - **Phase 4 defaults to review (PROPOSED):** blocked port list, 50 concurrent requests server-wide, 60 requests per minute per user, HTTP 200 for "no answer" results (architecture suggested 502/504), bodies refused on GET/HEAD, HTTPS to HTTP redirects allowed. See threat model section 5.
 - **Cookie header storage** is still plaintext. A proposal was made in the Phase 3 review; waiting for the user's decision.
 - **Intermittent test stall** ("deletes a request"): not reproduced in 5 full runs since the database timeouts were added (one of those runs had a single unrelated one-off 500 that also did not reproduce). See section 15.
+
+## 18. Hardening round before Phase 5 — 2026-11-27
+
+Result: format, lint, type-check and production build pass. **704 server tests** passed in 838 seconds against the real dev database (one clean full run, after an earlier run found one test that described behaviour this round deliberately changed). **48 client tests** passed. The dev database had no leftover test data afterwards; the one remaining user is the user's own account. Not verified: nothing was tested on a deployed system, on Linux, or against the real internet.
+
+### Findings and status
+
+| # | Finding | Status |
+| --- | --- | --- |
+| 1 | Cookie, Authorization and API-key header values were stored and returned as plain text | **Fixed.** AES-256-GCM, IV, tag and key version stored; masked in every API response; decrypted only in memory just before sending. `docs/secrets-management.md` |
+| 2 | Existing plain-text credentials needed a safe path | **Fixed.** `npm run secrets:migrate -w server` (report only by default, `--apply` to convert, verified before and after, restores on failure). Run against the development database: 0 saved requests, nothing to convert |
+| 3 | Behaviour when encryption is not configured | **Fixed.** The server refuses to start without a valid `ENCRYPTION_KEY` in every environment and never prints the key. Shown by starting it with a missing and a malformed key |
+| 4 | Masked values must survive editing | **Fixed.** A stored secret is kept by its own id, so deleting, reordering or renaming rows cannot attach the wrong secret; forged ids from other requests or users are refused |
+| 5 | Redaction for logs, errors, history, exports | **Partly done.** Logs and errors verified. `shared/redaction.ts` exists for history and exports, which do not exist yet: **Phase 5 history must use it** |
+| 6 | Limits not configurable | **Fixed.** Concurrency, rate, response size, timeouts, redirects, ports and process count are validated settings with ceilings |
+| 7 | Block list of ports | **Fixed.** Explicit allow list (80, 443, 8080, 8443) plus 38 always-blocked ports |
+| 8 | Limits across several server processes | **Mitigated, not solved.** `EXECUTION_INSTANCE_COUNT` makes each process enforce its share. There is no shared counter. Documented in the threat model |
+| 9 | Upstream status codes and transport errors | **Verified** with tests: 4xx/5xx preserved exactly; blocked, DNS, refused and timeout results are distinct and carry no status code |
+| 10 | GET and HEAD bodies | **Verified**: refused, nothing sent |
+| 11 | Credential headers `X-API-Key`, `X-Auth-Token`, `X-Access-Token` were forwarded across origins on a redirect | **Found and fixed** (a failing test came first) |
+| 12 | DNS lookups ran on the 4-thread pool shared with password hashing and file access | **Found and fixed**: c-ares resolver with timeouts |
+| 13 | A header named `__proto__` could act on the headers object | **Found and fixed** |
+| 14 | My own SSRF tests would have been satisfied by the new port rule instead of the address rule | **Found and fixed**: the tests now allow the target port so the IP rules are what is tested |
+| 15 | Memory under 50 concurrent 10 MB responses | **Documented, not fixed.** Rough worst case 1.5 to 2.5 GB (estimate, not measured); lower `EXECUTION_MAX_CONCURRENT_GLOBAL` on small servers |
+| 16 | Intermittent "deletes a request" test stall | **Root cause not found.** See below |
+| 17 | Test cleanup must stay run-scoped | **Verified**: only this run's records are deleted; the user's own account and collection survived every full run |
+| 18 | CI result for `f999b83` and `dd62c51` | **Could not be read** (GitHub CLI not signed in, repository is private). Manual steps in the report |
+
+### The intermittent test stall
+
+Evidence so far: two stalls (one of about 5 minutes) in the 3 full runs before connection timeouts were added, and none in the 7 full runs since (counting the final one of this round); one of those 7 had a single unexplained one-off HTTP 500 in a different test. Instrumented runs showed no stuck queries or locks outside the deliberate ones, and the failing test passes alone. A stall of about 5 minutes matches an operating-system network timeout, so a silently dropped database connection is the leading, **unproven**, hypothesis. Unexpected server errors are now printed during tests so the next occurrence explains itself.
+
+### Decisions made in this round (please review)
+
+- The execution endpoint accepts `{ request, requestId }`: a snapshot of the editor plus the saved request it came from, so masked credentials can be matched to stored ones. Previously a snapshot and an id together were refused.
+- Credentials in a URL or sensitive query parameter are still refused (header credentials are now encrypted instead of refused).
+- Switched-off secret rows are stored encrypted too, and are not decrypted when sending.
+- A request that still has a plain-text credential shows the mask with **no id**; saving it back unchanged is refused so the real value is never overwritten. Sending it works (the stored value is used).
+- Ports not on the allow list are refused before any DNS lookup, and listing an always-blocked port in configuration is a startup error.
+- Tests use a throwaway encryption key per run and never the key in `server/.env`.
+- `server/.env` received a newly generated `ENCRYPTION_KEY` (value never displayed).
+
+### Remaining
+
+- Back up `ENCRYPTION_KEY`. If it is lost, saved credentials cannot be recovered.
+- Key rotation of stored data is not automated (settings and service support it).
+- The UI does not yet know about masked credentials (contract in `docs/secrets-management.md` section 4).
+- Environment secrets (Phase 6) are prepared (separate encryption purpose) but not built.
+- Committed and pushed on 2026-11-27 with the user's approval. The user's own UI redesign files were not touched by this round (verified by content hash) and were committed separately after the user confirmed the redesign was done.

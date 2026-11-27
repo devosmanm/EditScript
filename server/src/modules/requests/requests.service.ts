@@ -1,4 +1,5 @@
 import type { Prisma } from '../../generated/prisma/client.js';
+import { secrets } from '../../infrastructure/crypto/secrets-instance.js';
 import {
   lockCollectionRow,
   prisma,
@@ -11,9 +12,20 @@ import {
   assertCollectionInWorkspace,
   assertFolderInCollection,
   MAX_REQUESTS_PER_COLLECTION,
+  type HttpMethodName,
 } from '../collections/index.js';
-import { DEFAULT_REQUEST_CONFIG, requestConfigSchema } from './request-config.schema.js';
-import type { RequestConfig } from './request-config.schema.js';
+import {
+  DEFAULT_REQUEST_CONFIG,
+  storedConfigSchema,
+  type RequestConfig,
+  type StoredConfig,
+} from './request-config.schema.js';
+import {
+  exposeConfig,
+  protectConfig,
+  resolveIncomingHeaders,
+  resolveStoredHeaders,
+} from './request-secrets.js';
 import {
   countRequestsInCollection,
   createRequestRow,
@@ -30,14 +42,23 @@ type RequestRow = NonNullable<Awaited<ReturnType<typeof findRequestInWorkspace>>
 
 const requestNotFound = () => new AppError(404, 'NOT_FOUND', 'Request not found.');
 
+const EMPTY_STORED_CONFIG: StoredConfig = { queryParams: [], headers: [], body: { type: 'none' } };
+
+/** Reads what is stored. A shape that is not recognised becomes an empty configuration. */
+function parseStoredConfig(json: unknown): StoredConfig {
+  const parsed = storedConfigSchema.safeParse(json);
+  return parsed.success ? parsed.data : EMPTY_STORED_CONFIG;
+}
+
 /** Drops undefined values so the object is valid JSON for the database column. */
-function toJsonValue(config: RequestConfig): Prisma.InputJsonValue {
+function toJsonValue(config: StoredConfig): Prisma.InputJsonValue {
   return JSON.parse(JSON.stringify(config)) as Prisma.InputJsonValue;
 }
 
 function toRequestDto(row: RequestRow): RequestDto {
-  // Stored data is re-checked on the way out, so an older shape can never crash the client.
-  const parsed = requestConfigSchema.safeParse(row.configJson);
+  // Stored data is re-checked on the way out, so an older shape can never crash the client, and
+  // every credential is replaced by a mask before it leaves the server.
+  const stored = storedConfigSchema.safeParse(row.configJson);
   return {
     id: row.id,
     collectionId: row.collectionId,
@@ -46,7 +67,7 @@ function toRequestDto(row: RequestRow): RequestDto {
     method: row.method,
     urlTemplate: row.urlTemplate,
     description: row.description,
-    config: parsed.success ? parsed.data : DEFAULT_REQUEST_CONFIG,
+    config: stored.success ? exposeConfig(stored.data) : DEFAULT_REQUEST_CONFIG,
     sortOrder: row.sortOrder,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -82,7 +103,8 @@ export async function createRequest(
       method: input.method,
       urlTemplate: input.urlTemplate,
       description: input.description ?? null,
-      configJson: toJsonValue(input.config),
+      // A new request has no stored secrets, so a "keep this one" reference is refused.
+      configJson: toJsonValue(protectConfig(input.config, null, secrets)),
       sortOrder: await nextRequestSortOrder(tx, input.collectionId, folderId),
     });
     return toRequestDto(row);
@@ -126,7 +148,11 @@ export async function updateRequest(
     if (input.method !== undefined) changes.method = input.method;
     if (input.urlTemplate !== undefined) changes.urlTemplate = input.urlTemplate;
     if (input.description !== undefined) changes.description = input.description;
-    if (input.config !== undefined) changes.configJson = toJsonValue(input.config);
+    if (input.config !== undefined) {
+      // Secrets the user left masked are kept by id from THIS request's current stored headers.
+      const current = parseStoredConfig(existing.configJson);
+      changes.configJson = toJsonValue(protectConfig(input.config, current, secrets));
+    }
     if (input.sortOrder !== undefined) changes.sortOrder = input.sortOrder;
     if (moves) {
       changes.collectionId = targetCollectionId;
@@ -164,9 +190,66 @@ export async function duplicateRequest(
       method: existing.method,
       urlTemplate: existing.urlTemplate,
       description: existing.description,
+      // Copied as stored: encrypted values stay encrypted and are never decrypted for a copy.
       configJson: existing.configJson as Prisma.InputJsonValue,
       sortOrder: await nextRequestSortOrder(tx, existing.collectionId, existing.folderId),
     });
     return toRequestDto(row);
   }, TRANSACTION_OPTIONS);
+}
+
+// ---- Sending ---------------------------------------------------------------------------------
+
+/** A request ready to be prepared for sending. Header values here are PLAINTEXT: in-memory only. */
+export type ExecutionSource = {
+  method: HttpMethodName;
+  urlTemplate: string;
+  config: RequestConfig;
+};
+
+type Snapshot = { method: HttpMethodName; urlTemplate: string; config: RequestConfig };
+
+/**
+ * Finds what to send and decrypts its credentials. This is the only place stored secrets are
+ * decrypted for sending, and the result must not be logged, stored or returned to a client.
+ *
+ * - a saved request: its stored configuration is used, credentials decrypted;
+ * - a snapshot of the editor: typed values are used as typed, and a masked row is replaced by the
+ *   stored secret it refers to, looked up by id inside the named saved request of this workspace.
+ */
+export async function resolveExecutionSource(
+  workspaceId: string,
+  input: { requestId: string } | { request: Snapshot; requestId?: string | undefined },
+): Promise<ExecutionSource> {
+  if ('request' in input) {
+    const { request } = input;
+    let existing: StoredConfig | null = null;
+    if (input.requestId !== undefined) {
+      const row = await findRequestInWorkspace(prisma, workspaceId, input.requestId);
+      if (!row) throw requestNotFound();
+      existing = parseStoredConfig(row.configJson);
+    }
+    return {
+      method: request.method,
+      urlTemplate: request.urlTemplate,
+      config: {
+        ...request.config,
+        headers: resolveIncomingHeaders(request.config.headers, existing?.headers ?? null, secrets),
+      },
+    };
+  }
+
+  const row = await findRequestInWorkspace(prisma, workspaceId, input.requestId);
+  if (!row) throw requestNotFound();
+  const stored = parseStoredConfig(row.configJson);
+  return {
+    method: row.method,
+    urlTemplate: row.urlTemplate,
+    config: {
+      queryParams: stored.queryParams,
+      headers: resolveStoredHeaders(stored.headers, secrets),
+      body: stored.body,
+      ...(stored.timeoutMs !== undefined ? { timeoutMs: stored.timeoutMs } : {}),
+    },
+  };
 }

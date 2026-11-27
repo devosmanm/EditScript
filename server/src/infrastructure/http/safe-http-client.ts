@@ -1,9 +1,10 @@
-import dns from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
 import type { LookupAddress, LookupOptions } from 'node:dns';
 import { Readable } from 'node:stream';
 import zlib from 'node:zlib';
+import { isSensitiveHeaderName } from '../../shared/sensitive-names.js';
+import { createDnsResolver, type ResolveFn } from './dns-resolver.js';
 import {
   checkDestination,
   sanitizeUrl,
@@ -50,7 +51,7 @@ export type TransportResult =
   | { ok: true; response: HttpResponse; redirects: RedirectHop[]; durationMs: number }
   | { ok: false; error: TransportError; redirects: RedirectHop[]; durationMs: number };
 
-export type ResolveFn = (hostname: string) => Promise<{ address: string; family: 4 | 6 }[]>;
+export type { ResolveFn } from './dns-resolver.js';
 
 export type ClientOptions = {
   /** Tests only: a looser policy. The application always uses the default strict policy. */
@@ -78,13 +79,8 @@ const DESTINATION_PROBLEMS = new Set<TransportErrorCode>([
   'UNSUPPORTED_SCHEME',
 ]);
 const HOP_BY_HOP_RESPONSE_HEADERS = new Set(['connection', 'keep-alive', 'transfer-encoding']);
-// Never forwarded to a different origin after a redirect.
-const CREDENTIAL_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization']);
 
-const defaultResolve: ResolveFn = async (hostname) => {
-  const results = await dns.promises.lookup(hostname, { all: true, verbatim: true });
-  return results.map((r) => ({ address: r.address, family: r.family === 6 ? 6 : 4 }));
-};
+const defaultResolve: ResolveFn = createDnsResolver();
 
 const TLS_ERROR_CODES = new Set([
   'ERR_TLS_CERT_ALTNAME_INVALID',
@@ -457,10 +453,11 @@ export function createSafeHttpClient(options: ClientOptions = {}): SafeHttpClien
             ),
           );
         }
-        // Credentials stay with the origin they were meant for.
+        // Credentials stay with the origin they were meant for. "Credential" is the same shared
+        // definition used for storing and redacting (Authorization, Cookie, API-key headers...).
         if (!isSameOrigin(url, next)) {
           headers = Object.fromEntries(
-            Object.entries(headers).filter(([name]) => !CREDENTIAL_HEADERS.has(name.toLowerCase())),
+            Object.entries(headers).filter(([name]) => !isSensitiveHeaderName(name)),
           );
         }
         current = next.href;

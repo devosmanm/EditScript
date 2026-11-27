@@ -108,28 +108,31 @@ describe('saved requests: secrets are never stored in plain text', () => {
   const stored = (id: string) =>
     prisma.savedRequest.findUniqueOrThrow({ where: { id }, select: { configJson: true } });
 
-  it('rejects a literal Authorization header and points at the field', async () => {
+  it('accepts a typed Authorization header, and neither stores nor returns it as plain text', async () => {
     const res = await create({
-      config: { headers: [{ key: 'Authorization', value: 'Bearer abc123', enabled: true }] },
+      config: { headers: [{ key: 'Authorization', value: 'Bearer abc123-PLAIN', enabled: true }] },
     });
-    expect(res.status).toBe(400);
-    expect(res.body.error.details[0].field).toBe('config.headers.0.value');
-    expect(res.body.error.details[0].message).toMatch(/variable/);
+    expect(res.status).toBe(201);
+    expect(JSON.stringify(res.body)).not.toContain('abc123-PLAIN');
+    expect(JSON.stringify(await stored(res.body.data.id))).not.toContain('abc123-PLAIN');
   });
 
-  it('accepts the same header when the value is a variable reference', async () => {
+  it('keeps a header that is just a {{variable}} reference readable: it is not a secret', async () => {
     const res = await create({
       config: { headers: [{ key: 'Authorization', value: 'Bearer {{apiToken}}', enabled: true }] },
     });
     expect(res.status).toBe(201);
+    expect(res.body.data.config.headers[0].value).toBe('Bearer {{apiToken}}');
     expect(JSON.stringify(await stored(res.body.data.id))).toContain('{{apiToken}}');
   });
 
-  it('also checks disabled rows, because they are stored too', async () => {
+  it('protects switched-off rows too, because they are stored as well', async () => {
     const res = await create({
-      config: { headers: [{ key: 'X-API-Key', value: 'real-key', enabled: false }] },
+      config: { headers: [{ key: 'X-API-Key', value: 'real-key-PLAIN', enabled: false }] },
     });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(201);
+    expect(JSON.stringify(await stored(res.body.data.id))).not.toContain('real-key-PLAIN');
+    expect(res.body.data.config.headers[0].enabled).toBe(false);
   });
 
   it('rejects a literal secret in a sensitive query parameter row', async () => {
@@ -158,7 +161,7 @@ describe('saved requests: secrets are never stored in plain text', () => {
     const id = (await create({})).body.data.id as string;
     const res = await user.browser
       .patch(`${user.base}/requests/${id}`)
-      .send({ config: { headers: [{ key: 'X-Auth-Token', value: 'abc', enabled: true }] } });
+      .send({ config: { queryParams: [{ key: 'token', value: 'abc', enabled: true }] } });
     expect(res.status).toBe(400);
   });
 });
@@ -301,11 +304,12 @@ describe('saved requests: accepted size limits and cookies', () => {
     expect((await create({ config: { timeoutMs: 60_001 } })).status).toBe(400);
   });
 
-  it('lets users send a manually configured Cookie header', async () => {
+  it('lets users save a manually configured Cookie header, stored encrypted and shown masked', async () => {
     const res = await create({
       config: { headers: [{ key: 'Cookie', value: 'theme=dark', enabled: true }] },
     });
     expect(res.status).toBe(201);
-    expect(res.body.data.config.headers[0]).toMatchObject({ key: 'Cookie', value: 'theme=dark' });
+    expect(res.body.data.config.headers[0]).toMatchObject({ key: 'Cookie', value: '••••••••' });
+    expect(JSON.stringify(res.body)).not.toContain('theme=dark');
   });
 });

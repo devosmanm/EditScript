@@ -111,6 +111,19 @@ describe('isPublicAddress: input that is not a clean IP address', () => {
     '010.0.0.1',
     '1.1.1.1 ',
     ' 8.8.8.8',
+    '8.8.8.8\n',
+    '8.8.8.8\r\n',
+    '8.8.8.8\u0000',
+    '8.8.8.8\u0000.example.com',
+    '\u00008.8.8.8',
+    '８.８.８.８', // fullwidth digits
+    '٨.٨.٨.٨', // Arabic-Indic digits
+    '8.8.8.８',
+    '8．8．8．8', // fullwidth full stops
+    '::ffff:8.8.8.8\n',
+    '2606:4700:4700::1111\n',
+    '::1\u0000',
+    '::ffff:127.0.0.1%eth0',
     '8.8.8.8/32',
     '2130706433', // decimal form of 127.0.0.1
     '0x7f000001', // hex form of 127.0.0.1

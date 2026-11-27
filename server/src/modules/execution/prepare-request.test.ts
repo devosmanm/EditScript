@@ -192,6 +192,38 @@ describe('prepareRequest: things that must be refused', () => {
     }
   });
 
+  it('refuses a header named __proto__, which would act on the headers object instead of being sent', () => {
+    const [problem] = problemsOf(() =>
+      prepare('https://a.test/', config({ headers: [row('__proto__', 'x')] })),
+    );
+    expect(problem?.field).toBe('config.headers.0.key');
+  });
+
+  it('treats other object-property names as ordinary headers', () => {
+    const request = prepare(
+      'https://a.test/',
+      config({
+        headers: [row('constructor', 'a'), row('toString', 'b'), row('hasOwnProperty', 'c')],
+      }),
+    );
+    expect(request.headers).toEqual({ constructor: 'a', toString: 'b', hasOwnProperty: 'c' });
+    expect(Object.getPrototypeOf(request.headers)).toBe(Object.prototype); // nothing was polluted
+  });
+
+  it('applies the configured timeouts', () => {
+    const timeouts = { defaultMs: 5_000, maxMs: 10_000 };
+    const run = (timeoutMs?: number) =>
+      prepareRequest({
+        method: 'GET',
+        urlTemplate: 'https://a.test/',
+        config: config(timeoutMs === undefined ? {} : { timeoutMs }),
+        timeouts,
+      }).timeoutMs;
+    expect(run()).toBe(5_000);
+    expect(run(8_000)).toBe(8_000);
+    expect(run(60_000)).toBe(10_000);
+  });
+
   it('refuses header values that could inject another header', () => {
     for (const value of ['a\r\nInjected: 1', 'a\nb', 'a\rb', 'a\u0000b', 'a\u007fb']) {
       const [problem] = problemsOf(() =>

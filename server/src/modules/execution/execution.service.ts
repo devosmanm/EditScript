@@ -1,17 +1,25 @@
-import { logger } from '../../infrastructure/logging/logger.js';
 import type { SafeHttpClient } from '../../infrastructure/http/safe-http-client.js';
+import { logger } from '../../infrastructure/logging/logger.js';
 import { AppError } from '../../shared/errors/app-error.js';
-import { MAX_RESPONSE_BYTES, MAX_REDIRECTS } from '../../shared/limits.js';
-import { getRequest } from '../requests/index.js';
+import { resolveExecutionSource } from '../requests/index.js';
 import type { ConcurrencyLimiter } from './concurrency-limiter.js';
 import type { ExecutionRequestInput } from './execution.schema.js';
 import type { ExecutionResultDto } from './execution.types.js';
 import { prepareRequest } from './prepare-request.js';
 import { describeBody } from './response-body.js';
 
+/** The limits that apply to every execution. Built from validated server configuration. */
+export type ExecutionLimits = {
+  defaultTimeoutMs: number;
+  maxTimeoutMs: number;
+  maxResponseBytes: number;
+  maxRedirects: number;
+};
+
 export type ExecutionDeps = {
   httpClient: SafeHttpClient;
   limiter: ConcurrencyLimiter;
+  limits: ExecutionLimits;
   /** The master switch. When false nothing is ever sent, whatever else is configured. */
   enabled: boolean;
 };
@@ -39,16 +47,7 @@ export function createExecutionService(deps: ExecutionDeps) {
       );
     }
 
-    // What to send: a saved request (ownership checked inside the requests module) or the
-    // snapshot of the editor. Either way the workspace comes from the verified session.
-    const source =
-      'requestId' in input ? await getRequest(workspaceId, input.requestId) : input.request;
-    const prepared = prepareRequest({
-      method: source.method,
-      urlTemplate: source.urlTemplate,
-      config: source.config,
-    });
-
+    // Take a slot BEFORE touching any stored credential, so a refused call never decrypts anything.
     const release = deps.limiter.acquire(userId);
     if (!release) {
       throw new AppError(
@@ -59,6 +58,16 @@ export function createExecutionService(deps: ExecutionDeps) {
     }
 
     try {
+      // What to send: a saved request or the snapshot of the editor. The workspace comes from the
+      // verified session, and stored credentials are decrypted here, in memory, only now.
+      const source = await resolveExecutionSource(workspaceId, input);
+      const prepared = prepareRequest({
+        method: source.method,
+        urlTemplate: source.urlTemplate,
+        config: source.config,
+        timeouts: { defaultMs: deps.limits.defaultTimeoutMs, maxMs: deps.limits.maxTimeoutMs },
+      });
+
       const result = await deps.httpClient.execute(
         {
           method: prepared.method,
@@ -68,8 +77,8 @@ export function createExecutionService(deps: ExecutionDeps) {
         },
         {
           timeoutMs: prepared.timeoutMs,
-          maxResponseBytes: MAX_RESPONSE_BYTES,
-          maxRedirects: MAX_REDIRECTS,
+          maxResponseBytes: deps.limits.maxResponseBytes,
+          maxRedirects: deps.limits.maxRedirects,
         },
         signal,
       );
