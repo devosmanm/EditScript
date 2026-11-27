@@ -115,7 +115,7 @@ Goal: establish the documents and coding standards that will guide implementatio
 
 - [x]  Response viewer and sanitized history (Phase 5, section 19). Built and verified; not committed until the user approves.
 - [x]  Environments and encrypted secrets (Phase 6, section 20). Built and verified; not committed until the user approves.
-- [ ]  OpenAPI 3.1 document model, validation, import and export.
+- [x]  OpenAPI 3.1 document model, validation, import and export (Phase 7, section 21). Server and UI built and verified; the UI is not yet linked from the app shell (see section 21). Not committed until the user approves.
 - [ ]  Self-hosted Scalar rendering.
 - [ ]  Declarative assertion editor and evaluator.
 - [ ]  End-to-end tests, CI, security review and deployment.
@@ -156,6 +156,7 @@ Goal: establish the documents and coding standards that will guide implementatio
 | Date | Update |
 | --- | --- |
 | 2026-11-26 | Organized project requirements and architecture documentation; added coding rules, design direction, task tracker and project memory. |
+| 2026-11-27 | Phase 7 (OpenAPI 3.1 import, revisions, export) built (section 21). Not committed yet. |
 | 2026-11-27 | Phase 6 (environments, `{{variables}}`, encrypted secret variables) built (section 20). Not committed yet. |
 | 2026-11-27 | Phase 5 (Send button, response viewer, sanitized history) built and verified (section 19). Not committed yet. |
 | 2026-11-27 | Hardening round before Phase 5: credential encryption, configurable limits, port allow list, second security review (section 18). Committed and pushed on 2026-11-27 with the user's approval. |
@@ -462,4 +463,48 @@ Evidence so far: two stalls (one of about 5 minutes) in the 3 full runs before c
 - Variables are not supported in the **Params tab keys of disabled rows**, in header **names**, or inside OpenAPI imports (not built yet).
 - Environments cannot be duplicated or exported (exports must never include secrets; not built).
 - Collection-level and global variables, and request-to-request chaining, are out of scope.
+
+## 21. Phase 7 — OpenAPI 3.1 import, revisions and export — 2026-11-27
+
+**Verified (partly).** Checks run, with their actual results:
+
+- Server: 64 tests passed in the final run (37 engine unit tests, 27 API tests with the database: authorization between two users, limits, simultaneous imports, export round trip in JSON and YAML, file names, database constraints). A first run had 1 failure (a `__proto__` key was lost in the database round trip); it led to decision 7 below.
+- Client: the new documentation feature has 18 tests, and the whole client suite passed (152 tests, which includes the user's own new tests). Lint, Prettier check, TypeScript and both production builds: clean.
+- **The full server suite was not run locally** (the user asked that it not be run often); CI runs it on push.
+- Not checked: a real browser, and CI for this commit.
+
+### What was built
+
+- **Libraries (approved by the user):** `yaml` (parses YAML), `ajv` 8 (JSON Schema 2020-12 validation) and `@apidevtools/openapi-schemas` (the official OpenAPI 3.1 JSON Schema as data). No other dependency.
+- **Server:** `DocumentationProject` and `SpecRevision` tables (migration `20261127050000_documentation`, applied to the development database; CHECK constraints: version at least 1, `openapiVersion` 3.1.x, size 1 byte to 2 MB, title at most 500 characters, the document is a JSON object; RLS). `documentation` module: list, create (empty or with a first document), rename, delete, **check** (preview), **import revision**, read a revision's endpoints, **export** JSON or YAML. Revisions are immutable and numbered per project.
+- **The import engine** (`openapi/`): reads JSON or YAML with limits (2 MB, 100 levels deep, 300 000 values, 50 YAML aliases, repeated keys refused, plain YAML 1.2 types only), validates against the official schema, then runs extra checks (duplicate `operationId`, path parameters that do not match the path, references that go nowhere, security requirements without a scheme). The report has errors (block the import), warnings (do not), "kept but not interpreted" items (external references, webhooks, callbacks, links, reusable path items, a custom JSON Schema dialect) and counts. **Nothing in a document is discarded**: the stored document is the parsed document as written.
+- **Security:** nothing is executed or fetched (external `$ref` is reported and never contacted, a test points one at a local address); a `__proto__` field is refused; the stored copy is plain JSON; the check and import endpoints are limited to 30 per user per minute and a body over 3 MB is a 413; the server validates again at save time and never trusts the preview; export validates the revision again and contains only the stored document; file names are built from letters, digits and dashes only.
+- **Client** (new files only, in `client/src/features/documentation/`): a projects page and a project page with revisions, endpoints of the chosen revision, paste or file upload, **Check document** and a report, an explicit confirm button that stays disabled until the checked text is valid (a changed text needs a new check), export links for JSON and YAML per revision, rename and delete with confirmation. Everything from a document is shown as plain text.
+
+### Not linked into the app yet (action needed)
+
+**Commit status:** the backend was committed and pushed first at the user's request. The client files in `client/src/features/documentation/` are written and tested but **not committed yet** (the user has many uncommitted client edits of their own).
+
+The user is changing the client shell in parallel (`App.tsx`, `AppShell.tsx` and shared components were modified by the user and not by this phase), so those files were **not touched**. To finish: add `...documentationRoutes` (exported from `features/documentation`) to the routes inside the app shell in `App.tsx`, and a link to `/documentation` in the navigation.
+
+### Decisions made in this round (PROPOSED, please review)
+
+| # | Decision | Reason |
+| --- | --- | --- |
+| 1 | The stored document is the source of truth (already decided in section 14, #5) and is stored whole | Nothing is silently dropped |
+| 2 | Limits: 2 MB per document, 10 projects per workspace, 20 revisions per project | Bounds storage (worst case about 400 MB per workspace) |
+| 3 | A document is imported only if it has no errors; warnings and "kept but not interpreted" items do not block | Real-world documents are rarely perfect; they are reported, not hidden |
+| 4 | Only OpenAPI **3.1.x** is accepted; 3.0 and Swagger 2 get a clear "convert to 3.1" error | The PRD targets 3.1 |
+| 5 | Path-parameter mismatches and unresolved references are **warnings**, not errors | Many valid-looking documents break these rules |
+| 6 | Revisions cannot be edited or deleted one by one; delete the project to remove them | Keeps history immutable; a delete-one-revision feature can follow |
+| 7 | A `__proto__` field is refused | It behaves differently in different libraries; found by a test that lost it in the database round trip |
+| 8 | Project names are not unique | Same as collections (section 14, open item #2) |
+
+### Remaining
+
+- **Schema Objects are not validated deeply.** The official schema only requires a Schema Object to be an object or a boolean, and the library's dynamic reference to the JSON Schema dialect does not work in Ajv (references were redirected, see `openapi/validate.ts`). Formats such as `uri` are not checked either.
+- Phase 8 (Scalar rendering) and a visual endpoint editor are not built. The UI lists endpoints but does not render documentation.
+- A very large document is parsed on the server's single thread (up to 2 MB: well under a second in tests); the per-user limit is the only protection against many at once.
+- A document may contain a secret in an example value; the import report does not look for that.
+- Not checked in a real browser (jsdom only), and CI for this commit has not been seen.
 
