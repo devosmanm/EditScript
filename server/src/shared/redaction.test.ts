@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { REDACTED, redactHeaderObject, redactHeaders, redactUrl } from './redaction.js';
+import {
+  REDACTED,
+  redactHeaderObject,
+  redactHeaders,
+  redactUrl,
+  urlForHistory,
+} from './redaction.js';
 
 describe('redactHeaders', () => {
   it('hides credential values and keeps everything else, including order and duplicates', () => {
@@ -74,5 +80,35 @@ describe('redactUrl', () => {
 
   it('replaces something that is not a URL rather than echoing it', () => {
     expect(redactUrl('not a url with a SECRET')).toBe(REDACTED);
+  });
+});
+
+describe('urlForHistory', () => {
+  it('keeps only origin and path', () => {
+    expect(
+      urlForHistory('https://user:pw@api.example.com:8443/v1/items?api_key=SECRET&x=1#frag'),
+    ).toBe('https://api.example.com:8443/v1/items');
+    expect(urlForHistory('http://example.com')).toBe('http://example.com/');
+  });
+
+  it('never keeps a query string or credentials, whatever the shape', () => {
+    for (const raw of [
+      'https://a.test/p?token=SECRET',
+      'https://SECRET@a.test/p',
+      'https://SECRET:SECRET@a.test/p?x=SECRET#SECRET',
+      'https://a.test/p?%74oken=SECRET',
+    ]) {
+      expect(urlForHistory(raw)).not.toMatch(/SECRET|\?|#|@/);
+    }
+  });
+
+  it('replaces unparseable input and opaque origins', () => {
+    expect(urlForHistory('not a url')).toBe(REDACTED);
+    expect(urlForHistory('')).toBe(REDACTED);
+    expect(urlForHistory('data:text/plain,SECRET')).toBe(REDACTED);
+  });
+
+  it('caps the length', () => {
+    expect(urlForHistory(`https://a.test/${'x'.repeat(5000)}`).length).toBeLessThanOrEqual(2000);
   });
 });

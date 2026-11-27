@@ -21,7 +21,9 @@ import { createConcurrencyLimiter } from './modules/execution/concurrency-limite
 import { createExecutionService } from './modules/execution/execution.service.js';
 import { createExecutionRouter } from './modules/execution/execution.routes.js';
 import { perInstanceShare } from './modules/execution/instance-share.js';
+import { recordRun } from './modules/history/history.service.js';
 import { healthRouter } from './modules/health/health.routes.js';
+import { historyRouter } from './modules/history/history.routes.js';
 import { requestsRouter } from './modules/requests/requests.routes.js';
 import { workspacesRouter } from './modules/workspaces/workspaces.routes.js';
 import { JSON_LIMIT_AUTH, JSON_LIMIT_DEFAULT, JSON_LIMIT_REQUESTS } from './shared/limits.js';
@@ -106,6 +108,7 @@ export function createApp(options: AppOptions = {}): express.Express {
       maxRedirects: exec.maxRedirects,
     },
     enabled: options.executionEnabled ?? env.EXECUTION_ENABLED,
+    recordRun,
   });
 
   // Everything below belongs to one workspace. The URL's workspace ID is only a selector:
@@ -124,6 +127,7 @@ export function createApp(options: AppOptions = {}): express.Express {
     express.json({ limit: JSON_LIMIT_REQUESTS }),
     createExecutionRouter(executionService, { rateLimitPerMinute: share(exec.rateLimitPerMinute) }),
   );
+  workspaceScoped.use('/history', historyRouter);
   app.use('/api/v1/workspaces/:workspaceId', workspaceScoped);
 
   app.use(notFoundHandler);

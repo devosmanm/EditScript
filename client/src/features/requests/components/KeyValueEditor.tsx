@@ -1,6 +1,6 @@
 import { MAX_ROWS } from '../limits';
 import type { Issues } from '../validation';
-import type { KeyValueRow } from '../types';
+import { SECRET_MASK, type KeyValueRow } from '../types';
 
 type Props = {
   /** Plural name used in labels, for example "Header". */
@@ -14,6 +14,11 @@ type Props = {
   keyPlaceholder?: string;
   valuePlaceholder?: string;
 };
+
+/** The row with its stored credential let go: the user is about to type a new value. */
+function replaced(row: KeyValueRow): KeyValueRow {
+  return { key: row.key, value: '', enabled: row.enabled };
+}
 
 /** Editable rows with an enable checkbox, so a value can be switched off without losing it. */
 export function KeyValueEditor({
@@ -64,15 +69,38 @@ export function KeyValueEditor({
                   spellCheck={false}
                   className="input input-mono input-sm w-1/3"
                 />
-                <input
-                  value={row.value}
-                  onChange={(e) => update(index, { value: e.target.value })}
-                  placeholder={valuePlaceholder}
-                  aria-label={`${label} value ${index + 1}`}
-                  aria-invalid={hasError}
-                  spellCheck={false}
-                  className="input input-mono input-sm flex-1"
-                />
+                {row.value === SECRET_MASK ? (
+                  // A stored credential: the browser never has the real text. It is kept as it is
+                  // (mask and secretId go back to the server unchanged) unless the user replaces it.
+                  <>
+                    <input
+                      type="password"
+                      readOnly
+                      value={SECRET_MASK}
+                      aria-label={`${label} value ${index + 1} (stored securely)`}
+                      className="input input-mono input-sm flex-1"
+                    />
+                    <span className="field-hint shrink-0 text-xs">Stored securely</span>
+                    <button
+                      type="button"
+                      onClick={() => onChange(rows.map((r, i) => (i === index ? replaced(r) : r)))}
+                      aria-label={`Replace ${label.toLowerCase()} value ${index + 1}`}
+                      className="btn btn-secondary btn-sm"
+                    >
+                      Replace
+                    </button>
+                  </>
+                ) : (
+                  <input
+                    value={row.value}
+                    onChange={(e) => update(index, { value: e.target.value })}
+                    placeholder={valuePlaceholder}
+                    aria-label={`${label} value ${index + 1}`}
+                    aria-invalid={hasError}
+                    spellCheck={false}
+                    className="input input-mono input-sm flex-1"
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => onChange(rows.filter((_, i) => i !== index))}

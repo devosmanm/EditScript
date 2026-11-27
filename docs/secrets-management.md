@@ -98,7 +98,7 @@ State on 2026-11-27: a report-only run against the development database found **
 # 6. Redaction (logs, history, exports)
 
 - **Logs.** The application does not log request configurations, headers or bodies. The access log keeps only id, method, path and status. The logger also masks any `config.headers[*].value`, stored secret or key that might be logged by mistake.
-- **History and exports** do not exist yet. `server/src/shared/redaction.ts` is the tool for them: `redactHeaders` and `redactHeaderObject` hide credential header values (request and response, including `Set-Cookie`), and `redactUrl` removes URL credentials and sensitive query values. **Phase 5 history must use them.** An export must never include a secret envelope or key.
+- **History** (Phase 5) stores no headers, bodies or query strings at all, and keeps the URL as origin and path only (`urlForHistory`). **Exports** do not exist yet. `server/src/shared/redaction.ts` is the tool for them: `redactHeaders` and `redactHeaderObject` hide credential header values (request and response, including `Set-Cookie`), and `redactUrl` removes URL credentials and sensitive query values. Any future export must use them. An export must never include a secret envelope or key.
 - **Errors** never contain header values or any secret text.
 
 # 7. What this does and does not defend against
@@ -117,5 +117,5 @@ State on 2026-11-27: a report-only run against the development database found **
 
 - **Key rotation of stored data.** The service can re-encrypt (`needsRotation`, `rotate`) and the settings support new and old keys, but there is no command that re-encrypts everything saved under an old key. Until there is, keep old keys in `ENCRYPTION_OLD_KEYS`.
 - **Environment secrets** (Phase 6) reuse this service but are not built.
-- **UI** for stored secrets (masked field, Replace) is not built; the contract is in section 4.
+- **UI** for stored secrets: built in Phase 5 (hidden read-only field, "Stored securely", Replace). A credential typed into a header value is visible as text until it is saved.
 - **Secrets inside request bodies** are not encrypted.

@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
 import { useSession, useSignOut } from '../features/auth';
 import { Sidebar } from '../features/collections';
 
@@ -19,6 +19,9 @@ export function AppShell() {
           DevAPI Studio
         </span>
         <div className="flex items-center gap-3 text-sm">
+          <Link to="/history" className="link font-medium">
+            History
+          </Link>
           <span className="text-fg-secondary">{data?.user.email}</span>
           <button
             type="button"

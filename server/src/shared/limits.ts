@@ -16,6 +16,12 @@ export const MAX_CONCURRENT_EXECUTIONS_PER_USER = 5;
 // Across all users on this server process. PROPOSED default (not in the accepted list).
 export const MAX_CONCURRENT_EXECUTIONS_GLOBAL = 50;
 
+// Request history (Phase 5). Both are PROPOSED defaults, tunable through the environment.
+export const HISTORY_MAX_PER_USER = 500; // newest runs kept per user per workspace
+export const HISTORY_RETENTION_DAYS = 30;
+export const HISTORY_PAGE_SIZE_DEFAULT = 50;
+export const HISTORY_PAGE_SIZE_MAX = 100;
+
 // Per-route JSON body limits for our own API (bytes of JSON text, not decoded content).
 export const JSON_LIMIT_AUTH = '10kb';
 export const JSON_LIMIT_DEFAULT = '100kb';

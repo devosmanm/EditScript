@@ -3,6 +3,7 @@ import {
   useMemo,
   useState,
   type FormEvent,
+  type KeyboardEvent,
   type MutableRefObject,
   type ReactNode,
 } from 'react';
@@ -25,6 +26,12 @@ type Props = {
   error: unknown;
   onSave: (values: RequestFormValues, changes: Partial<RequestFormValues>) => void;
   actions?: ReactNode;
+  /** Sending is optional: the editor shows a Send button only when the page supplies this. */
+  send?: {
+    onSend: (values: RequestFormValues) => void;
+    onCancel: () => void;
+    sending: boolean;
+  };
   /**
    * The parent sets `allow = true` just before it deliberately leaves the page (after a save or
    * a delete), so the "unsaved changes" prompt does not block that navigation.
@@ -48,7 +55,16 @@ const countProblems = (issues: Issues, prefix: string) =>
     key.startsWith(prefix),
   ).length;
 
-export function RequestForm({ initial, mode, saving, error, onSave, actions, leaveGuard }: Props) {
+export function RequestForm({
+  initial,
+  mode,
+  saving,
+  error,
+  onSave,
+  actions,
+  send,
+  leaveGuard,
+}: Props) {
   const [values, setValues] = useState(initial);
   const [tab, setTab] = useState<TabId>('params');
   // The values as they were when Save was last clicked: server messages apply only to those.
@@ -115,6 +131,23 @@ export function RequestForm({ initial, mode, saving, error, onSave, actions, lea
   }
 
   const canSave = errorCount === 0 && (mode === 'create' || dirty) && !saving;
+  // Sending needs a URL and nothing the server would refuse; unfinished drafts can still be saved.
+  // The name matters only for saving, so it never blocks a send.
+  const sendErrors = Object.keys(issues.errors).filter((key) => key !== 'name').length;
+  const canSend =
+    Boolean(send) && !send?.sending && sendErrors === 0 && values.urlTemplate.trim() !== '';
+
+  function handleSend() {
+    if (send && canSend) send.onSend(values);
+  }
+
+  // Ctrl+Enter (Cmd+Enter on a Mac) sends from anywhere in the editor.
+  function handleKeyDown(event: KeyboardEvent<HTMLFormElement>) {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      handleSend();
+    }
+  }
 
   const tabs: { id: TabId; label: string; count: number }[] = [
     { id: 'params', label: 'Params', count: values.config.queryParams.length },
@@ -130,7 +163,7 @@ export function RequestForm({ initial, mode, saving, error, onSave, actions, lea
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+    <form onSubmit={handleSubmit} onKeyDown={handleKeyDown} className="space-y-4" noValidate>
       <div className="flex items-center gap-3">
         <h1 className="text-2xl font-semibold">{mode === 'create' ? 'New request' : 'Request'}</h1>
         {dirty && mode === 'edit' && (
@@ -229,6 +262,26 @@ export function RequestForm({ initial, mode, saving, error, onSave, actions, lea
             )}
           </div>
         </div>
+        {send && (
+          <div className="self-end">
+            {send.sending ? (
+              <button type="button" onClick={send.onCancel} className="btn btn-secondary">
+                Cancel
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSend}
+                disabled={!canSend}
+                aria-keyshortcuts="Control+Enter"
+                title="Send (Ctrl+Enter)"
+                className="btn btn-primary"
+              >
+                Send
+              </button>
+            )}
+          </div>
+        )}
         <div>
           <label htmlFor="req-env" className="field-label">
             Environment
@@ -345,9 +398,12 @@ export function RequestForm({ initial, mode, saving, error, onSave, actions, lea
         </div>
       </div>
 
-      <p className="field-hint">
-        Sending the request and viewing the response arrive in the next phases.
-      </p>
+      {send && (
+        <p className="field-hint">
+          Send runs what is in the editor now, saved or not.
+          {mode === 'edit' && dirty ? ' You have unsaved changes: they are what gets sent.' : ''}
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" disabled={!canSave} className="btn btn-primary">

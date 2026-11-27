@@ -121,3 +121,10 @@ All of these must be true before `EXECUTION_ENABLED=true` on a public server:
 - [ ] Logging has been checked on the deployed system for absence of URLs, headers and bodies.
 - [ ] Abuse controls for new accounts are decided (verification, quotas).
 - [ ] Rate and concurrency limits are reviewed for the expected number of users.
+
+# 8. Request history (Phase 5)
+
+- A history row has **no column** for headers, bodies or query strings, so those cannot be stored by mistake. The URL is stored as origin and path only (`urlForHistory` in `shared/redaction.ts`); fragments and credentials before the host are dropped.
+- Known gap: a secret placed inside the URL **path** (for example `/bot<token>/send`) cannot be told apart from an ordinary path. Users can delete entries or clear their history; retention is limited (500 runs per user per workspace, 30 days, configurable).
+- A user sees and deletes only their own runs, in a workspace they belong to; the identity and workspace come from the session, never from the request.
+- Recording is best effort and happens after the outbound slot is released, so a history failure never hides a response and never holds a slot.

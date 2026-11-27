@@ -23,7 +23,12 @@ type ErrorEnvelope = {
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
 /** Calls the backend and unwraps `{ data }`. Throws ApiError using the standard error envelope. */
-async function apiRequest<T>(method: Method, path: string, body?: unknown): Promise<T> {
+async function apiRequest<T>(
+  method: Method,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
@@ -31,6 +36,7 @@ async function apiRequest<T>(method: Method, path: string, body?: unknown): Prom
     method,
     headers,
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    ...(signal ? { signal } : {}),
   });
 
   if (response.status === 204) return undefined as T;
@@ -50,6 +56,8 @@ async function apiRequest<T>(method: Method, path: string, body?: unknown): Prom
 }
 
 export const apiGet = <T>(path: string) => apiRequest<T>('GET', path);
-export const apiPost = <T>(path: string, body?: unknown) => apiRequest<T>('POST', path, body);
+/** `signal` lets the caller cancel a slow request (the server then stops its outbound call too). */
+export const apiPost = <T>(path: string, body?: unknown, signal?: AbortSignal) =>
+  apiRequest<T>('POST', path, body, signal);
 export const apiPatch = <T>(path: string, body: unknown) => apiRequest<T>('PATCH', path, body);
 export const apiDelete = (path: string) => apiRequest<void>('DELETE', path);

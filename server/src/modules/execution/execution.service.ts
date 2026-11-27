@@ -1,6 +1,7 @@
 import type { SafeHttpClient } from '../../infrastructure/http/safe-http-client.js';
 import { logger } from '../../infrastructure/logging/logger.js';
 import { AppError } from '../../shared/errors/app-error.js';
+import type { HistoryRecorder } from '../history/index.js';
 import { resolveExecutionSource } from '../requests/index.js';
 import type { ConcurrencyLimiter } from './concurrency-limiter.js';
 import type { ExecutionRequestInput } from './execution.schema.js';
@@ -22,6 +23,8 @@ export type ExecutionDeps = {
   limits: ExecutionLimits;
   /** The master switch. When false nothing is ever sent, whatever else is configured. */
   enabled: boolean;
+  /** Saves a sanitized record of each run. Failing to save never changes what the user gets. */
+  recordRun: HistoryRecorder;
 };
 
 type ExecuteArgs = {
@@ -31,6 +34,11 @@ type ExecuteArgs = {
   /** Aborted when the caller goes away, so the outbound request is stopped too. */
   signal: AbortSignal;
 };
+
+// Only the kind of error is logged: its message could echo values from the query that failed.
+function errorName(err: unknown): string {
+  return err instanceof Error ? err.name : 'UnknownError';
+}
 
 export function createExecutionService(deps: ExecutionDeps) {
   async function execute({
@@ -57,18 +65,21 @@ export function createExecutionService(deps: ExecutionDeps) {
       );
     }
 
+    let source: Awaited<ReturnType<typeof resolveExecutionSource>>;
+    let prepared: ReturnType<typeof prepareRequest>;
+    let result: Awaited<ReturnType<SafeHttpClient['execute']>>;
     try {
       // What to send: a saved request or the snapshot of the editor. The workspace comes from the
       // verified session, and stored credentials are decrypted here, in memory, only now.
-      const source = await resolveExecutionSource(workspaceId, input);
-      const prepared = prepareRequest({
+      source = await resolveExecutionSource(workspaceId, input);
+      prepared = prepareRequest({
         method: source.method,
         urlTemplate: source.urlTemplate,
         config: source.config,
         timeouts: { defaultMs: deps.limits.defaultTimeoutMs, maxMs: deps.limits.maxTimeoutMs },
       });
 
-      const result = await deps.httpClient.execute(
+      result = await deps.httpClient.execute(
         {
           method: prepared.method,
           url: prepared.url,
@@ -82,56 +93,80 @@ export function createExecutionService(deps: ExecutionDeps) {
         },
         signal,
       );
-
-      // One audit line per execution. Host only: no path, query string, headers or bodies,
-      // because any of those can hold credentials.
-      logger.info(
-        {
-          event: 'request_executed',
-          userId,
-          workspaceId,
-          method: prepared.method,
-          host: new URL(prepared.url).hostname,
-          outcome: result.ok ? 'response' : 'transport_error',
-          ...(result.ok
-            ? { statusCode: result.response.statusCode, sizeBytes: result.response.sizeBytes }
-            : { errorCode: result.error.code }),
-          durationMs: result.durationMs,
-        },
-        'Request executed',
-      );
-
-      if (!result.ok) {
-        return {
-          outcome: 'transport_error',
-          durationMs: result.durationMs,
-          redirects: result.redirects,
-          transportError: result.error,
-        };
-      }
-
-      const { response } = result;
-      const contentType = response.headers.find((h) => h.name.toLowerCase() === 'content-type');
-      const body = describeBody(response.body, contentType?.value ?? null);
-      return {
-        outcome: 'response',
-        durationMs: result.durationMs,
-        redirects: result.redirects,
-        response: {
-          statusCode: response.statusCode,
-          statusText: response.statusText,
-          headers: response.headers,
-          contentType: contentType?.value ?? null,
-          bodyText: body.text,
-          bodyIsBinary: body.isBinary,
-          bodyTruncated: response.bodyTruncated,
-          sizeBytes: response.sizeBytes,
-          finalUrl: response.finalUrl,
-        },
-      };
     } finally {
       release();
     }
+
+    // One audit line per execution. Host only: no path, query string, headers or bodies,
+    // because any of those can hold credentials.
+    logger.info(
+      {
+        event: 'request_executed',
+        userId,
+        workspaceId,
+        method: prepared.method,
+        host: new URL(prepared.url).hostname,
+        outcome: result.ok ? 'response' : 'transport_error',
+        ...(result.ok
+          ? { statusCode: result.response.statusCode, sizeBytes: result.response.sizeBytes }
+          : { errorCode: result.error.code }),
+        durationMs: result.durationMs,
+      },
+      'Request executed',
+    );
+
+    // Best effort: the user already has their answer, so a history problem must not take it away.
+    // Only fixed, non-sensitive fields are passed; the history module keeps origin and path only.
+    try {
+      await deps.recordRun({
+        workspaceId,
+        userId,
+        savedRequest: source.savedRequest,
+        method: source.method,
+        url: prepared.url,
+        outcome: result.ok ? 'response' : 'transport_error',
+        statusCode: result.ok ? result.response.statusCode : null,
+        durationMs: result.durationMs,
+        responseBytes: result.ok ? result.response.sizeBytes : null,
+        bodyTruncated: result.ok ? result.response.bodyTruncated : false,
+        errorCode: result.ok ? null : result.error.code,
+        redirectCount: result.redirects.length,
+      });
+    } catch (err) {
+      logger.error(
+        { event: 'history_record_failed', userId, workspaceId, errorName: errorName(err) },
+        'Could not save request history',
+      );
+    }
+
+    if (!result.ok) {
+      return {
+        outcome: 'transport_error',
+        durationMs: result.durationMs,
+        redirects: result.redirects,
+        transportError: result.error,
+      };
+    }
+
+    const { response } = result;
+    const contentType = response.headers.find((h) => h.name.toLowerCase() === 'content-type');
+    const body = describeBody(response.body, contentType?.value ?? null);
+    return {
+      outcome: 'response',
+      durationMs: result.durationMs,
+      redirects: result.redirects,
+      response: {
+        statusCode: response.statusCode,
+        statusText: response.statusText,
+        headers: response.headers,
+        contentType: contentType?.value ?? null,
+        bodyText: body.text,
+        bodyIsBinary: body.isBinary,
+        bodyTruncated: response.bodyTruncated,
+        sizeBytes: response.sizeBytes,
+        finalUrl: response.finalUrl,
+      },
+    };
   }
 
   return { execute };

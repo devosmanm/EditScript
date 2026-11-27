@@ -23,6 +23,7 @@ model User {
   updatedAt    DateTime @updatedAt
 
   sessions          Session[]
+  requestRuns       RequestRun[]
   memberships       WorkspaceMember[]
   createdWorkspaces Workspace[]
 }
@@ -55,6 +56,7 @@ model Workspace {
   createdBy   User              @relation(fields: [createdById], references: [id], onDelete: Restrict)
   members     WorkspaceMember[]
   collections Collection[]
+  requestRuns RequestRun[]
 
   @@index([createdById])
 }
@@ -141,7 +143,47 @@ model SavedRequest {
 
   collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
   folder     Folder?    @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  runs       RequestRun[]
 
   @@index([collectionId, folderId])
   @@index([folderId])
+}
+
+enum RunOutcome {
+  RESPONSE
+  TRANSPORT_ERROR
+}
+
+// One row per executed request (Phase 5). Sanitized by construction: it has NO column for headers,
+// bodies or query strings, so a credential cannot be stored here by mistake. The URL holds origin
+// and path only. See docs/architecture.md and the history module.
+model RequestRun {
+  id             String     @id @default(uuid()) @db.Uuid
+  workspaceId    String     @db.Uuid
+  createdById    String     @db.Uuid
+  // Null once the saved request is deleted (the run stays, as a record of what was sent).
+  savedRequestId String?    @db.Uuid
+  // Name of the saved request at the time of the run; empty for an unsaved request.
+  requestName    String     @default("")
+  method         HttpMethod
+  // Origin and path only (no query string, no credentials, no fragment).
+  url            String
+  outcome        RunOutcome
+  // Set only when outcome is RESPONSE.
+  statusCode     Int?
+  durationMs     Int
+  responseBytes  Int?
+  bodyTruncated  Boolean    @default(false)
+  // Set only when outcome is TRANSPORT_ERROR (a stable code such as DNS_FAILED, never raw text).
+  errorCode      String?
+  redirectCount  Int        @default(0)
+  createdAt      DateTime   @default(now())
+
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy    User          @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  savedRequest SavedRequest? @relation(fields: [savedRequestId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdById, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([savedRequestId])
+  @@index([createdById])
 }

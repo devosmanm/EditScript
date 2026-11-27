@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { parseKeyRing } from '../shared/crypto/key-ring.js';
 import {
   DEFAULT_TIMEOUT_MS,
+  HISTORY_MAX_PER_USER,
+  HISTORY_RETENTION_DAYS,
   MAX_CONCURRENT_EXECUTIONS_GLOBAL,
   MAX_CONCURRENT_EXECUTIONS_PER_USER,
   MAX_REDIRECTS,
@@ -100,6 +102,12 @@ export const envSchema = z
      * process a request reaches. Leave at 1 for a single process.
      */
     EXECUTION_INSTANCE_COUNT: z.coerce.number().int().min(1).max(100).default(1),
+
+    // ---- Request history (sanitized: no headers, bodies or query strings are ever stored) ----
+    /** Newest runs kept per user in each workspace. Older ones are deleted when a new run is saved. */
+    HISTORY_MAX_PER_USER: z.coerce.number().int().min(1).max(5_000).default(HISTORY_MAX_PER_USER),
+    /** Runs older than this many days are deleted when a new run is saved. */
+    HISTORY_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(HISTORY_RETENTION_DAYS),
   })
   .superRefine((values, ctx) => {
     const ring = parseKeyRing({

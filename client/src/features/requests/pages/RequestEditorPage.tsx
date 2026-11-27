@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../../lib/api-client';
+import { ResponsePanel, useSendRequest } from '../../execution';
 import { RequestForm } from '../components/RequestForm';
 import { useRequest, useRequestActions } from '../hooks/useRequests';
 import { EMPTY_CONFIG, type RequestFormValues } from '../types';
@@ -18,6 +19,7 @@ export function NewRequestPage() {
   const navigate = useNavigate();
   const { create } = useRequestActions();
   const leaveGuard = useRef({ allow: false });
+  const sender = useSendRequest();
   const collectionId = params.get('collectionId');
   const folderId = params.get('folderId');
 
@@ -30,13 +32,19 @@ export function NewRequestPage() {
   }
 
   return (
-    <main className="flex-1 p-6 lg:p-8">
+    <main className="flex-1 space-y-6 p-6 lg:p-8">
       <RequestForm
         mode="create"
         initial={BLANK}
         saving={create.isPending}
         error={create.error}
         leaveGuard={leaveGuard}
+        send={{
+          sending: sender.isSending,
+          onCancel: sender.cancel,
+          // Not saved yet, so there is no stored request to match credentials against.
+          onSend: (values) => sender.send({ values }),
+        }}
         onSave={(values) =>
           create.mutate(
             { target: { collectionId, folderId }, values },
@@ -49,6 +57,12 @@ export function NewRequestPage() {
           )
         }
       />
+      <ResponsePanel
+        sending={sender.isSending}
+        error={sender.error}
+        result={sender.result}
+        onCancel={sender.cancel}
+      />
     </main>
   );
 }
@@ -60,6 +74,14 @@ export function EditRequestPage() {
   const { update, remove, duplicate } = useRequestActions();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const leaveGuard = useRef({ allow: false });
+  const sender = useSendRequest();
+  const { reset: resetSend, cancel: cancelSend } = sender;
+
+  // Opening a different request starts with a clean response area (and stops a request in flight).
+  useEffect(() => {
+    cancelSend();
+    resetSend();
+  }, [requestId, cancelSend, resetSend]);
 
   if (isPending)
     return (
@@ -101,7 +123,7 @@ export function EditRequestPage() {
   const mutationError = update.error ?? duplicate.error ?? remove.error;
 
   return (
-    <main className="flex-1 p-6 lg:p-8">
+    <main className="flex-1 space-y-6 p-6 lg:p-8">
       <RequestForm
         // Remounting on every saved version resets the form to what the server now holds.
         key={`${data.id}:${data.updatedAt}`}
@@ -110,6 +132,12 @@ export function EditRequestPage() {
         saving={update.isPending}
         error={mutationError}
         leaveGuard={leaveGuard}
+        send={{
+          sending: sender.isSending,
+          onCancel: sender.cancel,
+          // The saved request's id lets the server fill in stored credentials shown as masked.
+          onSend: (values) => sender.send({ values, requestId: data.id }),
+        }}
         onSave={(_values, changes) => update.mutate({ id: data.id, changes })}
         actions={
           confirmingDelete ? (
@@ -166,6 +194,12 @@ export function EditRequestPage() {
             </>
           )
         }
+      />
+      <ResponsePanel
+        sending={sender.isSending}
+        error={sender.error}
+        result={sender.result}
+        onCancel={sender.cancel}
       />
     </main>
   );

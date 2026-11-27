@@ -113,7 +113,7 @@ Goal: establish the documents and coding standards that will guide implementatio
 
 ## P6 — Phase 5 onward
 
-- [ ]  Response viewer and sanitized history.
+- [x]  Response viewer and sanitized history (Phase 5, section 19). Built and verified; not committed until the user approves.
 - [ ]  Environments and encrypted secrets.
 - [ ]  OpenAPI 3.1 document model, validation, import and export.
 - [ ]  Self-hosted Scalar rendering.
@@ -156,6 +156,7 @@ Goal: establish the documents and coding standards that will guide implementatio
 | Date | Update |
 | --- | --- |
 | 2026-11-26 | Organized project requirements and architecture documentation; added coding rules, design direction, task tracker and project memory. |
+| 2026-11-27 | Phase 5 (Send button, response viewer, sanitized history) built and verified (section 19). Not committed yet. |
 | 2026-11-27 | Hardening round before Phase 5: credential encryption, configurable limits, port allow list, second security review (section 18). Committed and pushed on 2026-11-27 with the user's approval. |
 | 2026-11-27 | Phase 4 (secure execution engine) built and verified (sections 16 and 17). New: `docs/threat-model-execution.md`. |
 | 2026-11-27 | The user accepted the 12 pending decisions and set the test-data rules (section 14). Applied to code: idle session expiry, session rotation, 8 KB URL, 5 MB body, per-route body limits, Cookie headers allowed, run-scoped test cleanup. Phase 3 (request builder) built and verified (section 15). |
@@ -331,7 +332,7 @@ Verified by running the code: about 260 tests for the address policy, URL checks
 
 ## 17. Open items after Phase 4
 
-- **UI:** the Send button and a basic result panel were not built because the client UI is being restyled by the user right now (uncommitted changes to many client files and a new `docs/UIdesign.md`). They belong with Phase 5 (response viewer and history).
+- **UI:** the Send button and result panel were built in Phase 5 (section 19).
 - **Phase 4 defaults to review (PROPOSED):** blocked port list, 50 concurrent requests server-wide, 60 requests per minute per user, HTTP 200 for "no answer" results (architecture suggested 502/504), bodies refused on GET/HEAD, HTTPS to HTTP redirects allowed. See threat model section 5.
 - **Cookie header storage** is still plaintext. A proposal was made in the Phase 3 review; waiting for the user's decision.
 - **Intermittent test stall** ("deletes a request"): not reproduced in 5 full runs since the database timeouts were added (one of those runs had a single unrelated one-off 500 that also did not reproduce). See section 15.
@@ -384,3 +385,42 @@ Evidence so far: two stalls (one of about 5 minutes) in the 3 full runs before c
 - The UI does not yet know about masked credentials (contract in `docs/secrets-management.md` section 4).
 - Environment secrets (Phase 6) are prepared (separate encryption purpose) but not built.
 - Committed and pushed on 2026-11-27 with the user's approval. The user's own UI redesign files were not touched by this round (verified by content hash) and were committed separately after the user confirmed the redesign was done.
+
+## 19. Phase 5 — response viewer and sanitized history — 2026-11-27
+
+**Verified (partly).** Checks run, with their actual results:
+
+- Server history tests: 20 passed. Client tests: 77 passed (were 48). Lint, Prettier check, TypeScript and the client production build: clean.
+- **One full server run:** 712 passed, 4 failed, 12 skipped (728 total, 873 s). All 4 failures were test setup (registration returned HTTP 500), caused by `P2028` "Unable to start a transaction in the given time" from the hosted database. The 12 skipped tests are the ones in `folders.test.ts`, whose setup hit the same error. Those two files (`folders.test.ts`, `execution.test.ts`) were rerun alone: 48 passed. **A single clean full run was not obtained**; the rest of the suite passed in the run that had the errors.
+- Not checked: a real browser, and CI.
+
+### What was built
+
+- **Server:** `RequestRun` table (migration `20261127030000_request_runs`, applied to the development database; CHECK constraints and RLS like the other tables). `history` module: list (newest first, keyset pagination, 50 per page, 100 at most), delete one entry, clear. Every completed run (an answer or a transport error) is recorded after the outbound slot is released, best effort: if saving fails, the user still gets the response and the failure is logged without details.
+- **What a history row holds:** method, saved-request id and name (the name as it was then), URL as origin and path only, outcome, status code, duration, response size, truncated flag, error code, redirect count, time. There is **no column** for headers, bodies or query strings, so none can be stored by mistake (a test checks the column list).
+- **Client:** Send button (and Ctrl+Enter) in the request editor; Cancel while running (the server then stops its outbound call too); response panel with status badge (number, text and a word, never colour alone), time, size, Body (Pretty/Raw for JSON, Copy with a confirmation), Headers table, redirects, a truncation notice, a binary notice, and a separate "No response received" banner for transport errors; a History page (`/history`, link in the header) with Load more, delete one and Clear with confirmation. Stored credentials are shown as a hidden read-only field with "Stored securely" and a Replace button (contract in `docs/secrets-management.md` section 4).
+- Response bodies are only ever rendered as plain text (a test sends HTML with a script and an image and checks nothing is created).
+
+### Decisions made in this round (PROPOSED, please review)
+
+| # | Decision | Reason |
+| --- | --- | --- |
+| 1 | History shows a user only **their own** runs, even inside a shared workspace | Safer default; workspaces have one member today. Easy to widen later |
+| 2 | Retention: newest **500** runs per user per workspace and **30 days**, deleted when a new run is saved (`HISTORY_MAX_PER_USER`, `HISTORY_RETENTION_DAYS`, ceilings 5000 and 365) | Keeps the table small without a background job |
+| 3 | The URL is kept as **origin and path only** | Query strings are where API keys usually are. A secret placed in the *path* cannot be detected; the user can delete entries |
+| 4 | Only requests that were actually sent are recorded. Refused ones (invalid input, unknown request, rate limited, execution off) are not | They never reached the network |
+| 5 | Deleting a saved request keeps its history entries (name kept, link removed). Deleting a user deletes their history | Matches the "record of what was sent" purpose |
+| 6 | A blank name does not block **Send** (it still blocks saving) | A scratch request needs no name |
+| 7 | Bodies over 1 MB are not pretty-printed, and at most 500 000 characters are drawn; Copy copies everything | Keeps the page responsive |
+| 8 | Response headers are shown to the user who sent the request, never stored | History keeps no headers at all |
+
+### Remaining
+
+- Not checked in a real browser (tests run in jsdom). Visual review, small screens and dark theme are still open.
+- A credential the user **types** into a header value is visible as text until it is saved (then it is masked). A hidden-while-typing field was not added.
+- Variables and environments are Phase 6: `{{variables}}` in a URL are not replaced yet, so such a request is reported by the server.
+- Response cookies are shown only as the `Set-Cookie` headers; there is no separate cookie view.
+- **Database wait errors in tests are recurring:** the same `P2028` registration failure hit 4 tests in the full run, and probably the 2 failed setups in the first history run. Suspects (unproven): the hosted database being slow at that moment, or too many connections when test files run in parallel (the development app was also open on the same database). Not investigated further. If it keeps happening, look at the pool size and the transaction wait time (10 s) in `infrastructure/database/prisma.ts`.
+- The first run of the new server history tests had 2 tests fail in test setup (registration returned an unexpected status; the number was not printed). The same tests passed on the next run and in the full run. Cause not found; the setup message now includes the status so a repeat explains itself.
+- CI for these changes has not been seen (the repository is private and `gh` is not signed in): check the GitHub Actions tab after pushing.
+

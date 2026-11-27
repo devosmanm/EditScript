@@ -205,6 +205,8 @@ export type ExecutionSource = {
   method: HttpMethodName;
   urlTemplate: string;
   config: RequestConfig;
+  /** The saved request this came from, if any (used to label history). Never holds credentials. */
+  savedRequest: { id: string; name: string } | null;
 };
 
 type Snapshot = { method: HttpMethodName; urlTemplate: string; config: RequestConfig };
@@ -224,10 +226,12 @@ export async function resolveExecutionSource(
   if ('request' in input) {
     const { request } = input;
     let existing: StoredConfig | null = null;
+    let savedRequest: ExecutionSource['savedRequest'] = null;
     if (input.requestId !== undefined) {
       const row = await findRequestInWorkspace(prisma, workspaceId, input.requestId);
       if (!row) throw requestNotFound();
       existing = parseStoredConfig(row.configJson);
+      savedRequest = { id: row.id, name: row.name };
     }
     return {
       method: request.method,
@@ -236,6 +240,7 @@ export async function resolveExecutionSource(
         ...request.config,
         headers: resolveIncomingHeaders(request.config.headers, existing?.headers ?? null, secrets),
       },
+      savedRequest,
     };
   }
 
@@ -251,5 +256,6 @@ export async function resolveExecutionSource(
       body: stored.body,
       ...(stored.timeoutMs !== undefined ? { timeoutMs: stored.timeoutMs } : {}),
     },
+    savedRequest: { id: row.id, name: row.name },
   };
 }

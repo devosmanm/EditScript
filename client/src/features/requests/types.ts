@@ -1,6 +1,13 @@
 import type { HttpMethod } from '../collections/types';
 
-export type KeyValueRow = { key: string; value: string; enabled: boolean };
+/**
+ * What the server shows instead of a stored credential (see docs/secrets-management.md section 4).
+ * A row holding this value is a stored secret: the browser never has the real text.
+ */
+export const SECRET_MASK = '••••••••';
+
+/** `secretId` identifies a stored credential and must be sent back unchanged to keep it. */
+export type KeyValueRow = { key: string; value: string; enabled: boolean; secretId?: string };
 
 export type RequestBody =
   | { type: 'none' }
