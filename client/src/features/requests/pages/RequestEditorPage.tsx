@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../../lib/api-client';
+import { useActiveEnvironment } from '../../environments';
 import { ResponsePanel, useSendRequest } from '../../execution';
 import { RequestForm } from '../components/RequestForm';
 import { useRequest, useRequestActions } from '../hooks/useRequests';
@@ -20,6 +21,7 @@ export function NewRequestPage() {
   const { create } = useRequestActions();
   const leaveGuard = useRef({ allow: false });
   const sender = useSendRequest();
+  const environment = useActiveEnvironment();
   const collectionId = params.get('collectionId');
   const folderId = params.get('folderId');
 
@@ -39,11 +41,13 @@ export function NewRequestPage() {
         saving={create.isPending}
         error={create.error}
         leaveGuard={leaveGuard}
+        environment={environment}
         send={{
           sending: sender.isSending,
           onCancel: sender.cancel,
           // Not saved yet, so there is no stored request to match credentials against.
-          onSend: (values) => sender.send({ values }),
+          onSend: (values) =>
+            sender.send({ values, ...(environment.id ? { environmentId: environment.id } : {}) }),
         }}
         onSave={(values) =>
           create.mutate(
@@ -75,6 +79,7 @@ export function EditRequestPage() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const leaveGuard = useRef({ allow: false });
   const sender = useSendRequest();
+  const environment = useActiveEnvironment();
   const { reset: resetSend, cancel: cancelSend } = sender;
 
   // Opening a different request starts with a clean response area (and stops a request in flight).
@@ -132,11 +137,17 @@ export function EditRequestPage() {
         saving={update.isPending}
         error={mutationError}
         leaveGuard={leaveGuard}
+        environment={environment}
         send={{
           sending: sender.isSending,
           onCancel: sender.cancel,
           // The saved request's id lets the server fill in stored credentials shown as masked.
-          onSend: (values) => sender.send({ values, requestId: data.id }),
+          onSend: (values) =>
+            sender.send({
+              values,
+              requestId: data.id,
+              ...(environment.id ? { environmentId: environment.id } : {}),
+            }),
         }}
         onSave={(_values, changes) => update.mutate({ id: data.id, changes })}
         actions={

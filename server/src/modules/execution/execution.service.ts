@@ -1,6 +1,7 @@
 import type { SafeHttpClient } from '../../infrastructure/http/safe-http-client.js';
 import { logger } from '../../infrastructure/logging/logger.js';
 import { AppError } from '../../shared/errors/app-error.js';
+import { resolveEnvironmentVariables } from '../environments/index.js';
 import type { HistoryRecorder } from '../history/index.js';
 import { resolveExecutionSource } from '../requests/index.js';
 import type { ConcurrencyLimiter } from './concurrency-limiter.js';
@@ -72,7 +73,15 @@ export function createExecutionService(deps: ExecutionDeps) {
       // What to send: a saved request or the snapshot of the editor. The workspace comes from the
       // verified session, and stored credentials are decrypted here, in memory, only now.
       source = await resolveExecutionSource(workspaceId, input);
+      // Environment secrets are decrypted here too, in memory, only now.
+      const environment =
+        input.environmentId !== undefined
+          ? await resolveEnvironmentVariables(workspaceId, input.environmentId)
+          : null;
       prepared = prepareRequest({
+        ...(environment
+          ? { variables: environment.variables, environmentName: environment.name }
+          : {}),
         method: source.method,
         urlTemplate: source.urlTemplate,
         config: source.config,
@@ -105,7 +114,8 @@ export function createExecutionService(deps: ExecutionDeps) {
         userId,
         workspaceId,
         method: prepared.method,
-        host: new URL(prepared.url).hostname,
+        // A secret variable in the URL could be part of the host: then nothing is logged.
+        host: prepared.secretInUrl ? '[hidden]' : new URL(prepared.url).hostname,
         outcome: result.ok ? 'response' : 'transport_error',
         ...(result.ok
           ? { statusCode: result.response.statusCode, sizeBytes: result.response.sizeBytes }
@@ -123,7 +133,7 @@ export function createExecutionService(deps: ExecutionDeps) {
         userId,
         savedRequest: source.savedRequest,
         method: source.method,
-        url: prepared.url,
+        url: prepared.historyUrl, // never `prepared.url`: it may hold secret variable values
         outcome: result.ok ? 'response' : 'transport_error',
         statusCode: result.ok ? result.response.statusCode : null,
         durationMs: result.durationMs,

@@ -19,6 +19,9 @@ export function AppShell() {
           DevAPI Studio
         </span>
         <div className="flex items-center gap-3 text-sm">
+          <Link to="/environments" className="link font-medium">
+            Environments
+          </Link>
           <Link to="/history" className="link font-medium">
             History
           </Link>

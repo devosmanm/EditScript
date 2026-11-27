@@ -22,8 +22,15 @@ export const HISTORY_RETENTION_DAYS = 30;
 export const HISTORY_PAGE_SIZE_DEFAULT = 50;
 export const HISTORY_PAGE_SIZE_MAX = 100;
 
+// Environments (Phase 6). PROPOSED defaults.
+export const MAX_ENVIRONMENTS_PER_WORKSPACE = 20;
+export const MAX_VARIABLES_PER_ENVIRONMENT = 100;
+export const MAX_VARIABLE_VALUE_LENGTH = 4096;
+
 // Per-route JSON body limits for our own API (bytes of JSON text, not decoded content).
 export const JSON_LIMIT_AUTH = '10kb';
 export const JSON_LIMIT_DEFAULT = '100kb';
 // A saved request may hold a 5 MB body, and JSON escaping adds a little overhead.
 export const JSON_LIMIT_REQUESTS = '6mb';
+// 100 variables of up to 4096 characters, plus JSON overhead.
+export const JSON_LIMIT_ENVIRONMENTS = '1mb';

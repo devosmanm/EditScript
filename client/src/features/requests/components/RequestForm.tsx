@@ -9,6 +9,12 @@ import {
 } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { ApiError } from '../../../lib/api-client';
+import {
+  EnvironmentSelector,
+  placeholdersIn,
+  resolveForDisplay,
+  type ActiveEnvironment,
+} from '../../environments';
 import { HTTP_METHODS, type HttpMethod } from '../../collections';
 import { DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS } from '../limits';
 import { stableJson } from '../stable-json';
@@ -26,6 +32,8 @@ type Props = {
   error: unknown;
   onSave: (values: RequestFormValues, changes: Partial<RequestFormValues>) => void;
   actions?: ReactNode;
+  /** The environment whose variables fill {{placeholders}} (see the environments feature). */
+  environment: ActiveEnvironment;
   /** Sending is optional: the editor shows a Send button only when the page supplies this. */
   send?: {
     onSend: (values: RequestFormValues) => void;
@@ -62,6 +70,7 @@ export function RequestForm({
   error,
   onSave,
   actions,
+  environment,
   send,
   leaveGuard,
 }: Props) {
@@ -84,6 +93,35 @@ export function RequestForm({
     warnings: clientIssues.warnings,
   };
   const errorCount = Object.keys(issues.errors).length;
+
+  // Variables: which {{names}} the request uses, and what the chosen environment makes of them.
+  const urlResolution = resolveForDisplay(values.urlTemplate, environment.current);
+  const usedNames = useMemo(() => {
+    const { config } = values;
+    const texts = [
+      values.urlTemplate,
+      ...config.headers.filter((r) => r.enabled).map((r) => r.value),
+      ...config.queryParams.filter((r) => r.enabled).flatMap((r) => [r.key, r.value]),
+      config.body.type === 'json' || config.body.type === 'text'
+        ? config.body.content
+        : config.body.type === 'form'
+          ? config.body.fields.filter((r) => r.enabled).flatMap((r) => [r.key, r.value])
+          : [],
+    ].flat();
+    return [...new Set(texts.flatMap((text) => placeholdersIn(text)))];
+  }, [values]);
+  const definedNames = new Set(environment.current?.variables.map((variable) => variable.key));
+  const undefinedNames = environment.current
+    ? usedNames.filter((name) => !definedNames.has(name))
+    : usedNames;
+  const placeholderNote =
+    usedNames.length === 0
+      ? null
+      : environment.id === null
+        ? `Uses variables (${usedNames.join(', ')}). Choose an environment to fill them in.`
+        : environment.current && undefinedNames.length > 0
+          ? `Not defined in "${environment.current.name}": ${undefinedNames.join(', ')}.`
+          : null;
 
   const generalError =
     error instanceof ApiError
@@ -260,6 +298,14 @@ export function RequestForm({
             {!issues.errors['urlTemplate'] && issues.warnings['urlTemplate'] && (
               <p className="mt-1 text-sm text-warning">Warning: {issues.warnings['urlTemplate']}</p>
             )}
+            {placeholderNote && (
+              <p className="mt-1 text-sm text-warning">Warning: {placeholderNote}</p>
+            )}
+            {urlResolution.preview !== null && urlResolution.unresolved.length === 0 && (
+              <p className="mt-1 break-all font-mono text-xs text-fg-secondary">
+                Resolves to: {urlResolution.preview}
+              </p>
+            )}
           </div>
         </div>
         {send && (
@@ -282,14 +328,7 @@ export function RequestForm({
             )}
           </div>
         )}
-        <div>
-          <label htmlFor="req-env" className="field-label">
-            Environment
-          </label>
-          <select id="req-env" disabled className="input mt-1 w-auto">
-            <option>No environment</option>
-          </select>
-        </div>
+        <EnvironmentSelector active={environment} />
       </div>
 
       <div>

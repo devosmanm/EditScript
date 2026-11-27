@@ -9,7 +9,7 @@ import type { ExecutionResult } from '../types';
  */
 export const sendRequest = (
   workspaceId: string,
-  input: { values: RequestFormValues; requestId?: string },
+  input: { values: RequestFormValues; requestId?: string; environmentId?: string },
   signal: AbortSignal,
 ) =>
   apiPost<ExecutionResult>(
@@ -21,6 +21,8 @@ export const sendRequest = (
         config: input.values.config,
       },
       ...(input.requestId !== undefined ? { requestId: input.requestId } : {}),
+      // Only a selector: the server checks the environment belongs to this workspace.
+      ...(input.environmentId !== undefined ? { environmentId: input.environmentId } : {}),
     },
     signal,
   );

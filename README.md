@@ -2,7 +2,7 @@
 
 A web app for composing and sending HTTP requests, organizing them into collections and environments, documenting APIs with OpenAPI 3.1, and running basic assertions on responses.
 
-**Status:** Phases 0 to 5 built: foundation, accounts and sign-in, collections, folders, saved requests, the request builder, a secure server-side request engine (off by default in production), a Send button with a response viewer, and sanitized request history. Next: Phase 6 (environments and encrypted secrets).
+**Status:** Phases 0 to 5 built: foundation, accounts and sign-in, collections, folders, saved requests, the request builder, a secure server-side request engine (off by default in production), a Send button with a response viewer, sanitized request history, and environments with `{{variables}}` and encrypted secret variables. Next: Phase 7 (OpenAPI import and export).
 
 ## Project documents
 

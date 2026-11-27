@@ -18,6 +18,9 @@ export const REDACT_PATHS = [
   'config.headers[*].value',
   '*.config.headers[*].value',
   '*.*.config.headers[*].value',
+  // Environment variables, wherever a list of them appears.
+  'variables[*].value',
+  '*.variables[*].value',
   // Stored secrets and the keys that protect them.
   '*.secret',
   '*.envelope',

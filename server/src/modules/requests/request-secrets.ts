@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { SecretError, type SecretsService } from '../../infrastructure/crypto/secrets.js';
 import { AppError, type FieldError } from '../../shared/errors/app-error.js';
+import { SECRET_MASK } from '../../shared/secret-mask.js';
 import type { RequestConfig, StoredConfig, StoredHeaderRow } from './request-config.schema.js';
 import { isLiteralSecretValue, isSensitiveHeaderName } from './sensitive-values.js';
 
@@ -13,8 +14,7 @@ import { isLiteralSecretValue, isSensitiveHeaderName } from './sensitive-values.
 // A secret is matched by its own id, never by its position in the list, so deleting or reordering
 // rows can never attach one row's secret to another.
 
-/** What the API shows in place of a stored secret. A fixed length, so it reveals nothing. */
-export const SECRET_MASK = '••••••••';
+export { SECRET_MASK };
 
 type ApiHeaderRow = RequestConfig['headers'][number];
 

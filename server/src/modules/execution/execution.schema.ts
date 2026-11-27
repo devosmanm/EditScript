@@ -20,9 +20,15 @@ const snapshotSchema = z.strictObject({
   }),
 });
 
+// `environmentId` selects the environment whose variables fill the {{placeholders}}. It is only a
+// selector: the server checks that the environment belongs to the caller's workspace.
 export const executionRequestSchema = z.union([
-  z.strictObject({ requestId: z.uuid() }),
-  z.strictObject({ request: snapshotSchema, requestId: z.uuid().optional() }),
+  z.strictObject({ requestId: z.uuid(), environmentId: z.uuid().optional() }),
+  z.strictObject({
+    request: snapshotSchema,
+    requestId: z.uuid().optional(),
+    environmentId: z.uuid().optional(),
+  }),
 ]);
 
 export type ExecutionRequestInput = z.infer<typeof executionRequestSchema>;

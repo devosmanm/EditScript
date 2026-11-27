@@ -53,10 +53,11 @@ model Workspace {
 
   // Restrict: a user who created a workspace cannot be deleted until the workspace is handled.
   // Account deletion is an open product decision (see docs/tasks.md).
-  createdBy   User              @relation(fields: [createdById], references: [id], onDelete: Restrict)
-  members     WorkspaceMember[]
-  collections Collection[]
-  requestRuns RequestRun[]
+  createdBy    User              @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  members      WorkspaceMember[]
+  collections  Collection[]
+  requestRuns  RequestRun[]
+  environments Environment[]
 
   @@index([createdById])
 }
@@ -141,8 +142,8 @@ model SavedRequest {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
-  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
-  folder     Folder?    @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  collection Collection   @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  folder     Folder?      @relation(fields: [folderId], references: [id], onDelete: Cascade)
   runs       RequestRun[]
 
   @@index([collectionId, folderId])
@@ -186,4 +187,38 @@ model RequestRun {
   @@index([workspaceId, createdById, createdAt(sort: Desc), id(sort: Desc)])
   @@index([savedRequestId])
   @@index([createdById])
+}
+
+// A named set of variables for a workspace, such as Local or Staging (Phase 6).
+model Environment {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  name        String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  variables EnvironmentVariable[]
+
+  // Names are unique per workspace ignoring case: a hand-written index on lower("name")
+  // in the migration (Prisma cannot express it).
+  @@index([workspaceId])
+}
+
+// A secret variable keeps NO readable value: "value" is empty and "secretEnvelope" holds the
+// AES-256-GCM envelope (see docs/secrets-management.md). A plain variable has no envelope.
+model EnvironmentVariable {
+  id             String   @id @default(uuid()) @db.Uuid
+  environmentId  String   @db.Uuid
+  key            String
+  value          String   @default("")
+  isSecret       Boolean  @default(false)
+  secretEnvelope Json?
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  environment Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+
+  @@unique([environmentId, key])
 }

@@ -6,7 +6,7 @@
 
 Credentials typed into **sensitive request headers** (`Authorization`, `Proxy-Authorization`, `Cookie`, `X-API-Key`, `X-Auth-Token`, `X-Access-Token`) are encrypted before they are saved. The database never holds them as readable text, and the API never returns them.
 
-The same service is ready for **environment secrets** (Phase 6): it already has a separate purpose, `environment-variable`.
+The same service also protects **environment secrets** (Phase 6) under a separate purpose, `environment-variable`.
 
 Not protected by this: request bodies, URLs and query parameters. Credentials typed into a URL or a sensitive query parameter are refused at save time (put the credential in a header, or use a `{{variable}}`). A value that is only a `{{variable}}` reference is not a secret and is stored as written.
 
@@ -116,6 +116,23 @@ State on 2026-11-27: a report-only run against the development database found **
 # 8. Not done yet
 
 - **Key rotation of stored data.** The service can re-encrypt (`needsRotation`, `rotate`) and the settings support new and old keys, but there is no command that re-encrypts everything saved under an old key. Until there is, keep old keys in `ENCRYPTION_OLD_KEYS`.
-- **Environment secrets** (Phase 6) reuse this service but are not built.
+- **Environment secrets** (Phase 6) reuse this service (see section 9). Key rotation of stored values is not automated for headers or variables.
 - **UI** for stored secrets: built in Phase 5 (hidden read-only field, "Stored securely", Replace). A credential typed into a header value is visible as text until it is saved.
 - **Secrets inside request bodies** are not encrypted.
+
+# 9. Environment variables (Phase 6)
+
+A variable is **plain** (stored and shown as text) or **secret**. A secret is encrypted exactly like a header credential, with the purpose `environment-variable`; its readable column is always empty and the database refuses a secret without an envelope or a plain variable with one.
+
+API shape (`/api/v1/workspaces/:workspaceId/environments`): a variable is `{ id, key, value, isSecret }`. For a secret, `value` is always `••••••••`. When saving:
+
+| The user… | The client sends | The server does |
+| --- | --- | --- |
+| leaves a secret alone | `{ id, key, value: "••••••••", isSecret: true }` | keeps the stored secret |
+| types a new value | the new text (the `id` may stay) | encrypts it; the old one is discarded |
+| leaves a variable out | nothing | deletes it (the list replaces the old one) |
+
+Refused with HTTP 422: the mask without the id of a stored secret **of this environment**; the mask on a plain variable; a stored secret switched to a visible one (that would reveal it); an id from another environment or user.
+
+**Sending.** Secrets are decrypted in `resolveEnvironmentVariables`, the only place, after an execution slot is held, and only held in memory for that call. They are never returned, never logged, and history keeps a secret in the URL as its `{{name}}`. If a secret cannot be read (for example damaged data), the send fails with the variable's name and nothing is sent.
+

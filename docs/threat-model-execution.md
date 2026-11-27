@@ -128,3 +128,13 @@ All of these must be true before `EXECUTION_ENABLED=true` on a public server:
 - Known gap: a secret placed inside the URL **path** (for example `/bot<token>/send`) cannot be told apart from an ordinary path. Users can delete entries or clear their history; retention is limited (500 runs per user per workspace, 30 days, configurable).
 - A user sees and deletes only their own runs, in a workspace they belong to; the identity and workspace come from the session, never from the request.
 - Recording is best effort and happens after the outbound slot is released, so a history failure never hides a response and never holds a slot.
+
+# 9. Variables and environments (Phase 6)
+
+- **Substitution is one pass.** A value containing `{{other}}` is not expanded again, so a variable cannot pull a secret into a place its author did not write.
+- **The result is validated like typed text.** A variable value with a line break in a header, credentials in a URL, or a private destination is refused by the same checks as before; the destination checks (SSRF, ports, DNS pinning, redirects) run on the final URL.
+- **Header names are never filled in.**
+- **Environment ownership.** `environmentId` is a selector only: it is looked up inside the caller's own workspace, and an unknown id and another user's id get the same 404.
+- **No fallback.** With no environment, or an environment that lacks a name, the request is refused and nothing is sent; messages name variables, never values.
+- **Secrets in transit through our code.** Decrypted after an execution slot is held, kept in memory for the call, never in history (stored as `{{name}}`), logs (the audit line hides the host if a secret is in the URL) or responses.
+- Residual risk: the other server may echo a secret back; the user who owns it sees it in their response, and it is not stored.

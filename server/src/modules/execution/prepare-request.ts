@@ -5,6 +5,7 @@ import {
   MAX_TIMEOUT_MS,
   MAX_URL_LENGTH,
 } from '../../shared/limits.js';
+import { VARIABLE_PLACEHOLDER, type ResolvedVariables } from '../../shared/variables.js';
 import type { RequestConfig } from '../requests/index.js';
 
 export type PreparedRequest = {
@@ -13,6 +14,13 @@ export type PreparedRequest = {
   headers: Record<string, string | string[]>;
   body: Buffer | null;
   timeoutMs: number;
+  /**
+   * The URL as it may be recorded: variables filled in EXCEPT secret ones, which stay as their
+   * {{name}}. Only this form may reach history or logs, never `url`.
+   */
+  historyUrl: string;
+  /** True when a secret variable is part of the URL template (so even the host is not loggable). */
+  secretInUrl: boolean;
 };
 
 type PrepareInput = {
@@ -21,6 +29,10 @@ type PrepareInput = {
   config: RequestConfig;
   /** From server configuration. Defaults to the accepted values (30 s default, 60 s maximum). */
   timeouts?: { defaultMs: number; maxMs: number };
+  /** The selected environment's variables. Absent when no environment is selected. */
+  variables?: ResolvedVariables;
+  /** Its name, for messages only. */
+  environmentName?: string | null;
 };
 
 // Headers the engine controls itself. Letting a user set them would break framing, connection
@@ -46,12 +58,29 @@ const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 // Anything that could end a header line or smuggle another one (tab is allowed).
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTERS = /[\u0000-\u0008\u000a-\u001f\u007f]/;
-const VARIABLE = /\{\{\s*([^{}]*?)\s*\}\}/g;
 
 const BODYLESS_METHODS = new Set(['GET', 'HEAD']);
 
-function variablesIn(text: string): string[] {
-  return [...text.matchAll(VARIABLE)].map((match) => (match[1] ?? '').trim() || '(empty)');
+/**
+ * Fills in {{name}} placeholders in one pass. A value that itself contains {{...}} is NOT filled
+ * in again, so a variable cannot pull in another one. Unknown names are kept as written and
+ * reported through `onUnresolved`.
+ */
+function fillIn(
+  text: string,
+  variables: ResolvedVariables,
+  onUnresolved: (name: string) => void,
+  keepSecretsAsNames = false,
+): string {
+  return text.replace(VARIABLE_PLACEHOLDER, (placeholder, inner: string) => {
+    const name = inner.trim();
+    const found = variables.get(name);
+    if (!found) {
+      onUnresolved(name === '' ? '(empty)' : name);
+      return placeholder;
+    }
+    return keepSecretsAsNames && found.secret ? `{{${name}}}` : found.value;
+  });
 }
 
 /**
@@ -64,28 +93,51 @@ export function prepareRequest(input: PrepareInput): PreparedRequest {
   const problem = (field: string, message: string) => problems.push({ field, message });
   const { config } = input;
 
-  // ---- Variables: environments do not exist yet, so none can be resolved. -----------------
+  // ---- Variables: every {{name}} is filled in from the selected environment ---------------
+  // Only rows that will be sent are looked at. Header NAMES are never filled in.
+  const variables: ResolvedVariables = input.variables ?? new Map();
   const unresolved = new Set<string>();
-  const noteVariables = (text: string) => variablesIn(text).forEach((name) => unresolved.add(name));
-  noteVariables(input.urlTemplate);
-  for (const row of [...config.headers, ...config.queryParams]) {
-    if (row.enabled) noteVariables(`${row.key} ${row.value}`);
-  }
-  if (config.body.type === 'json' || config.body.type === 'text')
-    noteVariables(config.body.content);
-  if (config.body.type === 'form') {
-    for (const row of config.body.fields) if (row.enabled) noteVariables(`${row.key} ${row.value}`);
-  }
+  const fill = (text: string) => fillIn(text, variables, (name) => unresolved.add(name));
+
+  const urlText = fill(input.urlTemplate);
+  const queryParams = config.queryParams.map((row) =>
+    row.enabled ? { ...row, key: fill(row.key), value: fill(row.value) } : row,
+  );
+  const headerRows = config.headers.map((row) =>
+    row.enabled ? { ...row, value: fill(row.value) } : row,
+  );
+  const bodySpec: RequestConfig['body'] =
+    config.body.type === 'json' || config.body.type === 'text'
+      ? { ...config.body, content: fill(config.body.content) }
+      : config.body.type === 'form'
+        ? {
+            type: 'form',
+            fields: config.body.fields.map((row) =>
+              row.enabled ? { ...row, key: fill(row.key), value: fill(row.value) } : row,
+            ),
+          }
+        : config.body;
+
   if (unresolved.size > 0) {
-    problem(
-      'urlTemplate',
-      `Variables are not available yet, so this request cannot be sent: ${[...unresolved].join(', ')}. ` +
-        'Replace them with real values for now. Environments come in a later phase.',
-    );
+    const names = [...unresolved].join(', ');
+    throw new AppError(422, 'VALIDATION_ERROR', 'The request cannot be sent as configured.', [
+      {
+        field: 'urlTemplate',
+        message: input.environmentName
+          ? `These variables are not defined in the environment "${input.environmentName}": ${names}.`
+          : `These variables need an environment: ${names}. Choose an environment, or replace them with real values.`,
+      },
+    ]);
   }
 
+  // What may be recorded: secret variables stay as {{name}} (see PreparedRequest.historyUrl).
+  const historyUrl = fillIn(input.urlTemplate.trim(), variables, () => undefined, true);
+  const secretInUrl = [...input.urlTemplate.matchAll(VARIABLE_PLACEHOLDER)].some(
+    (match) => variables.get((match[1] ?? '').trim())?.secret === true,
+  );
+
   // ---- URL ---------------------------------------------------------------------------------
-  const rawUrl = input.urlTemplate.trim();
+  const rawUrl = urlText.trim();
   let url: URL | null = null;
   if (rawUrl === '') {
     problem('urlTemplate', 'Enter a URL to send the request to.');
@@ -108,7 +160,7 @@ export function prepareRequest(input: PrepareInput): PreparedRequest {
 
   // ---- Query parameters ---------------------------------------------------------------------
   if (url) {
-    for (const row of config.queryParams) {
+    for (const row of queryParams) {
       if (row.enabled && row.key.trim() !== '') url.searchParams.append(row.key, row.value);
     }
   }
@@ -116,7 +168,7 @@ export function prepareRequest(input: PrepareInput): PreparedRequest {
   // ---- Headers ------------------------------------------------------------------------------
   const headers: Record<string, string | string[]> = {};
   const seen = new Map<string, string>(); // lower-case name -> the name as first written
-  config.headers.forEach((row, index) => {
+  headerRows.forEach((row, index) => {
     if (!row.enabled || row.key.trim() === '') return;
     const name = row.key.trim();
     const path = `config.headers.${index}`;
@@ -150,7 +202,7 @@ export function prepareRequest(input: PrepareInput): PreparedRequest {
   // ---- Body ---------------------------------------------------------------------------------
   let body: Buffer | null = null;
   let defaultContentType: string | null = null;
-  const { body: spec } = config;
+  const spec = bodySpec;
   if (spec.type === 'json' || spec.type === 'text') {
     if (spec.content !== '') {
       body = Buffer.from(spec.content, 'utf8');
@@ -195,5 +247,5 @@ export function prepareRequest(input: PrepareInput): PreparedRequest {
       problems,
     );
   }
-  return { method, url: url.href, headers, body, timeoutMs };
+  return { method, url: url.href, headers, body, timeoutMs, historyUrl, secretInUrl };
 }

@@ -114,7 +114,7 @@ Goal: establish the documents and coding standards that will guide implementatio
 ## P6 — Phase 5 onward
 
 - [x]  Response viewer and sanitized history (Phase 5, section 19). Built and verified; not committed until the user approves.
-- [ ]  Environments and encrypted secrets.
+- [x]  Environments and encrypted secrets (Phase 6, section 20). Built and verified; not committed until the user approves.
 - [ ]  OpenAPI 3.1 document model, validation, import and export.
 - [ ]  Self-hosted Scalar rendering.
 - [ ]  Declarative assertion editor and evaluator.
@@ -156,6 +156,7 @@ Goal: establish the documents and coding standards that will guide implementatio
 | Date | Update |
 | --- | --- |
 | 2026-11-26 | Organized project requirements and architecture documentation; added coding rules, design direction, task tracker and project memory. |
+| 2026-11-27 | Phase 6 (environments, `{{variables}}`, encrypted secret variables) built (section 20). Not committed yet. |
 | 2026-11-27 | Phase 5 (Send button, response viewer, sanitized history) built and verified (section 19). Not committed yet. |
 | 2026-11-27 | Hardening round before Phase 5: credential encryption, configurable limits, port allow list, second security review (section 18). Committed and pushed on 2026-11-27 with the user's approval. |
 | 2026-11-27 | Phase 4 (secure execution engine) built and verified (sections 16 and 17). New: `docs/threat-model-execution.md`. |
@@ -392,7 +393,8 @@ Evidence so far: two stalls (one of about 5 minutes) in the 3 full runs before c
 
 - Server history tests: 20 passed. Client tests: 77 passed (were 48). Lint, Prettier check, TypeScript and the client production build: clean.
 - **One full server run:** 712 passed, 4 failed, 12 skipped (728 total, 873 s). All 4 failures were test setup (registration returned HTTP 500), caused by `P2028` "Unable to start a transaction in the given time" from the hosted database. The 12 skipped tests are the ones in `folders.test.ts`, whose setup hit the same error. Those two files (`folders.test.ts`, `execution.test.ts`) were rerun alone: 48 passed. **A single clean full run was not obtained**; the rest of the suite passed in the run that had the errors.
-- Not checked: a real browser, and CI.
+- **CI (user-confirmed from a screenshot, 2026-11-27):** the GitHub Actions run for commit 8b5d029 (run #7) passed every step: format check, lint, typecheck, migrations, the full test suite (44 s, local Postgres container) and build. This is the clean full run the local database could not give. The run showed 1 warning annotation that was not read.
+- Not checked: a real browser.
 
 ### What was built
 
@@ -422,5 +424,42 @@ Evidence so far: two stalls (one of about 5 minutes) in the 3 full runs before c
 - Response cookies are shown only as the `Set-Cookie` headers; there is no separate cookie view.
 - **Database wait errors in tests are recurring:** the same `P2028` registration failure hit 4 tests in the full run, and probably the 2 failed setups in the first history run. Suspects (unproven): the hosted database being slow at that moment, or too many connections when test files run in parallel (the development app was also open on the same database). Not investigated further. If it keeps happening, look at the pool size and the transaction wait time (10 s) in `infrastructure/database/prisma.ts`.
 - The first run of the new server history tests had 2 tests fail in test setup (registration returned an unexpected status; the number was not printed). The same tests passed on the next run and in the full run. Cause not found; the setup message now includes the status so a repeat explains itself.
-- CI for these changes has not been seen (the repository is private and `gh` is not signed in): check the GitHub Actions tab after pushing.
+
+## 20. Phase 6 — environments, variables and encrypted secrets — 2026-11-27
+
+**Verified (partly).** Checks run, with their actual results:
+
+- Server: environments API 23 tests, execution with environments 13 tests, variable substitution 13 new unit tests, all passed. Regression run of the existing execution tests (`execution`, `execution-secrets`, `execution-limits`) and `history`: 82 passed (4 files, 462 s).
+- Client: 99 tests passed (77 before). Lint, Prettier check, TypeScript and both production builds: clean.
+- **The full server suite was not run locally** (the user asked that it not be run often); CI runs it on push.
+- Not checked: a real browser, and CI for this commit.
+
+### What was built
+
+- **Server:** `Environment` and `EnvironmentVariable` tables (migration `20261127040000_environments`, applied to the development database). Database rules: environment names unique per workspace ignoring case; variable names `[A-Za-z_][A-Za-z0-9_.-]{0,99}`; values at most 4096 characters; a secret has an empty readable value and an envelope, a plain variable has no envelope (so a secret cannot be stored as text); RLS. `environments` module: list, create, read, rename/replace variables, delete, all inside the verified workspace. Secrets use the existing AES-256-GCM service with the `environment-variable` purpose.
+- **Substitution:** `POST /executions` accepts an optional `environmentId`. `{{name}}` is filled in URL, query parameters, header values and every body type, in one pass (a value that looks like `{{other}}` is not expanded again). Header **names** are never filled. The result is validated afterwards exactly like typed text (line breaks in a header, credentials in the URL, private destinations are still refused). Unknown names give a 422 naming the variables and the environment, and nothing is sent. Secrets are decrypted only after an execution slot is held.
+- **History and logs:** history stores the URL with **secret variables left as their `{{name}}`** (never the value); the audit log hides even the host when a secret is part of the URL.
+- **Client:** Environments page (list, create) and an editor (variables table, "Secret" checkbox, hidden entry, "Stored securely" + Replace, rename, delete with confirmation, unsaved-changes prompt); an environment selector in the request editor (remembered per workspace in this browser), a "Resolves to" line (secrets shown as the mask), warnings for variables the environment does not define, and the chosen environment is sent with Send.
+
+### Decisions made in this round (PROPOSED, please review)
+
+| # | Decision | Reason |
+| --- | --- | --- |
+| 1 | A secret variable can be replaced or deleted but **never revealed**, and a stored secret cannot be switched to a visible variable | Matches the architecture ("masked; reveal only through an approved feature") |
+| 2 | Limits: 20 environments per workspace, 100 variables per environment, 4096 characters per value | Keeps the editor and the request size small |
+| 3 | Environment names are unique per workspace, ignoring case (a clash is HTTP 409) | The selector would be ambiguous otherwise |
+| 4 | Saving variables replaces the whole list; a variable's id keeps its stored secret | Same rule as header secrets (`docs/secrets-management.md` section 4) |
+| 5 | Variable values are put into a URL **as they are**, not percent-encoded | A `baseUrl` must stay a URL. Values in query parameters and form fields are encoded by the normal rules |
+| 6 | No fallback: with no environment selected, `{{name}}` is an error, never left as text and never taken from another environment | Architecture section 10.1 |
+| 7 | Deleting an environment does not touch saved requests; a request that used it simply asks for an environment again | Requests do not point at environments |
+| 8 | The selected environment is remembered in the browser only (localStorage), not stored per user on the server | No extra table; the server checks the id on every send anyway |
+
+### Remaining
+
+- Not checked in a real browser (jsdom only).
+- **Key rotation** of stored environment secrets is not automated (the service supports it; same as header secrets).
+- A secret **inside the host name** is sent but then not logged (host is hidden); a secret in the URL path is hidden from history by its name. A secret the *other server echoes back* appears in the response the user sees (that is the user's own data) and is never stored.
+- Variables are not supported in the **Params tab keys of disabled rows**, in header **names**, or inside OpenAPI imports (not built yet).
+- Environments cannot be duplicated or exported (exports must never include secrets; not built).
+- Collection-level and global variables, and request-to-request chaining, are out of scope.
 

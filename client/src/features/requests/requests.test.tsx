@@ -133,11 +133,12 @@ describe('request editor: create, reopen, edit', () => {
     expect(patchBody(calls)).toEqual({ name: 'List all users' });
   });
 
-  it('shows an environment selector that is not usable yet', async () => {
+  it('starts with no environment selected', async () => {
     editableRequest();
     renderApp('/requests/r1');
     const env = (await screen.findByLabelText('Environment')) as HTMLSelectElement;
-    expect(env.disabled).toBe(true);
+    expect(env.value).toBe('');
+    expect(within(env).getByRole('option', { name: 'No environment' })).toBeTruthy();
   });
 });
 

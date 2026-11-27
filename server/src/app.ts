@@ -22,11 +22,17 @@ import { createExecutionService } from './modules/execution/execution.service.js
 import { createExecutionRouter } from './modules/execution/execution.routes.js';
 import { perInstanceShare } from './modules/execution/instance-share.js';
 import { recordRun } from './modules/history/history.service.js';
+import { environmentsRouter } from './modules/environments/environments.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { historyRouter } from './modules/history/history.routes.js';
 import { requestsRouter } from './modules/requests/requests.routes.js';
 import { workspacesRouter } from './modules/workspaces/workspaces.routes.js';
-import { JSON_LIMIT_AUTH, JSON_LIMIT_DEFAULT, JSON_LIMIT_REQUESTS } from './shared/limits.js';
+import {
+  JSON_LIMIT_AUTH,
+  JSON_LIMIT_DEFAULT,
+  JSON_LIMIT_ENVIRONMENTS,
+  JSON_LIMIT_REQUESTS,
+} from './shared/limits.js';
 
 export type AppOptions = {
   /**
@@ -128,6 +134,11 @@ export function createApp(options: AppOptions = {}): express.Express {
     createExecutionRouter(executionService, { rateLimitPerMinute: share(exec.rateLimitPerMinute) }),
   );
   workspaceScoped.use('/history', historyRouter);
+  workspaceScoped.use(
+    '/environments',
+    express.json({ limit: JSON_LIMIT_ENVIRONMENTS }),
+    environmentsRouter,
+  );
   app.use('/api/v1/workspaces/:workspaceId', workspaceScoped);
 
   app.use(notFoundHandler);

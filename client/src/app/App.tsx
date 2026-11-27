@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router-dom';
 import { AuthForm, RedirectIfSignedIn, RequireAuth } from '../features/auth';
+import { EnvironmentEditorPage, EnvironmentsPage } from '../features/environments';
 import { HistoryPage } from '../features/history';
 import { EditRequestPage, NewRequestPage } from '../features/requests';
 import { AppShell } from './AppShell';
@@ -28,6 +29,8 @@ export const appRoutes: RouteObject[] = [
           { path: 'requests/new', element: <NewRequestPage /> },
           { path: 'requests/:requestId', element: <EditRequestPage /> },
           { path: 'history', element: <HistoryPage /> },
+          { path: 'environments', element: <EnvironmentsPage /> },
+          { path: 'environments/:environmentId', element: <EnvironmentEditorPage /> },
         ],
       },
     ],

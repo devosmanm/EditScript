@@ -17,7 +17,12 @@ export type RecordedCall = { method: string; path: string; body: unknown };
 export function mockApi(routes: MockRoutes) {
   const calls: RecordedCall[] = [];
   // Every signed-in screen loads the sidebar tree, so give it a harmless default.
-  routes = { 'GET /api/v1/workspaces/w1/collections': { body: { data: [] } }, ...routes };
+  routes = {
+    'GET /api/v1/workspaces/w1/collections': { body: { data: [] } },
+    // The request editor lists environments for its selector.
+    'GET /api/v1/workspaces/w1/environments': { body: { data: [] } },
+    ...routes,
+  };
   vi.stubGlobal(
     'fetch',
     vi.fn((path: string, init?: RequestInit) => {

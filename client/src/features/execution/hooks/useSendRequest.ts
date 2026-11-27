@@ -16,7 +16,11 @@ export function useSendRequest() {
   const controller = useRef<AbortController | null>(null);
 
   const mutation = useMutation({
-    mutationFn: (input: { values: RequestFormValues; requestId?: string }) => {
+    mutationFn: (input: {
+      values: RequestFormValues;
+      requestId?: string;
+      environmentId?: string;
+    }) => {
       controller.current?.abort();
       const next = new AbortController();
       controller.current = next;
