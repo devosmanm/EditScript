@@ -1,24 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { StatusBadge } from '../../../components/StatusBadge';
+import { EmptyState } from '../../../components/EmptyState';
+import { LoadError } from '../../../components/LoadError';
+import { LoadingState } from '../../../components/Skeleton';
 import { formatBytes, formatDuration } from '../../../lib/format';
+import { Outcome } from '../components/Outcome';
 import { useHistory, useHistoryActions } from '../hooks/useHistory';
-import type { HistoryEntry } from '../types';
 
-function Outcome({ entry }: { entry: HistoryEntry }) {
-  if (entry.outcome === 'response' && entry.statusCode !== null) {
-    return <StatusBadge statusCode={entry.statusCode} />;
-  }
-  // No answer was obtained: say so in words, and keep it visibly apart from HTTP statuses.
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span className="rounded-md bg-warning-soft px-2 py-0.5 text-sm font-semibold text-warning">
-        No response
-      </span>
-      {entry.errorCode && <code className="text-xs text-fg-secondary">{entry.errorCode}</code>}
-    </span>
-  );
-}
+type ResultFilter = 'all' | 'response' | 'transport_error';
 
 export function HistoryPage() {
   const history = useHistory();
@@ -26,6 +15,24 @@ export function HistoryPage() {
   const [confirmingClear, setConfirmingClear] = useState(false);
 
   const entries = history.data?.pages.flatMap((page) => page.items) ?? [];
+
+  // Filters apply to the entries loaded so far (the list is fetched in pages).
+  const [query, setQuery] = useState('');
+  const [result, setResult] = useState<ResultFilter>('all');
+  const needle = query.trim().toLowerCase();
+  const filtering = needle !== '' || result !== 'all';
+  const shown = entries.filter(
+    (entry) =>
+      (result === 'all' || entry.outcome === result) &&
+      (needle === '' ||
+        [entry.method, entry.requestName, entry.url].some((value) =>
+          value.toLowerCase().includes(needle),
+        )),
+  );
+  const clearFilters = () => {
+    setQuery('');
+    setResult('all');
+  };
 
   return (
     <main className="flex-1 p-6 lg:p-8">
@@ -81,70 +88,114 @@ export function HistoryPage() {
       )}
 
       {history.isPending ? (
-        <p role="status" className="text-fg-secondary">
-          Loading history…
-        </p>
+        <LoadingState label="Loading history…" />
       ) : history.error ? (
-        <div role="alert" className="notice notice-danger">
-          <p>Could not load the history.</p>
-          <button
-            type="button"
-            className="link mt-2 font-medium"
-            onClick={() => void history.refetch()}
-          >
-            Retry
-          </button>
-        </div>
+        <LoadError
+          error={history.error}
+          what="the history"
+          onRetry={() => void history.refetch()}
+        />
       ) : entries.length === 0 ? (
-        <p className="card p-6 text-fg-secondary">
+        <EmptyState title="No history yet">
           Nothing here yet. Requests you send will appear in this list.
-        </p>
+        </EmptyState>
       ) : (
         <>
-          <ul className="card divide-y divide-line">
-            {entries.map((entry) => {
-              const label = entry.requestName || entry.url;
-              return (
-                <li
-                  key={entry.id}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 text-sm"
-                >
-                  <span className="method-badge">{entry.method}</span>
-                  <span className="min-w-48 flex-1">
-                    {entry.savedRequestId ? (
-                      <Link to={`/requests/${entry.savedRequestId}`} className="link font-medium">
-                        {label}
-                      </Link>
-                    ) : (
-                      <span className="font-medium">{label}</span>
-                    )}
-                    {entry.requestName && (
-                      <span className="block break-all font-mono text-xs text-fg-secondary">
-                        {entry.url}
-                      </span>
-                    )}
-                  </span>
-                  <Outcome entry={entry} />
-                  <span className="text-fg-secondary">{formatDuration(entry.durationMs)}</span>
-                  <span className="text-fg-secondary">
-                    {entry.responseBytes !== null ? formatBytes(entry.responseBytes) : '–'}
-                  </span>
-                  <time dateTime={entry.createdAt} className="text-fg-secondary">
-                    {new Date(entry.createdAt).toLocaleString()}
-                  </time>
-                  <button
-                    type="button"
-                    disabled={remove.isPending}
-                    onClick={() => remove.mutate(entry.id)}
-                    aria-label={`Delete history entry: ${entry.method} ${label}`}
-                    className="btn btn-secondary btn-sm"
+          <div className="mb-3 flex flex-wrap items-end gap-3">
+            <div className="min-w-56 flex-1">
+              <label htmlFor="history-filter" className="field-label">
+                Filter history
+              </label>
+              <input
+                id="history-filter"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Name, address or method"
+                autoComplete="off"
+                className="input mt-1"
+              />
+            </div>
+            <div>
+              <label htmlFor="history-result" className="field-label">
+                Result
+              </label>
+              <select
+                id="history-result"
+                value={result}
+                onChange={(e) => setResult(e.target.value as ResultFilter)}
+                className="input mt-1 w-auto"
+              >
+                <option value="all">All results</option>
+                <option value="response">HTTP responses</option>
+                <option value="transport_error">No response (transport failures)</option>
+              </select>
+            </div>
+            {filtering && (
+              <button type="button" onClick={clearFilters} className="btn btn-secondary">
+                Clear filters
+              </button>
+            )}
+          </div>
+
+          {filtering && (
+            <p role="status" className="field-hint mb-2">
+              Showing {shown.length} of {entries.length} loaded{' '}
+              {entries.length === 1 ? 'entry' : 'entries'}.
+              {history.hasNextPage ? ' Load more to search older entries.' : ''}
+            </p>
+          )}
+
+          {shown.length === 0 ? (
+            <EmptyState title="No matching entries">
+              Nothing in the loaded history matches your filters.
+            </EmptyState>
+          ) : (
+            <ul className="card divide-y divide-line">
+              {shown.map((entry) => {
+                const label = entry.requestName || entry.url;
+                return (
+                  <li
+                    key={entry.id}
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 text-sm"
                   >
-                    ✕
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                    <span className="method-badge">{entry.method}</span>
+                    <span className="min-w-48 flex-1">
+                      {entry.savedRequestId ? (
+                        <Link to={`/requests/${entry.savedRequestId}`} className="link font-medium">
+                          {label}
+                        </Link>
+                      ) : (
+                        <span className="font-medium">{label}</span>
+                      )}
+                      {entry.requestName && (
+                        <span className="block break-all font-mono text-xs text-fg-secondary">
+                          {entry.url}
+                        </span>
+                      )}
+                    </span>
+                    <Outcome entry={entry} />
+                    <span className="text-fg-secondary">{formatDuration(entry.durationMs)}</span>
+                    <span className="text-fg-secondary">
+                      {entry.responseBytes !== null ? formatBytes(entry.responseBytes) : '–'}
+                    </span>
+                    <time dateTime={entry.createdAt} className="text-fg-secondary">
+                      {new Date(entry.createdAt).toLocaleString()}
+                    </time>
+                    <button
+                      type="button"
+                      disabled={remove.isPending}
+                      onClick={() => remove.mutate(entry.id)}
+                      aria-label={`Delete history entry: ${entry.method} ${label}`}
+                      className="btn btn-secondary btn-sm"
+                    >
+                      ✕
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {history.hasNextPage && (
             <button
               type="button"

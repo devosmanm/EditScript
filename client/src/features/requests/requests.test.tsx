@@ -322,49 +322,7 @@ describe('request editor: settings', () => {
   });
 });
 
-describe('request editor: unsaved changes prompt', () => {
-  it('asks before leaving with unsaved edits, and Keep editing stays', async () => {
-    editableRequest();
-    renderApp('/requests/r1');
-    await screen.findByLabelText('Name');
-
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Edited' } });
-    fireEvent.click(await screen.findByRole('link', { name: /Other request/ }));
-
-    const prompt = await screen.findByRole('alertdialog', { name: 'Unsaved changes' });
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Keep editing' }));
-
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Edited');
-  });
-
-  it('leaves without saving when the user confirms', async () => {
-    editableRequest();
-    renderApp('/requests/r1');
-    await screen.findByLabelText('Name');
-
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Edited' } });
-    fireEvent.click(await screen.findByRole('link', { name: /Other request/ }));
-    const prompt = await screen.findByRole('alertdialog', { name: 'Unsaved changes' });
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Leave without saving' }));
-
-    await waitFor(() =>
-      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Other request'),
-    );
-  });
-
-  it('does not ask when nothing was changed', async () => {
-    editableRequest();
-    renderApp('/requests/r1');
-    await screen.findByLabelText('Name');
-
-    fireEvent.click(await screen.findByRole('link', { name: /Other request/ }));
-    await waitFor(() =>
-      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Other request'),
-    );
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-  });
-});
+// The "prompt when leaving the page" tests are replaced by request-tabs.test.tsx: switching tabs never asks; closing a tab or signing out does.
 
 describe('request editor: other actions', () => {
   it('puts a rejected URL message next to the URL field and keeps what was typed', async () => {
@@ -396,7 +354,8 @@ describe('request editor: other actions', () => {
     renderApp('/requests/r1');
 
     fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Edited' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
 
@@ -415,10 +374,17 @@ describe('request editor: other actions', () => {
     });
     renderApp('/requests/r1');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Duplicate' }));
-    await waitFor(() =>
-      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('List users (copy)'),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }));
+    await waitFor(() => {
+      // The original stays open in its own tab; the copy opens in a new one and is the one showing.
+      const showing = document.querySelector('[id^="tab-panel-"]:not([hidden])') as HTMLElement;
+      expect((within(showing).getByLabelText('Name') as HTMLInputElement).value).toBe(
+        'List users (copy)',
+      );
+    });
+    // The second tab's title appears once the copy has loaded: wait for it instead of racing it.
+    await waitFor(() => expect(screen.getAllByRole('tab', { name: /List users/ })).toHaveLength(2));
   });
 
   it('explains when the request no longer exists', async () => {

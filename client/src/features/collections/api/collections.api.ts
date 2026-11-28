@@ -27,3 +27,10 @@ export const renameFolder = (workspaceId: string, folderId: string, name: string
 
 export const deleteFolder = (workspaceId: string, folderId: string) =>
   apiDelete(`${base(workspaceId)}/folders/${folderId}`);
+
+/** Move a folder (a new parent, or null for the collection root) and/or set its position. */
+export const updateFolder = (
+  workspaceId: string,
+  folderId: string,
+  changes: { parentFolderId?: string | null; sortOrder?: number },
+) => apiPatch(`${base(workspaceId)}/folders/${folderId}`, changes);

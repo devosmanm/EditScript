@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useActiveWorkspaceId } from '../../auth';
 import * as api from '../api/environments.api';
 import type { Variable } from '../types';
@@ -65,6 +65,10 @@ export function useEnvironmentActions() {
 // the server checks that the environment belongs to the workspace on every send.
 const storageKey = (workspaceId: string) => `devapi.activeEnvironment.${workspaceId}`;
 
+// Several request tabs can be open at once, each with its own copy of this hook. When one changes
+// the choice, the others are told, so no hidden tab keeps sending with a different environment.
+const CHANGED = 'devapi:active-environment-changed';
+
 function readChoice(workspaceId: string | undefined): string | null {
   if (!workspaceId) return null;
   try {
@@ -83,6 +87,12 @@ export function useActiveEnvironment() {
   const list = useEnvironments();
   const [chosen, setChosen] = useState<string | null>(() => readChoice(workspaceId));
 
+  useEffect(() => {
+    const sync = () => setChosen(readChoice(workspaceId));
+    window.addEventListener(CHANGED, sync);
+    return () => window.removeEventListener(CHANGED, sync);
+  }, [workspaceId]);
+
   const choice = chosen ?? readChoice(workspaceId);
   const id = list.data?.some((env) => env.id === choice) ? choice : null;
   const details = useEnvironment(id ?? undefined);
@@ -97,6 +107,7 @@ export function useActiveEnvironment() {
       } catch {
         /* ignore: see above */
       }
+      window.dispatchEvent(new Event(CHANGED));
     },
     [workspaceId],
   );

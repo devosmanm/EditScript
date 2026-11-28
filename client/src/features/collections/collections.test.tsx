@@ -31,12 +31,10 @@ const tree: CollectionNode[] = [
   },
 ];
 
-/** Every row has its own (closed) menu in the page, so pick the one that belongs to this row. */
+/** Menus render only while open, so the one open menu is the one that belongs to this row. */
 function openMenuAndChoose(containerName: string, item: string) {
-  const summary = screen.getByLabelText(`Actions for ${containerName}`);
-  fireEvent.click(summary);
-  const menu = summary.closest('details') as HTMLElement;
-  fireEvent.click(within(menu).getByRole('button', { name: item }));
+  fireEvent.click(screen.getByRole('button', { name: `Actions for ${containerName}` }));
+  fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: item }));
 }
 
 describe('collections sidebar', () => {
@@ -145,7 +143,7 @@ describe('collections sidebar', () => {
       [`DELETE ${WS}/collections/c1`]: { status: 204 },
     });
     renderApp('/');
-    await screen.findByText('Users API');
+    await screen.findByRole('list', { name: 'Collections' });
 
     openMenuAndChoose('Users API', 'Delete');
     const confirm = screen.getByRole('group', { name: 'Confirm deleting Users API' });
@@ -200,6 +198,7 @@ describe('collections sidebar', () => {
 
     expect(await screen.findByText('Could not load your collections.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('Users API')).toBeTruthy();
+    const list = await screen.findByRole('list', { name: 'Collections' });
+    expect(within(list).getByText('Users API')).toBeTruthy();
   });
 });

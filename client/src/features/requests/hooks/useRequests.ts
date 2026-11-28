@@ -51,6 +51,27 @@ export function useRequestActions() {
         return refreshTree();
       },
     }),
+    // Moving and reordering change where a request is, never what it contains. The saved request is
+    // reloaded (so its breadcrumb is right) but it is not written into the cache directly.
+    move: useMutation({
+      mutationFn: (v: { id: string; collectionId: string; folderId: string | null }) =>
+        api.relocateRequest(workspaceId, v.id, {
+          collectionId: v.collectionId,
+          folderId: v.folderId,
+        }),
+      onSuccess: (_saved, v) => {
+        void queryClient.invalidateQueries({ queryKey: requestKey(workspaceId, v.id) });
+        return refreshTree();
+      },
+    }),
+    reorder: useMutation({
+      mutationFn: async (changes: { id: string; sortOrder: number }[]) => {
+        for (const change of changes) {
+          await api.relocateRequest(workspaceId, change.id, { sortOrder: change.sortOrder });
+        }
+      },
+      onSettled: () => refreshTree(),
+    }),
     duplicate: useMutation({
       mutationFn: (id: string) => api.duplicateRequest(workspaceId, id),
       onSuccess: (saved) => {

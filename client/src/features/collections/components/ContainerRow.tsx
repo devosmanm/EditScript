@@ -1,7 +1,10 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, type ReactNode } from 'react';
+import { NavLink } from 'react-router-dom';
+import { Menu, MenuItem, MenuLink } from '../../../components/Menu';
 import { ApiError } from '../../../lib/api-client';
-import { useCollectionActions } from '../hooks/useCollections';
+import { useCollectionActions, useCollectionTree } from '../hooks/useCollections';
+import { findFolder, folderSiblings, planReorder } from '../tree-utils';
+import { MoveDialog } from './MoveDialog';
 import { InlineNameForm } from './InlineNameForm';
 
 type Props = {
@@ -9,25 +12,43 @@ type Props = {
   id: string;
   collectionId: string;
   name: string;
+  /** While searching, matches must stay visible, so the row cannot be collapsed. */
+  forceExpanded?: boolean;
   children: ReactNode;
 };
 
-type Mode = 'idle' | 'rename' | 'new-folder' | 'confirm-delete';
+type Mode = 'idle' | 'rename' | 'new-folder' | 'confirm-delete' | 'move';
+
+/** The address of the page that shows a collection's or folder's contents. */
+export const containerHref = (kind: 'collection' | 'folder', id: string) =>
+  kind === 'collection' ? `/collections/${id}` : `/folders/${id}`;
 
 /** One collection or folder in the tree: name, expand/collapse, an actions menu and its contents. */
-export function ContainerRow({ kind, id, collectionId, name, children }: Props) {
+export function ContainerRow({
+  kind,
+  id,
+  collectionId,
+  name,
+  forceExpanded = false,
+  children,
+}: Props) {
   const actions = useCollectionActions();
+  const { data: tree } = useCollectionTree();
+  // Only folders can be moved here; a collection stays where it is.
+  const position = kind === 'folder' && tree ? folderSiblings(tree, id) : undefined;
+  const located = kind === 'folder' && tree ? findFolder(tree, id) : undefined;
+  const parentFolderId = located?.folderPath[located.folderPath.length - 2]?.id ?? null;
+  const busy = actions.reorderFolders.isPending;
+  const reorder = (direction: 'up' | 'down') => {
+    const plan = position ? planReorder(position.siblings, id, direction) : [];
+    if (plan.length > 0) actions.reorderFolders.mutate(plan);
+  };
   const [mode, setMode] = useState<Mode>('idle');
-  const [expanded, setExpanded] = useState(true);
-  const menu = useRef<HTMLDetailsElement>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const expanded = forceExpanded || !collapsed;
 
   const rename = kind === 'collection' ? actions.renameCollection : actions.renameFolder;
   const remove = kind === 'collection' ? actions.deleteCollection : actions.deleteFolder;
-
-  function choose(next: Mode) {
-    if (menu.current) menu.current.open = false;
-    setMode(next);
-  }
 
   const newRequestHref =
     kind === 'collection'
@@ -36,59 +57,88 @@ export function ContainerRow({ kind, id, collectionId, name, children }: Props) 
 
   return (
     <li>
-      <div className="flex items-center gap-1">
+      <div className="group flex items-center gap-0.5">
         <button
           type="button"
-          onClick={() => setExpanded((value) => !value)}
+          onClick={() => setCollapsed(expanded)}
           aria-expanded={expanded}
           aria-label={`${expanded ? 'Collapse' : 'Expand'} ${name}`}
-          className="w-5 rounded text-xs text-fg-muted hover:bg-surface-muted hover:text-fg"
+          disabled={forceExpanded}
+          className="w-5 shrink-0 rounded text-xs text-fg-muted hover:bg-surface-muted hover:text-fg disabled:cursor-default disabled:hover:bg-transparent"
         >
           {expanded ? '▾' : '▸'}
         </button>
-        <span
-          className={`flex-1 truncate text-sm ${kind === 'collection' ? 'font-semibold text-fg' : 'text-neutral-800'}`}
+        <NavLink
+          to={containerHref(kind, id)}
+          end
+          className={({ isActive }) =>
+            `min-w-0 flex-1 truncate rounded-md px-1.5 py-1 text-sm transition-colors ${
+              kind === 'collection' ? 'font-semibold' : ''
+            } ${
+              isActive
+                ? 'bg-brand-50 text-brand-700'
+                : 'text-neutral-800 hover:bg-surface-muted hover:text-fg'
+            }`
+          }
         >
           {name}
-        </span>
-        <details ref={menu} className="relative">
-          <summary
-            aria-label={`Actions for ${name}`}
-            className="cursor-pointer list-none rounded px-1.5 text-sm text-fg-secondary hover:bg-surface-muted hover:text-fg"
-          >
-            ⋯
-          </summary>
-          <div className="absolute right-0 z-10 mt-1 flex w-40 flex-col rounded-lg border border-line bg-surface p-1 text-sm shadow-md">
-            <Link
-              to={newRequestHref}
-              className="rounded-md px-2 py-1.5 hover:bg-brand-50 hover:text-brand-700"
-            >
-              New request
-            </Link>
-            <button
-              type="button"
-              onClick={() => choose('new-folder')}
-              className="rounded-md px-2 py-1.5 text-left hover:bg-brand-50 hover:text-brand-700"
-            >
-              New folder
-            </button>
-            <button
-              type="button"
-              onClick={() => choose('rename')}
-              className="rounded-md px-2 py-1.5 text-left hover:bg-brand-50 hover:text-brand-700"
-            >
-              Rename
-            </button>
-            <button
-              type="button"
-              onClick={() => choose('confirm-delete')}
-              className="rounded-md px-2 py-1.5 text-left text-danger hover:bg-danger-soft"
-            >
-              Delete
-            </button>
-          </div>
-        </details>
+        </NavLink>
+        <Menu
+          label={`Actions for ${name}`}
+          trigger={<span aria-hidden>⋯</span>}
+          triggerClassName="btn btn-ghost btn-sm px-1.5 opacity-70 hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
+        >
+          <MenuLink to={newRequestHref}>New request</MenuLink>
+          <MenuItem onSelect={() => setMode('new-folder')}>New folder</MenuItem>
+          <MenuItem onSelect={() => setMode('rename')}>Rename</MenuItem>
+          {kind === 'folder' && (
+            <>
+              <MenuItem onSelect={() => setMode('move')}>Move…</MenuItem>
+              <MenuItem
+                disabled={busy || !position || position.index <= 0}
+                onSelect={() => reorder('up')}
+              >
+                Move up
+              </MenuItem>
+              <MenuItem
+                disabled={busy || !position || position.index >= position.siblings.length - 1}
+                onSelect={() => reorder('down')}
+              >
+                Move down
+              </MenuItem>
+            </>
+          )}
+          <MenuItem danger onSelect={() => setMode('confirm-delete')}>
+            Delete
+          </MenuItem>
+        </Menu>
       </div>
+
+      {actions.reorderFolders.error && (
+        <p role="alert" className="px-2 text-xs text-danger">
+          Could not change the order. The list has been reloaded.
+        </p>
+      )}
+
+      {mode === 'move' && tree && kind === 'folder' && (
+        <MoveDialog
+          kind="folder"
+          name={name}
+          tree={tree}
+          current={{ collectionId, folderId: parentFolderId }}
+          excludeFolderId={id}
+          lockCollection
+          pending={actions.moveFolder.isPending}
+          error={actions.moveFolder.error}
+          onClose={() => setMode('idle')}
+          onConfirm={(place) =>
+            actions.moveFolder.mutate(
+              { id, parentFolderId: place.folderId },
+              { onSuccess: () => setMode('idle') },
+            )
+          }
+        />
+      )}
 
       {mode === 'rename' && (
         <InlineNameForm
@@ -117,7 +167,7 @@ export function ContainerRow({ kind, id, collectionId, name, children }: Props) 
               {
                 onSuccess: () => {
                   setMode('idle');
-                  setExpanded(true);
+                  setCollapsed(false);
                 },
               },
             )

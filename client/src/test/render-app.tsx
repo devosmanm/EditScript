@@ -21,6 +21,12 @@ export function mockApi(routes: MockRoutes) {
     'GET /api/v1/workspaces/w1/collections': { body: { data: [] } },
     // The request editor lists environments for its selector.
     'GET /api/v1/workspaces/w1/environments': { body: { data: [] } },
+    // The footer shows whether the server is reachable.
+    'GET /api/v1/health/ready': { body: { data: { status: 'ok' } } },
+    // The dashboard shows recent runs.
+    'GET /api/v1/workspaces/w1/history?limit=50': {
+      body: { data: { items: [], nextCursor: null } },
+    },
     ...routes,
   };
   vi.stubGlobal(
@@ -53,7 +59,18 @@ export const SESSION = {
   ],
 };
 
-export function renderApp(route = '/') {
+/**
+ * Open tabs are remembered in browser storage between page loads. Each test starts with none
+ * unless it asks to keep them (to test exactly that).
+ */
+function forgetOpenTabs() {
+  for (const key of Object.keys(window.localStorage)) {
+    if (key.startsWith('devapi.openTabs.')) window.localStorage.removeItem(key);
+  }
+}
+
+export function renderApp(route = '/', options: { keepTabs?: boolean } = {}) {
+  if (!options.keepTabs) forgetOpenTabs();
   return render(
     <AppProviders>
       <RouterProvider router={createMemoryRouter(appRoutes, { initialEntries: [route] })} />

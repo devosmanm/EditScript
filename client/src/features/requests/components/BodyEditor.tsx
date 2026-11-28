@@ -1,3 +1,4 @@
+import { useScopedId } from '../../../components/id-scope';
 import type { Issues } from '../validation';
 import { jsonProblem } from '../validation';
 import type { RequestBody } from '../types';
@@ -33,6 +34,7 @@ function switchType(body: RequestBody, type: RequestBody['type']): RequestBody {
 }
 
 export function BodyEditor({ body, onChange, issues }: Props) {
+  const sid = useScopedId();
   const contentPath = 'config.body.content';
   const warning = issues.warnings[contentPath];
   const error = issues.errors[contentPath];
@@ -73,11 +75,11 @@ export function BodyEditor({ body, onChange, issues }: Props) {
 
       {(body.type === 'json' || body.type === 'text') && (
         <div>
-          <label htmlFor="body-content" className="field-label">
+          <label htmlFor={sid('body-content')} className="field-label">
             Body content
           </label>
           <textarea
-            id="body-content"
+            id={sid('body-content')}
             value={body.content}
             onChange={(e) => onChange({ type: body.type, content: e.target.value })}
             rows={12}

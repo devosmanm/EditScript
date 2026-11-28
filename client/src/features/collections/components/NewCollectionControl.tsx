@@ -2,26 +2,31 @@ import { useState } from 'react';
 import { useCollectionActions } from '../hooks/useCollections';
 import { InlineNameForm } from './InlineNameForm';
 
-/** A button that opens the "create collection" form. Used in the sidebar and the empty state. */
-export function NewCollectionControl({ startOpen = false }: { startOpen?: boolean }) {
-  const [open, setOpen] = useState(startOpen);
+/** The "create collection" form. `onDone` runs after a successful create or a cancel. */
+export function CreateCollectionForm({ onDone }: { onDone: () => void }) {
   const { createCollection } = useCollectionActions();
-
-  if (!open) {
-    return (
-      <button type="button" onClick={() => setOpen(true)} className="btn btn-secondary btn-sm">
-        New collection
-      </button>
-    );
-  }
   return (
     <InlineNameForm
       label="Collection name"
       submitLabel="Create collection"
       pending={createCollection.isPending}
       error={createCollection.error}
-      onCancel={() => setOpen(false)}
-      onSubmit={(name) => createCollection.mutate(name, { onSuccess: () => setOpen(false) })}
+      onCancel={onDone}
+      onSubmit={(name) => createCollection.mutate(name, { onSuccess: onDone })}
     />
   );
+}
+
+/** A button that opens the "create collection" form. Used in the empty states. */
+export function NewCollectionControl({ startOpen = false }: { startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="btn btn-primary btn-sm">
+        New collection
+      </button>
+    );
+  }
+  return <CreateCollectionForm onDone={() => setOpen(false)} />;
 }

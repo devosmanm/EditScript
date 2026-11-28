@@ -1,3 +1,4 @@
+import { useScopedId } from '../../../components/id-scope';
 import { MAX_ROWS } from '../limits';
 import type { Issues } from '../validation';
 import { SECRET_MASK, type KeyValueRow } from '../types';
@@ -20,6 +21,20 @@ function replaced(row: KeyValueRow): KeyValueRow {
   return { key: row.key, value: '', enabled: row.enabled };
 }
 
+/** A row showing a stored credential: its real text is never in the browser. */
+const isStored = (row: KeyValueRow) => row.value === SECRET_MASK || row.secretId !== undefined;
+
+/** A copy of the row right after it. A copy never carries a stored credential's id. */
+function duplicateRow(rows: KeyValueRow[], index: number): KeyValueRow[] {
+  const row = rows[index];
+  if (!row || isStored(row)) return rows;
+  return [
+    ...rows.slice(0, index + 1),
+    { key: row.key, value: row.value, enabled: row.enabled },
+    ...rows.slice(index + 1),
+  ];
+}
+
 /** Editable rows with an enable checkbox, so a value can be switched off without losing it. */
 export function KeyValueEditor({
   label,
@@ -30,12 +45,26 @@ export function KeyValueEditor({
   keyPlaceholder = 'Name',
   valuePlaceholder = 'Value',
 }: Props) {
+  const sid = useScopedId();
   const update = (index: number, patch: Partial<KeyValueRow>) =>
     onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
   return (
     <div>
       {rows.length === 0 && <p className="field-hint mb-2">No {label.toLowerCase()}s yet.</p>}
+
+      {rows.length > 0 && (
+        // Visual column titles only: every field below already has its own accessible name.
+        <div
+          aria-hidden
+          className="mb-1 flex items-center gap-2 text-xs font-medium text-fg-secondary"
+        >
+          <span className="w-4 shrink-0 text-center">On</span>
+          <span className="w-1/3">Name</span>
+          <span className="flex-1">Value</span>
+          <span className="w-[4.75rem] shrink-0 text-right">Actions</span>
+        </div>
+      )}
 
       <ul className="space-y-2">
         {rows.map((row, index) => {
@@ -47,6 +76,8 @@ export function KeyValueEditor({
             issues.warnings[keyPath] && { kind: 'Warning', text: issues.warnings[keyPath] },
           ].filter((message): message is { kind: string; text: string } => Boolean(message));
           const hasError = Boolean(issues.errors[keyPath] || issues.errors[valuePath]);
+          const messageId = sid(`${basePath}-${index}-message`);
+          const describedBy = messages.length > 0 ? messageId : undefined;
 
           return (
             <li key={index}>
@@ -66,6 +97,7 @@ export function KeyValueEditor({
                   placeholder={keyPlaceholder}
                   aria-label={`${label} name ${index + 1}`}
                   aria-invalid={hasError}
+                  aria-describedby={describedBy}
                   spellCheck={false}
                   className="input input-mono input-sm w-1/3"
                 />
@@ -97,27 +129,46 @@ export function KeyValueEditor({
                     placeholder={valuePlaceholder}
                     aria-label={`${label} value ${index + 1}`}
                     aria-invalid={hasError}
+                    aria-describedby={describedBy}
                     spellCheck={false}
                     className="input input-mono input-sm flex-1"
                   />
                 )}
-                <button
-                  type="button"
-                  onClick={() => onChange(rows.filter((_, i) => i !== index))}
-                  aria-label={`Remove ${label.toLowerCase()} ${index + 1}`}
-                  className="btn btn-secondary btn-sm"
-                >
-                  ✕
-                </button>
+                <span className="flex w-[4.75rem] shrink-0 justify-end gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onChange(duplicateRow(rows, index))}
+                    disabled={rows.length >= MAX_ROWS || isStored(row)}
+                    aria-label={`Duplicate ${label.toLowerCase()} ${index + 1}`}
+                    title={
+                      isStored(row)
+                        ? 'A stored secret cannot be duplicated. Replace it first.'
+                        : 'Duplicate this row'
+                    }
+                    className="btn btn-secondary btn-sm px-2"
+                  >
+                    <span aria-hidden>⧉</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChange(rows.filter((_, i) => i !== index))}
+                    aria-label={`Remove ${label.toLowerCase()} ${index + 1}`}
+                    className="btn btn-secondary btn-sm px-2"
+                  >
+                    <span aria-hidden>✕</span>
+                  </button>
+                </span>
               </div>
-              {messages.map((message) => (
-                <p
-                  key={message.text}
-                  className={`ml-6 mt-1 text-xs ${message.kind === 'Error' ? 'text-danger' : 'text-warning'}`}
-                >
-                  {message.kind}: {message.text}
-                </p>
-              ))}
+              <div id={messageId}>
+                {messages.map((message) => (
+                  <p
+                    key={message.text}
+                    className={`ml-6 mt-1 text-xs ${message.kind === 'Error' ? 'text-danger' : 'text-warning'}`}
+                  >
+                    {message.kind}: {message.text}
+                  </p>
+                ))}
+              </div>
             </li>
           );
         })}

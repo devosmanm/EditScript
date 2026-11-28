@@ -100,7 +100,14 @@ export function AuthForm({ mode }: Props) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             aria-invalid={fieldErrors.has('password')}
-            aria-describedby="password-hint"
+            aria-describedby={
+              [
+                mode === 'register' ? 'password-hint' : null,
+                fieldErrors.has('password') ? 'password-error' : null,
+              ]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
             className="input mt-1"
           />
           {mode === 'register' && (
@@ -109,7 +116,9 @@ export function AuthForm({ mode }: Props) {
             </p>
           )}
           {fieldErrors.has('password') && (
-            <p className="mt-1 text-sm text-danger">{fieldErrors.get('password')}</p>
+            <p id="password-error" className="mt-1 text-sm text-danger">
+              {fieldErrors.get('password')}
+            </p>
           )}
         </div>
 

@@ -166,3 +166,74 @@ describe('history page', () => {
     expect(await screen.findByText('List users')).toBeTruthy();
   });
 });
+
+describe('history filters', () => {
+  const mixed = () =>
+    mockApi({
+      ...ME,
+      [LIST]: page([
+        entry({ id: 'h1', requestName: 'List users' }),
+        entry({
+          id: 'h2',
+          requestName: 'Create order',
+          method: 'POST',
+          url: 'https://shop.example.com/orders',
+        }),
+        entry({
+          id: 'h3',
+          requestName: 'Blocked call',
+          outcome: 'transport_error',
+          statusCode: null,
+          responseBytes: null,
+          errorCode: 'BLOCKED_DESTINATION',
+        }),
+      ]),
+    });
+
+  it('filters by text and shows that a filter is active', async () => {
+    mixed();
+    renderApp('/history');
+    await screen.findByText('List users');
+
+    fireEvent.change(screen.getByLabelText('Filter history'), { target: { value: 'orders' } });
+    expect(screen.getByText('Create order')).toBeTruthy();
+    expect(screen.queryByText('List users')).toBeNull();
+    expect(screen.getByText(/Showing 1 of 3 loaded entries/)).toBeTruthy();
+  });
+
+  it('separates HTTP responses from transport failures', async () => {
+    mixed();
+    renderApp('/history');
+    await screen.findByText('List users');
+
+    fireEvent.change(screen.getByLabelText('Result'), { target: { value: 'transport_error' } });
+    expect(screen.getByText('Blocked call')).toBeTruthy();
+    expect(screen.queryByText('List users')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Result'), { target: { value: 'response' } });
+    expect(screen.queryByText('Blocked call')).toBeNull();
+    expect(screen.getByText('List users')).toBeTruthy();
+  });
+
+  it('explains an empty result and clears the filters', async () => {
+    mixed();
+    renderApp('/history');
+    await screen.findByText('List users');
+
+    fireEvent.change(screen.getByLabelText('Filter history'), { target: { value: 'zzz' } });
+    expect(screen.getByText('No matching entries')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Clear filters' })[0] as HTMLElement);
+    expect(await screen.findByText('List users')).toBeTruthy();
+    expect((screen.getByLabelText('Filter history') as HTMLInputElement).value).toBe('');
+  });
+
+  it('shows a safe message, without a retry, when access is refused', async () => {
+    mockApi({ ...ME, [LIST]: apiError(403, 'FORBIDDEN', 'Not a member of this workspace.') });
+    renderApp('/history');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/You do not have access to the history/);
+    expect(within(alert).queryByRole('button', { name: 'Retry' })).toBeNull();
+    // Nothing from the server's own message is repeated back.
+    expect(alert.textContent).not.toMatch(/Not a member/);
+  });
+});

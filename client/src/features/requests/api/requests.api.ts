@@ -40,3 +40,10 @@ export const deleteRequest = (workspaceId: string, requestId: string) =>
 
 export const duplicateRequest = (workspaceId: string, requestId: string) =>
   apiPost<SavedRequest>(`${base(workspaceId)}/${requestId}/duplicate`);
+
+/** Move a request to a collection and folder (null = the collection root), or set its position. */
+export const relocateRequest = (
+  workspaceId: string,
+  requestId: string,
+  changes: { collectionId?: string; folderId?: string | null; sortOrder?: number },
+) => apiPatch<SavedRequest>(`${base(workspaceId)}/${requestId}`, changes);

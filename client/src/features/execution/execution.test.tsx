@@ -425,3 +425,151 @@ describe('stored credentials', () => {
     });
   });
 });
+
+describe('response panel states', () => {
+  it('starts with a helpful empty state', async () => {
+    openSaved();
+    await screen.findByDisplayValue('List users');
+    expect(screen.getByText('No response yet')).toBeTruthy();
+    expect(screen.getByText(/Shortcut: Ctrl\+Enter/)).toBeTruthy();
+  });
+
+  it('labels an HTTP response, and keeps the response when collapsed and expanded', async () => {
+    openSaved();
+    await send();
+    await screen.findByText('200 OK');
+    expect(screen.getByText('HTTP response')).toBeTruthy();
+    expect(screen.queryByText('Transport failure')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse response' }));
+    const toggle = screen.getByRole('button', { name: 'Expand response' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByLabelText('Response body').closest('[hidden]')).toBeTruthy();
+
+    fireEvent.click(toggle);
+    expect(screen.getByLabelText('Response body').closest('[hidden]')).toBeNull();
+    expect(screen.getByLabelText('Response body').textContent).toContain('"users"');
+  });
+
+  it('labels a transport failure so it is not mistaken for an HTTP status', async () => {
+    openSaved({
+      outcome: 'transport_error',
+      durationMs: 5,
+      redirects: [],
+      transportError: { code: 'BLOCKED_DESTINATION', message: 'This destination is not allowed.' },
+    } as ExecutionResult);
+    await send();
+    expect(await screen.findByText('Transport failure')).toBeTruthy();
+    expect(screen.queryByText('HTTP response')).toBeNull();
+    expect(screen.getByText(/there is no HTTP status/)).toBeTruthy();
+  });
+});
+
+describe('response: cookies, info, line numbers', () => {
+  it('lists the cookie names and attributes the server sent, with no way to reveal values', async () => {
+    openSaved(
+      answer({
+        headers: [
+          { name: 'Content-Type', value: 'application/json' },
+          { name: 'Set-Cookie', value: 'session=[REDACTED]; Path=/; HttpOnly' },
+          { name: 'Set-Cookie', value: 'theme=[REDACTED]; Comment=<b>dark</b>; Secure' },
+        ],
+      }),
+    );
+    await send();
+    await screen.findByText('200 OK');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Cookies (2)' }));
+    const table = screen.getByRole('table', { name: 'Cookies set by the response' });
+    expect(within(table).getByText('session')).toBeTruthy();
+    expect(within(table).getByText('Path=/; HttpOnly')).toBeTruthy();
+    expect(within(table).getAllByText('[REDACTED]')).toHaveLength(2);
+    expect(screen.getByText(/removed by the server and never sent to your browser/)).toBeTruthy();
+    // There is no control that could show a value: the browser never has one.
+    expect(screen.queryByRole('button', { name: /Show values|Hide values/ })).toBeNull();
+    // Markup in an attribute is text, never an element.
+    expect(within(table).getByText(/<b>dark<\/b>/)).toBeTruthy();
+    expect(table.querySelector('b')).toBeNull();
+  });
+
+  it('says so when the response set no cookies', async () => {
+    openSaved();
+    await send();
+    await screen.findByText('200 OK');
+    fireEvent.click(screen.getByRole('tab', { name: 'Cookies (0)' }));
+    expect(screen.getByText('This response did not set any cookies.')).toBeTruthy();
+  });
+
+  it('says on the Headers tab when the server removed credential values', async () => {
+    openSaved(
+      answer({
+        headers: [
+          { name: 'Content-Type', value: 'application/json' },
+          { name: 'Set-Cookie', value: 'session=[REDACTED]; Path=/' },
+          { name: 'WWW-Authenticate', value: '[REDACTED]' },
+        ],
+      }),
+    );
+    await send();
+    await screen.findByText('200 OK');
+    fireEvent.click(screen.getByRole('tab', { name: /Headers \(3\)/ }));
+    const table = screen.getByRole('table', { name: 'Response headers' });
+    expect(within(table).getByText('session=[REDACTED]; Path=/')).toBeTruthy();
+    expect(within(table).getByText('WWW-Authenticate')).toBeTruthy();
+    expect(
+      screen.getByText(/Values of credential headers .* are removed by the server/),
+    ).toBeTruthy();
+  });
+
+  it('does not offer an Info tab', async () => {
+    openSaved();
+    await send();
+    await screen.findByText('200 OK');
+    expect(screen.queryByRole('tab', { name: 'Info' })).toBeNull();
+  });
+
+  it('numbers the lines and colours JSON without changing the text', async () => {
+    openSaved();
+    await send();
+    await screen.findByText('200 OK');
+
+    const body = screen.getByLabelText('Response body');
+    const pretty = JSON.stringify({ users: [{ id: 1 }] }, null, 2);
+    expect(body.textContent).toBe(pretty);
+
+    const region = screen.getByRole('region', { name: 'Scrollable response body' });
+    const gutter = region.querySelector('[aria-hidden="true"]') as HTMLElement;
+    expect(gutter.textContent).toBe(
+      Array.from({ length: pretty.split('\n').length }, (_, i) => i + 1).join('\n'),
+    );
+    // keys and numbers are coloured by class, so the colour is not the only information
+    expect(body.querySelector('.text-brand-800')?.textContent).toBe('"users"');
+    expect(body.querySelector('.text-info')?.textContent).toBe('1');
+  });
+
+  it('shows a non-JSON body as plain numbered text', async () => {
+    openSaved(answer({ contentType: 'text/plain', bodyText: 'line one\nline two' }));
+    await send();
+    await screen.findByText('200 OK');
+    const body = screen.getByLabelText('Response body');
+    expect(body.textContent).toBe('line one\nline two');
+    expect(body.querySelector('.text-info, .text-success, .text-brand-800')).toBeNull();
+  });
+
+  it('moves between response tabs with the arrow keys', async () => {
+    openSaved();
+    await send();
+    await screen.findByText('200 OK');
+    const tabs = within(screen.getByRole('tablist', { name: 'Response details' }));
+    const body = tabs.getByRole('tab', { name: 'Body' });
+    body.focus();
+    fireEvent.keyDown(body, { key: 'ArrowRight' });
+    const headers = screen.getByRole('tab', { name: /Headers \(2\)/ });
+    expect(headers.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(headers);
+    fireEvent.keyDown(headers, { key: 'End' });
+    expect(tabs.getByRole('tab', { name: 'Cookies (0)' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+  });
+});

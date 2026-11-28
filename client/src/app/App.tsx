@@ -1,11 +1,14 @@
 import type { RouteObject } from 'react-router-dom';
 import { AuthForm, RedirectIfSignedIn, RequireAuth } from '../features/auth';
+import { CollectionPage, FolderPage } from '../features/collections';
+import { documentationRoutes } from '../features/documentation';
 import { EnvironmentEditorPage, EnvironmentsPage } from '../features/environments';
 import { HistoryPage } from '../features/history';
-import { EditRequestPage, NewRequestPage } from '../features/requests';
+import { NewRequestRoute } from '../features/requests';
 import { AppShell } from './AppShell';
 import { DashboardPage } from './DashboardPage';
 import { NotFoundPage } from './NotFoundPage';
+import { SettingsPage } from './SettingsPage';
 
 /**
  * Route table. It is plain data so the real app (browser router) and the tests (in-memory
@@ -26,9 +29,15 @@ export const appRoutes: RouteObject[] = [
         element: <AppShell />,
         children: [
           { index: true, element: <DashboardPage /> },
-          { path: 'requests/new', element: <NewRequestPage /> },
-          { path: 'requests/:requestId', element: <EditRequestPage /> },
+          { path: 'collections/:collectionId', element: <CollectionPage /> },
+          { path: 'folders/:folderId', element: <FolderPage /> },
+          // Request tabs are shown by the editor area in the app shell, which reads the address.
+          { path: 'requests/new', element: <NewRequestRoute /> },
+          { path: 'requests/draft/:tabKey', element: null },
+          { path: 'requests/:requestId', element: null },
           { path: 'history', element: <HistoryPage /> },
+          { path: 'settings', element: <SettingsPage /> },
+          ...documentationRoutes,
           { path: 'environments', element: <EnvironmentsPage /> },
           { path: 'environments/:environmentId', element: <EnvironmentEditorPage /> },
         ],

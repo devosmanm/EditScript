@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom';
+import { EmptyState } from '../../../components/EmptyState';
+import { LoadError } from '../../../components/LoadError';
+import { ModalDialog } from '../../../components/ModalDialog';
+import { LoadingState } from '../../../components/Skeleton';
 import { ApiError } from '../../../lib/api-client';
 import { VariableEditor } from '../components/VariableEditor';
 import { useEnvironment, useEnvironmentActions, useEnvironments } from '../hooks/useEnvironments';
@@ -72,22 +76,15 @@ export function EnvironmentsPage() {
       </form>
 
       {list.isPending ? (
-        <p role="status" className="text-fg-secondary">
-          Loading environments…
-        </p>
+        <LoadingState label="Loading environments…" rows={2} />
       ) : list.error ? (
-        <div role="alert" className="notice notice-danger">
-          <p>Could not load your environments.</p>
-          <button
-            type="button"
-            className="link mt-2 font-medium"
-            onClick={() => void list.refetch()}
-          >
-            Retry
-          </button>
-        </div>
+        <LoadError
+          error={list.error}
+          what="your environments"
+          onRetry={() => void list.refetch()}
+        />
       ) : list.data.length === 0 ? (
-        <p className="card p-6 text-fg-secondary">No environments yet. Create one above.</p>
+        <EmptyState title="No environments">No environments yet. Create one above.</EmptyState>
       ) : (
         <ul className="card divide-y divide-line">
           {list.data.map((environment) => (
@@ -118,9 +115,7 @@ export function EnvironmentEditorPage() {
   if (isPending) {
     return (
       <Main>
-        <p role="status" className="text-fg-secondary">
-          Loading environment…
-        </p>
+        <LoadingState label="Loading environment…" rows={2} />
       </Main>
     );
   }
@@ -229,25 +224,25 @@ function EnvironmentForm({ environment }: { environment: Environment }) {
       </div>
 
       {blocker.state === 'blocked' && (
-        <div role="alertdialog" aria-label="Unsaved changes" className="notice notice-warning">
-          <p>You have unsaved changes. Leave without saving?</p>
-          <div className="mt-2 flex gap-2">
+        <ModalDialog label="Unsaved changes" onDismiss={() => blocker.reset()}>
+          <p className="font-medium">You have unsaved changes. Leave without saving?</p>
+          <p className="mt-1 text-sm text-fg-secondary">
+            Leaving discards your edits. Keep editing to save them first.
+          </p>
+          <div className="mt-4 flex justify-end gap-2">
+            <button type="button" onClick={() => blocker.proceed()} className="btn btn-secondary">
+              Leave without saving
+            </button>
             <button
               type="button"
+              data-autofocus
               onClick={() => blocker.reset()}
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary"
             >
               Keep editing
             </button>
-            <button
-              type="button"
-              onClick={() => blocker.proceed()}
-              className="btn btn-secondary btn-sm"
-            >
-              Leave without saving
-            </button>
           </div>
-        </div>
+        </ModalDialog>
       )}
 
       {generalError && (

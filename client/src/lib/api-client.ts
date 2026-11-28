@@ -20,7 +20,7 @@ type ErrorEnvelope = {
   };
 };
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Calls the backend and unwraps `{ data }`. Throws ApiError using the standard error envelope. */
 async function apiRequest<T>(
@@ -59,5 +59,7 @@ export const apiGet = <T>(path: string) => apiRequest<T>('GET', path);
 /** `signal` lets the caller cancel a slow request (the server then stops its outbound call too). */
 export const apiPost = <T>(path: string, body?: unknown, signal?: AbortSignal) =>
   apiRequest<T>('POST', path, body, signal);
+/** Replaces a whole resource or list (used where the server's route is PUT). */
+export const apiPut = <T>(path: string, body: unknown) => apiRequest<T>('PUT', path, body);
 export const apiPatch = <T>(path: string, body: unknown) => apiRequest<T>('PATCH', path, body);
 export const apiDelete = (path: string) => apiRequest<void>('DELETE', path);

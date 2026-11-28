@@ -1,3 +1,4 @@
+export { EnvironmentCard } from './components/EnvironmentCard';
 export { EnvironmentSelector } from './components/EnvironmentSelector';
 export { EnvironmentEditorPage, EnvironmentsPage } from './pages/EnvironmentsPages';
 export { useActiveEnvironment, environmentsKey } from './hooks/useEnvironments';

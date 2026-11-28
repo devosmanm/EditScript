@@ -1,9 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useScopedId } from '../../../components/id-scope';
+import { Skeleton } from '../../../components/Skeleton';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { ApiError } from '../../../lib/api-client';
+import { nextTab } from '../../../components/tab-keys';
 import { formatBytes, formatDuration } from '../../../lib/format';
+import { cookiesFromHeaders, type ParsedCookie } from '../cookies';
 import { isCancelled } from '../hooks/useSendRequest';
 import type { ExecutionResult } from '../types';
+import { CodeView } from './CodeView';
 
 type Props = {
   sending: boolean;
@@ -15,27 +20,91 @@ type Props = {
 /**
  * Shows the outcome of a send. Everything from the other server (body, headers, status text) is
  * untrusted: it is only ever rendered as plain text, never as HTML.
+ *
+ * The panel can be collapsed to a one-line summary. Collapsing only hides it: the response stays
+ * in memory and comes back unchanged when the panel is expanded again.
  */
 export function ResponsePanel({ sending, error, result, onCancel }: Props) {
+  const sid = useScopedId();
+  const [collapsed, setCollapsed] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+
+  // On narrow screens the panel sits below the fold, so bring a finished result into view.
+  useEffect(() => {
+    if (!sending && (result || error)) panel.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [sending, result, error]);
+
+  const answered = !sending && !error && result?.outcome === 'response' ? result : undefined;
+  const failed = !sending && !error && result?.outcome === 'transport_error';
+
   return (
-    <section aria-label="Response" className="card p-4">
-      <h2 className="mb-3 text-lg font-semibold">Response</h2>
-      {sending ? (
-        <div role="status" className="flex items-center gap-3 text-fg-secondary">
-          <span>Sending…</span>
-          <button type="button" onClick={onCancel} className="btn btn-secondary btn-sm">
-            Cancel
-          </button>
+    <section ref={panel} aria-label="Response" className="card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-lg font-semibold">Response</h2>
+          {answered && (
+            <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-fg-secondary">
+              HTTP response
+            </span>
+          )}
+          {failed && (
+            <span className="rounded-full border border-dashed border-warning bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning">
+              Transport failure
+            </span>
+          )}
+          {collapsed && answered?.response && (
+            <span className="flex items-center gap-3 text-sm">
+              <StatusBadge
+                statusCode={answered.response.statusCode}
+                statusText={answered.response.statusText}
+              />
+              <span className="text-fg-secondary">{formatDuration(answered.durationMs)}</span>
+            </span>
+          )}
         </div>
-      ) : error ? (
-        <SendError error={error} />
-      ) : result?.outcome === 'response' && result.response ? (
-        <ResponseView result={result} response={result.response} />
-      ) : result?.outcome === 'transport_error' && result.transportError ? (
-        <TransportErrorView result={result} problem={result.transportError} />
-      ) : (
-        <p className="field-hint">Send the request to see the response here.</p>
-      )}
+        <button
+          type="button"
+          onClick={() => setCollapsed((value) => !value)}
+          aria-expanded={!collapsed}
+          aria-controls={sid('response-content')}
+          className="btn btn-ghost btn-sm"
+        >
+          {collapsed ? 'Expand response' : 'Collapse response'}
+        </button>
+      </div>
+
+      <div id={sid('response-content')} hidden={collapsed} className="mt-3">
+        {sending ? (
+          <div role="status" aria-busy="true" className="space-y-3">
+            <div className="flex items-center gap-3 text-fg-secondary">
+              <span
+                aria-hidden
+                className="size-4 animate-spin rounded-full border-2 border-brand-600 border-t-transparent"
+              />
+              <span>Sending…</span>
+              <button type="button" onClick={onCancel} className="btn btn-secondary btn-sm">
+                Cancel
+              </button>
+            </div>
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+        ) : error ? (
+          <SendError error={error} />
+        ) : result?.outcome === 'response' && result.response ? (
+          <ResponseView result={result} response={result.response} />
+        ) : result?.outcome === 'transport_error' && result.transportError ? (
+          <TransportErrorView result={result} problem={result.transportError} />
+        ) : (
+          <div className="rounded-md border border-dashed border-line-strong px-4 py-8 text-center">
+            <p className="font-medium">No response yet</p>
+            <p className="field-hint mt-1">
+              Send the request to see the response here: status, time, size, headers and body.
+            </p>
+            <p className="field-hint mt-1 text-xs">Shortcut: Ctrl+Enter</p>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -84,10 +153,16 @@ function TransportErrorView({
 }) {
   return (
     <div role="alert" className="notice notice-warning">
-      <p className="font-medium">No response received</p>
+      <p className="flex items-center gap-2 font-medium">
+        <span aria-hidden>⚠</span>No response received
+      </p>
       <p>{problem.message}</p>
       <p className="mt-1 text-xs text-fg-secondary">
         Reason: <code>{problem.code}</code> · after {formatDuration(result.durationMs)}
+      </p>
+      <p className="mt-1 text-xs">
+        The other server did not answer, so there is no HTTP status. This is not the same as an
+        error response such as 404 or 500.
       </p>
     </div>
   );
@@ -106,14 +181,67 @@ function prettyJson(text: string, contentType: string | null): string | null {
   }
 }
 
-function ResponseView({
-  result,
-  response,
-}: {
-  result: ExecutionResult;
-  response: NonNullable<ExecutionResult['response']>;
-}) {
-  const [tab, setTab] = useState<'body' | 'headers'>('body');
+type ResponseTab = 'body' | 'headers' | 'cookies';
+type Response = NonNullable<ExecutionResult['response']>;
+
+const REDACTED = '[REDACTED]';
+
+/**
+ * Cookies the response set. The server removes the value of every cookie before the result
+ * reaches the browser (see design section 22.1), so only names and attributes are shown here.
+ * This tab is a Proposed extra (design section 25).
+ */
+function CookiesPanel({ cookies }: { cookies: ParsedCookie[] }) {
+  if (cookies.length === 0)
+    return <p className="field-hint">This response did not set any cookies.</p>;
+  return (
+    <div className="space-y-2">
+      <p className="field-hint text-xs">
+        Cookie values are removed by the server and never sent to your browser, because they often
+        hold session tokens. The names and attributes are shown.
+      </p>
+      <table className="w-full text-left text-xs">
+        <caption className="sr-only">Cookies set by the response</caption>
+        <thead>
+          <tr className="text-fg-secondary">
+            <th scope="col" className="w-1/4 py-1 pr-3 font-medium">
+              Name
+            </th>
+            <th scope="col" className="w-1/4 py-1 pr-3 font-medium">
+              Value
+            </th>
+            <th scope="col" className="py-1 font-medium">
+              Attributes
+            </th>
+          </tr>
+        </thead>
+        <tbody className="font-mono">
+          {cookies.map((cookie, index) => (
+            <tr key={index} className="border-t border-line align-top">
+              <td className="break-all py-1 pr-3">{cookie.name}</td>
+              <td className="break-all py-1 pr-3">{cookie.value}</td>
+              <td className="break-all py-1">
+                {cookie.attributes.length === 0
+                  ? '–'
+                  : cookie.attributes
+                      .map((attribute) =>
+                        attribute.value === null
+                          ? attribute.name
+                          : `${attribute.name}=${attribute.value}`,
+                      )
+                      .join('; ')}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ResponseView({ result, response }: { result: ExecutionResult; response: Response }) {
+  const sid = useScopedId();
+  const [tab, setTab] = useState<ResponseTab>('body');
   const [raw, setRaw] = useState(false);
   const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle');
 
@@ -121,7 +249,9 @@ function ResponseView({
     () => (response.bodyText === null ? null : prettyJson(response.bodyText, response.contentType)),
     [response.bodyText, response.contentType],
   );
+  const cookies = useMemo(() => cookiesFromHeaders(response.headers), [response.headers]);
   const shown = raw || pretty === null ? (response.bodyText ?? '') : pretty;
+  const looksJson = pretty !== null || /json/i.test(response.contentType ?? '');
 
   // The "Copied" message clears itself.
   useEffect(() => {
@@ -138,6 +268,12 @@ function ResponseView({
       setCopied('failed');
     }
   }
+
+  const tabs: { id: ResponseTab; label: string }[] = [
+    { id: 'body', label: 'Body' },
+    { id: 'headers', label: `Headers (${response.headers.length})` },
+    { id: 'cookies', label: `Cookies (${cookies.length})` },
+  ];
 
   return (
     <div className="space-y-3">
@@ -170,30 +306,50 @@ function ResponseView({
         </p>
       )}
 
-      <div role="tablist" aria-label="Response details" className="flex gap-1 border-b border-line">
-        {(['body', 'headers'] as const).map((id) => (
+      <div
+        role="tablist"
+        aria-label="Response details"
+        onKeyDown={(event) => {
+          const next = nextTab(
+            event.key,
+            tabs.map((item) => item.id),
+            tab,
+          );
+          if (!next) return;
+          event.preventDefault();
+          setTab(next);
+          document.getElementById(sid(`response-tab-${next}`))?.focus();
+        }}
+        className="flex gap-1 border-b border-line"
+      >
+        {tabs.map((item) => (
           <button
-            key={id}
+            key={item.id}
             type="button"
             role="tab"
-            id={`response-tab-${id}`}
-            aria-selected={tab === id}
-            aria-controls={`response-panel-${id}`}
-            onClick={() => setTab(id)}
+            id={sid(`response-tab-${item.id}`)}
+            aria-selected={tab === item.id}
+            aria-controls={sid(`response-panel-${item.id}`)}
+            tabIndex={tab === item.id ? 0 : -1}
+            onClick={() => setTab(item.id)}
             className={`-mb-px rounded-t-md border-b-2 px-3 py-2 text-sm transition-colors ${
-              tab === id
+              tab === item.id
                 ? 'border-brand-600 font-medium text-brand-700'
                 : 'border-transparent text-fg-secondary hover:text-fg'
             }`}
           >
-            {id === 'body' ? 'Body' : `Headers (${response.headers.length})`}
+            {item.label}
           </button>
         ))}
       </div>
 
-      {tab === 'body' ? (
-        <div role="tabpanel" id="response-panel-body" aria-labelledby="response-tab-body">
-          {response.bodyIsBinary ? (
+      <div
+        role="tabpanel"
+        id={sid(`response-panel-${tab}`)}
+        aria-labelledby={sid(`response-tab-${tab}`)}
+      >
+        {tab === 'body' ? (
+          response.bodyIsBinary ? (
             <p className="notice notice-info">
               Binary content ({formatBytes(response.sizeBytes)}) is not shown.
             </p>
@@ -233,15 +389,10 @@ function ResponseView({
                   {copied === 'done' ? 'Copied' : copied === 'failed' ? 'Could not copy' : ''}
                 </span>
               </div>
-              {/* A text node inside <pre>: React escapes it, so a body containing HTML or script
-                  is displayed as characters and never runs. */}
-              <pre
-                tabIndex={0}
-                aria-label="Response body"
-                className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-md border border-line bg-surface-subtle p-3 font-mono text-xs"
-              >
-                {shown.length > RENDER_LIMIT ? shown.slice(0, RENDER_LIMIT) : shown}
-              </pre>
+              <CodeView
+                text={shown.length > RENDER_LIMIT ? shown.slice(0, RENDER_LIMIT) : shown}
+                language={looksJson ? 'json' : 'text'}
+              />
               {shown.length > RENDER_LIMIT && (
                 <p className="field-hint mt-1 text-xs">
                   Showing the first {RENDER_LIMIT.toLocaleString()} characters. Copy copies all of
@@ -249,37 +400,45 @@ function ResponseView({
                 </p>
               )}
             </>
-          )}
-        </div>
-      ) : (
-        <div role="tabpanel" id="response-panel-headers" aria-labelledby="response-tab-headers">
-          {response.headers.length === 0 ? (
+          )
+        ) : tab === 'headers' ? (
+          response.headers.length === 0 ? (
             <p className="field-hint">The response has no headers.</p>
           ) : (
-            <table className="w-full text-left text-xs">
-              <caption className="sr-only">Response headers</caption>
-              <thead>
-                <tr className="text-fg-secondary">
-                  <th scope="col" className="w-1/3 py-1 pr-3 font-medium">
-                    Name
-                  </th>
-                  <th scope="col" className="py-1 font-medium">
-                    Value
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="font-mono">
-                {response.headers.map((header, index) => (
-                  <tr key={index} className="border-t border-line align-top">
-                    <td className="break-all py-1 pr-3">{header.name}</td>
-                    <td className="break-all py-1">{header.value}</td>
+            <>
+              {response.headers.some((header) => header.value.includes(REDACTED)) && (
+                <p className="field-hint mb-2 text-xs">
+                  Values of credential headers (such as Set-Cookie) are removed by the server and
+                  shown as {REDACTED}.
+                </p>
+              )}
+              <table className="w-full text-left text-xs">
+                <caption className="sr-only">Response headers</caption>
+                <thead>
+                  <tr className="text-fg-secondary">
+                    <th scope="col" className="w-1/3 py-1 pr-3 font-medium">
+                      Name
+                    </th>
+                    <th scope="col" className="py-1 font-medium">
+                      Value
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
+                </thead>
+                <tbody className="font-mono">
+                  {response.headers.map((header, index) => (
+                    <tr key={index} className="border-t border-line align-top">
+                      <td className="break-all py-1 pr-3">{header.name}</td>
+                      <td className="break-all py-1">{header.value}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )
+        ) : (
+          <CookiesPanel cookies={cookies} />
+        )}
+      </div>
     </div>
   );
 }

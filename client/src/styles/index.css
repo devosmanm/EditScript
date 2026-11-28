@@ -109,6 +109,12 @@
       transition-duration: 0.01ms !important;
       animation-duration: 0.01ms !important;
     }
+
+    /* A looping animation cannot be shortened to nothing, so it is switched off instead. */
+    .animate-spin,
+    .animate-pulse {
+      animation: none !important;
+    }
   }
 }
 
