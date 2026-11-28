@@ -2,7 +2,7 @@
 
 A web app for composing and sending HTTP requests, organizing them into collections and environments, documenting APIs with OpenAPI 3.1, and running basic assertions on responses.
 
-**Status:** Phases 0 to 5 built: foundation, accounts and sign-in, collections, folders, saved requests, the request builder, a secure server-side request engine (off by default in production), a Send button with a response viewer, sanitized request history, and environments with `{{variables}}` and encrypted secret variables. OpenAPI 3.1 import, revisions and export (UI not yet linked from the app shell). Declarative assertions and a test endpoint exist on the server (no UI yet). Next: Scalar rendering and the assertion editor (front end).
+**Status:** Phases 0 to 5 built: foundation, accounts and sign-in, collections, folders, saved requests, the request builder, a secure server-side request engine (off by default in production), a Send button with a response viewer, sanitized request history, and environments with `{{variables}}` and encrypted secret variables. OpenAPI 3.1 import, revisions and export (UI not yet linked from the app shell). Declarative assertions with a Tests tab, an own reference viewer for imported OpenAPI documents, and a structured Auth tab are built. Next: a real-browser check, the end-to-end tests and the deployment checklist.
 
 ## Project documents
 

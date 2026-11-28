@@ -16,7 +16,7 @@ DevAPI Studio will start as a **modular monolith** in a single Git repository:
 - **Database:** PostgreSQL accessed through Prisma.
 - **Validation:** Zod at application boundaries.
 - **HTTP execution:** a dedicated server-side execution module using a controlled HTTP transport, strict destination validation, timeouts, response limits and manual redirect handling.
-- **API contract and documentation:** OpenAPI 3.1 is the portable contract format; Scalar is self-hosted to render published documentation.
+- **API contract and documentation:** OpenAPI 3.1 is the portable contract format; an own React reference viewer renders stored documents (ADR-007).
 - **Automated assertions:** a restricted, declarative assertion engine; no arbitrary user JavaScript execution on the server.
 - **Testing:** Vitest, Supertest and browser end-to-end tests in a later milestone.
 
@@ -56,7 +56,7 @@ flowchart LR
   X --> E[External API]
   A --> O[OpenAPI Import / Export]
   O --> S[OpenAPI 3.1 Document]
-  S --> R[Scalar Documentation Renderer]
+  S --> R["Reference viewer (React)"]
 ```
 
 The browser never connects directly to PostgreSQL and never receives database credentials. The browser sends application requests to the Express API. The server performs authorization, validation, persistence and controlled outbound HTTP execution.
@@ -73,7 +73,7 @@ The browser never connects directly to PostgreSQL and never receives database cr
 | Request execution module | Safely sends configured requests to external APIs | Node.js + controlled Undici transport |
 | OpenAPI module | Parses, validates, imports and exports OpenAPI documents | OpenAPI 3.1-compatible parser/validator |
 | Assertion engine | Evaluates allow-listed assertions against responses | TypeScript, deterministic evaluator |
-| Documentation renderer | Renders OpenAPI reference pages | Self-hosted Scalar |
+| Documentation renderer | Renders OpenAPI reference pages | Own React viewer, no extra dependency (ADR-007) |
 
 These are logical modules, not separate deployable services in the MVP. The web client and API may be deployed as separate build artifacts, but the backend modules run in one Node.js process initially.
 
@@ -109,7 +109,7 @@ flowchart TB
   REPO <--> DB[(PostgreSQL)]
   SAFE --> EXT[External HTTP APIs]
   OPENAPI --> SPEC[OpenAPI JSON / YAML]
-  SPEC --> SCALAR[Scalar renderer]
+  SPEC --> VIEWER["Reference viewer"]
 ```
 
 ### 3.3 Request/response boundary
@@ -572,7 +572,7 @@ A database backup without the encryption key should not reveal secret values. A 
 
 A DocumentationProject owns an OpenAPI 3.1 document. Store the validated document as JSONB and create immutable revisions when the user saves meaningful changes or imports a new version.
 
-Scalar renders the OpenAPI document; it does not own the data and is not the editor/source of truth.
+The reference viewer renders the OpenAPI document; it does not own the data and is not the editor/source of truth.
 
 ### 11.2 Import flow
 
@@ -597,10 +597,20 @@ Do not silently discard unsupported OpenAPI constructs. The import report must i
 
 ### 11.4 Rendering
 
-- Self-host Scalar in the application.
+- Use the application's own reference viewer (section 11.5). It is built from the stored document and makes no request of its own.
 - Render only a validated document belonging to the authorized documentation project.
 - Escape and safely handle descriptions and examples.
 - Public documentation publishing is not an MVP requirement; default documents remain private to their workspace.
+
+### 11.5 Reference viewer (ADR-007)
+
+The viewer is `client/src/features/documentation/viewer/`. It reads the stored revision through the existing export endpoint (no new server code) and turns it into plain data (`model/`), then shows that data (`components/`).
+
+- **What it shows:** endpoints grouped by tag, each with description, parameters (path, operation and shared definitions merged), request body, responses with headers, examples (the ones the document gives, or a sample made from the schema and labelled as generated), schemas (nested, with required flags, enums, constraints, composition and named references), and authentication requirements with the scheme definitions. Search covers method, path, summary, operation id, tags and description; the place is kept in the address so it can be shared.
+- **Untrusted input.** The document is read defensively and never assumed well formed: values are read only from a document's own properties (nothing from a prototype), text is shortened, schemas are shown to a bounded depth and size, a reference that points inside the document is followed once per path (a cycle becomes a link), and a reference that points anywhere else is reported and **never loaded**. A broken part is skipped and listed, not fatal.
+- **Text only.** Every string from the document reaches the screen as a React text node. There is no raw-HTML rendering, no Markdown interpretation, no images from the document, and an address becomes a link only if it is a plain `http` or `https` address (opened with `noopener noreferrer nofollow`). A source-level test fails if the viewer code ever uses a raw-HTML API, `fetch`, a script, image, iframe or form element, or a style attribute.
+- **No "Try it".** Nothing in the viewer sends a request to the API being documented. Sending stays on the server, behind the destination checks, limits and secret handling of the execution pipeline.
+- **Limits:** 5000 endpoints, 2000 schemas, 400 schema nodes per view, 100 properties per object, 4000 characters per description.
 
 ## 12. Automated assertion architecture
 
@@ -863,7 +873,7 @@ MVP targets a single application process and a modest number of personal users. 
 | ADR-004 | Workspace-scoped data ownership | Safe multi-user foundation without building collaboration now | Proposed |
 | ADR-005 | Cookie-based server sessions | Avoids storing long-lived auth tokens in browser storage | Proposed |
 | ADR-006 | OpenAPI 3.1 as documentation source of truth | Interoperability and import/export | Proposed |
-| ADR-007 | Self-hosted Scalar renderer | Professional docs UI without hosted service dependency | Proposed |
+| ADR-007 | Own React reference viewer instead of Scalar | A document is untrusted input and the app must not send requests from the browser. Scalar is a ~52 MB Vue application with its own request client, AI chat and outside calls; locking it down would mean verifying it option by option. An own viewer needs no new dependency and can be proven safe by tests | **Accepted 2026-11-28** (supersedes the Scalar proposal) |
 | ADR-008 | Declarative assertions only | Avoids arbitrary code execution in MVP | Proposed |
 | ADR-009 | Controlled outbound HTTP transport | SSRF and resource-exhaustion risk reduction | Proposed |
 | ADR-010 | No Redis, queue or microservices initially | Avoid premature infrastructure complexity | Proposed |
@@ -882,7 +892,7 @@ An ADR becomes **Accepted** only after the user reviews and confirms it. Do not 
 | 4. Secure execution engine | URL policy, controlled DNS/transport, timeouts, size limits, redirect checks | SSRF and execution tests pass |
 | 5. Response and history | Normalized response viewer and sanitized history | HTTP errors distinct from transport errors |
 | 6. Environments and secrets | Variable resolution, encrypted secret storage | Secrets stay out of logs and responses |
-| 7. Documentation | OpenAPI 3.1 storage, validation, import/export, Scalar rendering | Round-trip and renderer tests pass |
+| 7. Documentation | OpenAPI 3.1 storage, validation, import/export, reference viewer | Round-trip and renderer tests pass |
 | 8. Assertions | Declarative assertion editor and evaluator | Pass/fail results are correct |
 | 9. Hardening | E2E, security review, CI, backups and deployment | MVP acceptance criteria satisfied |
 
@@ -926,7 +936,7 @@ These questions do not block local development, but the SSRF/egress and secret-r
 - [ ]  Request execution uses controlled DNS/transport and redirect validation.
 - [ ]  Request/response sizes, timeouts, concurrency and rate limits are enforced.
 - [ ]  OpenAPI 3.1 is the documentation source of truth.
-- [ ]  Scalar is self-hosted and only renders authorized documents.
+- [x]  The reference viewer is our own code (no hosted or third-party renderer) and only shows documents the signed-in workspace member can read.
 - [ ]  Assertions are declarative and do not execute arbitrary code.
 - [ ]  Error handling, logging and health checks are defined.
 - [ ]  Unit, integration, frontend, E2E and security test plans exist.

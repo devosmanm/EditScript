@@ -37,6 +37,19 @@ export function useRevision(id: string | undefined, version: number | undefined)
   });
 }
 
+/** A revision never changes, so its document is fetched once and kept. */
+export function useRevisionDocument(id: string | undefined, version: number | undefined) {
+  const workspaceId = useActiveWorkspaceId();
+  return useQuery({
+    queryKey: [...projectKey(workspaceId, id), 'document', version] as const,
+    queryFn: () =>
+      api.fetchRevisionDocument(workspaceId as string, id as string, version as number),
+    enabled: workspaceId !== undefined && id !== undefined && version !== undefined,
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
 export function useDocumentationActions() {
   const workspaceId = useActiveWorkspaceId() as string;
   const queryClient = useQueryClient();

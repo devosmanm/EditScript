@@ -116,7 +116,7 @@ Goal: establish the documents and coding standards that will guide implementatio
 - [x]  Response viewer and sanitized history (Phase 5, section 19). Built and verified; not committed until the user approves.
 - [x]  Environments and encrypted secrets (Phase 6, section 20). Built and verified; not committed until the user approves.
 - [x]  OpenAPI 3.1 document model, validation, import and export (Phase 7, section 21). Server and UI built and verified; the UI is not yet linked from the app shell (see section 21). Not committed until the user approves.
-- [ ]  Self-hosted Scalar rendering.
+- [x]  Documentation reference viewer: own React viewer instead of Scalar (ADR-007 accepted 2026-11-28, section 27). Built and tested; not committed until the user approves.
 - [~]  Declarative assertion editor and evaluator (Phase 8). **Backend done** (section 22): storage, evaluator and the test endpoint. The editor UI is not built.
 - [ ]  End-to-end tests, CI, security review and deployment.
 
@@ -137,7 +137,7 @@ Goal: establish the documents and coding standards that will guide implementatio
 **Known decisions**
 
 - The project is independent and not an extension of the MOB Shopify project.
-- The planned stack is React/TypeScript, Express/TypeScript, PostgreSQL, Prisma, Zod, TanStack Query, OpenAPI 3.1 and self-hosted Scalar.
+- The planned stack is React/TypeScript, Express/TypeScript, PostgreSQL, Prisma, Zod, TanStack Query, OpenAPI 3.1 and an own React reference viewer (ADR-007; Scalar was dropped).
 - Modular monolith is the proposed deployment architecture.
 - Features are organized into separate modules.
 - Shared utility functions should prevent repeated implementations without creating a giant catch-all utility file.
@@ -664,10 +664,35 @@ The user chose "07 next" from the backend gaps. Nothing here is committed. No da
 ### Still open on the front end
 
 - ~~Auth tab on the structured `auth` field~~ **Done** (below).
-- **Scalar rendering** of a stored revision needs a new dependency (`@scalar/api-reference`) and the user's approval (ADR-007 is still Proposed).
+- ~~Scalar rendering~~ Replaced by an own viewer, approved by the user 2026-11-28 (section 27).
 - A visual endpoint editor (FR-08 manual definitions) is not built, front or back.
 - No real-browser check of anything above, including the tab strip with its new last tab.
 
 ### Auth tab on the structured field — 2026-11-28
 
 The Auth tab no longer edits header and parameter rows. It edits the request's structured `auth` setting (backend: section 25): choose None, Bearer token, Basic or API key (in a header or a query parameter); credentials are typed hidden (with a Show checkbox) and, once saved, appear only as "Stored securely" with a Replace button; a `{{variable}}` can be used instead of a value. The tab remembers its type after saving. Rules shown before saving (the server enforces them too): Bearer or Basic next to an enabled Authorization header, an API key header or parameter that is also a row, a bad key name, a Basic username with a colon; an empty credential is only a warning (a draft may be unfinished). A note appears for a request that still has an Authorization header in Headers, and for an `http://` address to a remote host (the server sends these credentials only over `https://`; this machine is exempt). A stored credential goes out with Send as its mask and `secretId` together with the saved request id; a typed credential is never written to browser storage (tested). Replaced the old 660-line header-based helper and its tests with 35 new tests (21 for the helper rules, 14 for the tab in the editor); the "Name" field of an API key is labelled "Key name" so it does not clash with the request's own Name.
+
+## 27. Documentation reference viewer — 2026-11-28
+
+The user approved an own React viewer instead of Scalar (ADR-007 in `docs/architecture.md` section 11.5 records why). Scalar was checked first: a Vue application of about 52 MB with 25 packages of its own, a built-in request client (sending from the browser would bypass the server's protected sender), an AI chat and outside calls.
+
+### Built (all in `client/src/features/documentation/`, no new dependency, no server change)
+
+- `viewer/model/`: reads a stored document into plain data. `text.ts` (own-property reads, shortening, the only rule that makes an address a link), `refs.ts` (references inside the document only; external, missing and circular ones are reported, never loaded), `schema-view.ts` (bounded schema trees: depth, node and property limits, cycles become links, composition, enums, constraints, nullable in both styles), `examples.ts` (provided examples, or a sample made from the schema), `spec-view.ts` (overview, tags, operations, parameters, bodies, responses, security), `search.ts`.
+- `viewer/components/` and `ReferencePage.tsx`: side list with search, overview, endpoint page, schema page, authentication page, previous and next endpoint, revision picker; the place is in the address (`?version=&view=&op=&schema=`). Reached from "Read" on every revision and "Read the full documentation" on the project page (route `documentation/:projectId/reference`). The page reads the revision through the existing export endpoint.
+
+### Safety (what the tests prove)
+
+- A specification with markup, scripts, event handlers, `javascript:` and `data:` addresses, forms, styles and markdown links in **every** text slot (titles, descriptions, tags, servers, paths, parameters, enums, examples, headers, schema names, security scheme names and URLs) is shown as text on the overview, an endpoint, a schema, the authentication page, the side list and the search results: no image, script, iframe, form, style or event handler is created, no address attribute holds a script address, only plain http(s) links are clickable, and `window.__pwned` stays unset.
+- Nothing is fetched except the project and its document; an external `$ref` and an external example are reported and not loaded (checked with spies).
+- No button or form that could send a request exists on an endpoint page.
+- A source guard fails if viewer code uses a raw-HTML API, `fetch`, XMLHttpRequest, WebSocket, `window.open`, a location assignment, a script, image, iframe, form or similar element, or a style attribute. **Checked that it works:** with descriptions deliberately changed to raw HTML, 10 tests failed; the change was then reverted.
+- Malformed documents (sections of the wrong type, entries that are not operations, unresolvable references, `__proto__` and `constructor` keys, 50 000-character fields, 20 000 levels of nesting, 5000+ endpoints, 3000 endpoints in the page) do not crash and say what was skipped.
+
+### Verified
+
+Client: 410 tests pass in 24 files (116 in the documentation folder, 97 of them new for the viewer). ESLint on the client, Prettier, TypeScript and the production build pass. Not checked in a real browser (layout, focus order and small screens are unverified).
+
+### Not done
+
+- A visual endpoint editor (FR-08 manual definitions) is not built. Markdown in descriptions is shown as written, not formatted (a deliberate safety choice; a safe subset could be added later). Webhooks, callbacks and links are listed as not shown. No dark theme. The user is not yet asked to approve a commit.

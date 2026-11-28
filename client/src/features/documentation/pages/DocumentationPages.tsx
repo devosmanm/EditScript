@@ -263,6 +263,9 @@ function ProjectView({ project }: { project: Project }) {
                   Imported
                 </th>
                 <th scope="col" className="py-1 font-medium">
+                  Read
+                </th>
+                <th scope="col" className="py-1 font-medium">
                   Export
                 </th>
               </tr>
@@ -284,6 +287,15 @@ function ProjectView({ project }: { project: Project }) {
                   <td className="py-2 uppercase">{item.sourceFormat}</td>
                   <td className="py-2">{formatBytes(item.sizeBytes)}</td>
                   <td className="py-2">{when(item.createdAt)}</td>
+                  <td className="py-2">
+                    <Link
+                      className="link"
+                      to={`/documentation/${project.id}/reference?version=${item.version}`}
+                      aria-label={`Read the documentation of revision ${item.version}`}
+                    >
+                      Read
+                    </Link>
+                  </td>
                   <td className="py-2">
                     <span className="flex gap-3">
                       <a
@@ -313,7 +325,15 @@ function ProjectView({ project }: { project: Project }) {
 
       {selected !== undefined && (
         <section className="card p-4" aria-label="Endpoints">
-          <h2 className="mb-3 text-base font-semibold">Endpoints in v{selected}</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">Endpoints in v{selected}</h2>
+            <Link
+              className="btn btn-primary btn-sm"
+              to={`/documentation/${project.id}/reference?version=${selected}`}
+            >
+              Read the full documentation
+            </Link>
+          </div>
           {revision.isPending ? (
             <p role="status" className="text-fg-secondary">
               Loading endpoints…

@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPatch, apiPost } from '../../../lib/api-client';
+import { ApiError, apiDelete, apiGet, apiPatch, apiPost } from '../../../lib/api-client';
 import type {
   AnalysisReport,
   Project,
@@ -46,3 +46,46 @@ export const exportUrl = (
   format: 'json' | 'yaml',
   version: number,
 ) => `${base(workspaceId)}/${id}/export?format=${format}&version=${version}`;
+
+/**
+ * The stored document of one revision, for the reference viewer. It uses the export endpoint (the
+ * server checks the revision again and returns exactly what was stored), so nothing new is needed
+ * on the server. Returns the parsed JSON: untrusted data that only the viewer's model reads.
+ */
+export async function fetchRevisionDocument(
+  workspaceId: string,
+  id: string,
+  version: number,
+): Promise<unknown> {
+  const response = await fetch(exportUrl(workspaceId, id, 'json', version), {
+    headers: { Accept: 'application/json' },
+  });
+  const text = await response.text();
+  if (!response.ok) {
+    let error:
+      | {
+          code?: string;
+          message?: string;
+          requestId?: string;
+          details?: { field: string; message: string }[];
+        }
+      | undefined;
+    try {
+      error = (JSON.parse(text) as { error?: typeof error }).error;
+    } catch {
+      /* not JSON: use the generic message below */
+    }
+    throw new ApiError(
+      response.status,
+      error?.code ?? 'UNKNOWN_ERROR',
+      error?.message ?? 'The documentation could not be loaded.',
+      error?.requestId,
+      error?.details,
+    );
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new ApiError(502, 'UNREADABLE_DOCUMENT', 'The stored document could not be read.');
+  }
+}

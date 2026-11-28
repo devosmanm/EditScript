@@ -314,7 +314,7 @@ The application shall support user registration/login or a secure single-user lo
 | Validation | Zod |
 | HTTP execution | Node.js native fetch or a carefully configured HTTP client |
 | API specification | OpenAPI 3.1 |
-| Documentation renderer | Scalar or Swagger UI |
+| Documentation renderer | Own React reference viewer (architecture ADR-007); Scalar was considered and not used |
 | Code editor | Monaco Editor |
 | Automated tests | Vitest + Supertest |
 | Version control | Git + GitHub |

@@ -187,7 +187,7 @@ Do not make transport errors look like an HTTP status code. Show safe, actionabl
 - Group endpoints by tag or path.
 - Show method, path, summary and description clearly.
 - Make parameters, request bodies, response schemas and examples easy to scan.
-- Provide a live preview using self-hosted Scalar.
+- Provide the reference page with our own viewer (architecture ADR-007): "Read" on a revision.
 - Import flow must show validation errors, warnings and unsupported constructs before confirmation.
 - Export controls should clearly identify OpenAPI JSON or YAML.
 - Do not expose private docs publicly in the MVP.
@@ -555,6 +555,8 @@ These are starting values, not hard constraints. Validate them against real cont
 - Display import validation, warnings and unsupported constructs before the user confirms.
 - Identify export format explicitly.
 - Make private/public visibility status unmistakable.
+
+**Reference viewer (2026-11-28).** Two columns on a wide screen: a side list (search box; Overview; Authentication; endpoints grouped by tag, collapsed except the tag of the endpoint on show; schemas) and the content. Method and path lead each endpoint, then summary, tags and description, then Authentication, Parameters, Request body and Responses, with previous and next endpoint at the end. Status codes and "required", "deprecated", "nullable" are words, never colour alone. Generated examples carry the label "generated, not from the document". Brand colour #6767F3 is used for the selected item, links and the primary button, as in the rest of the app. There is no Try It and no sending from this page.
 
 ### History
 
