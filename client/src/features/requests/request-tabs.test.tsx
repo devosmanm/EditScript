@@ -700,3 +700,22 @@ describe('dashboard', () => {
     expect(within(section).getByText('Unsaved changes')).toBeTruthy();
   });
 });
+
+describe('saving', () => {
+  it('keeps the configuration tab the user was on (the editor is rebuilt after a save)', async () => {
+    setup();
+    renderApp('/requests/r1');
+    await waitFor(() => expect(nameField().value).toBe('List users'));
+    fireEvent.click(within(active()).getByRole('tab', { name: /Headers/ }));
+    fireEvent.change(nameField(), { target: { value: 'Renamed' } });
+    fireEvent.click(within(active()).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(within(active()).queryByText(/Unsaved changes/)).toBeNull());
+    await waitFor(() => expect(nameField().value).toBe('Renamed'));
+    expect(
+      within(active())
+        .getByRole('tab', { name: /Headers/ })
+        .getAttribute('aria-selected'),
+    ).toBe('true');
+  });
+});

@@ -7,7 +7,7 @@ import { MoveDialog, useCollectionTree } from '../../collections';
 import { AssertionsPanel } from '../../assertions';
 import { useActiveEnvironment } from '../../environments';
 import { ResponsePanel, useSendRequest } from '../../execution';
-import { RequestForm, type FormControl } from '../components/RequestForm';
+import { RequestForm, type FormControl, type TabId } from '../components/RequestForm';
 import { useRequestCrumbs } from '../hooks/useRequestCrumbs';
 import { useRequest, useRequestActions } from '../hooks/useRequests';
 import { stableJson } from '../stable-json';
@@ -33,6 +33,8 @@ export function SavedRequestTab({ tab }: { tab: Tab }) {
   const sender = useSendRequest();
   const environment = useActiveEnvironment();
   const control = useRef<FormControl | null>(null);
+  // The form is rebuilt after each save; this keeps the user on the configuration tab they were on.
+  const configTab = useRef<TabId>('params');
   const crumbs = useRequestCrumbs(
     data?.collectionId ?? null,
     data?.folderId ?? null,
@@ -164,6 +166,10 @@ export function SavedRequestTab({ tab }: { tab: Tab }) {
           />
         )}
         controlRef={control}
+        initialTab={configTab.current}
+        onTabChange={(next) => {
+          configTab.current = next;
+        }}
         onDirtyChange={setDirty}
         send={{
           sending: sender.isSending,

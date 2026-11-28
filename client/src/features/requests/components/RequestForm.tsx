@@ -29,7 +29,7 @@ import { AuthEditor } from './AuthEditor';
 import { BodyEditor } from './BodyEditor';
 import { KeyValueEditor } from './KeyValueEditor';
 
-type TabId = 'params' | 'headers' | 'auth' | 'body' | 'settings' | 'tests';
+export type TabId = 'params' | 'headers' | 'auth' | 'body' | 'settings' | 'tests';
 
 /** What a tab needs from the form when it is saved from outside (the close dialog). */
 export type FormControl = {
@@ -71,6 +71,9 @@ type Props = {
   /** Told whenever the values change (a draft shows its name in its tab). */
   onValuesChange?: (values: RequestFormValues) => void;
   controlRef?: MutableRefObject<FormControl | null>;
+  /** The configuration tab to show first. A saved request is rebuilt after every save, so its tab remembers this. */
+  initialTab?: TabId;
+  onTabChange?: (tab: TabId) => void;
 };
 
 /** Only the fields that differ from the saved version, so unrelated settings are never overwritten. */
@@ -104,10 +107,16 @@ export function RequestForm({
   onDirtyChange,
   onValuesChange,
   controlRef,
+  initialTab,
+  onTabChange,
 }: Props) {
   const sid = useScopedId();
   const [values, setValues] = useState(startWith ?? initial);
-  const [tab, setTab] = useState<TabId>('params');
+  const [tab, setTabState] = useState<TabId>(initialTab ?? 'params');
+  const setTab = (next: TabId) => {
+    setTabState(next);
+    onTabChange?.(next);
+  };
   // The values as they were when Save was last clicked: server messages apply only to those.
   const [submitted, setSubmitted] = useState<string | null>(null);
 
