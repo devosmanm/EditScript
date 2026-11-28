@@ -313,3 +313,57 @@ describe('saved requests: accepted size limits and cookies', () => {
     expect(JSON.stringify(res.body)).not.toContain('theme=dark');
   });
 });
+
+describe('saved requests: order among siblings', () => {
+  const orderIn = async (collection: string) => {
+    const tree = await user.browser.get(`${user.base}/collections`);
+    const found = (tree.body.data as { id: string; requests: { id: string }[] }[]).find(
+      (item) => item.id === collection,
+    );
+    return found?.requests.map((request) => request.id);
+  };
+
+  it('changes only the position when just sortOrder is sent, and the tree follows it', async () => {
+    const target = await createCollection(user, 'Order');
+    const make = async (name: string) =>
+      (
+        await user.browser
+          .post(`${user.base}/requests`)
+          .send({ collectionId: target.id, name, urlTemplate: `https://example.test/${name}` })
+      ).body.data as { id: string };
+    const [a, b, c] = [await make('A'), await make('B'), await make('C')] as [
+      { id: string },
+      { id: string },
+      { id: string },
+    ];
+    expect(await orderIn(target.id)).toEqual([a.id, b.id, c.id]);
+
+    // The order the client sends for "move C to the top": every sibling gets its position.
+    for (const [id, sortOrder] of [
+      [c.id, 0],
+      [a.id, 1],
+      [b.id, 2],
+    ] as const) {
+      const res = await user.browser.patch(`${user.base}/requests/${id}`).send({ sortOrder });
+      expect(res.status).toBe(200);
+      // Nothing but the position changed: same place, same content.
+      expect(res.body.data).toMatchObject({ collectionId: target.id, folderId: null });
+    }
+    expect(await orderIn(target.id)).toEqual([c.id, a.id, b.id]);
+
+    const reopened = await user.browser.get(`${user.base}/requests/${c.id}`);
+    expect(reopened.body.data).toMatchObject({
+      name: 'C',
+      urlTemplate: 'https://example.test/C',
+      sortOrder: 0,
+    });
+  });
+
+  it('refuses a sort order that is negative, fractional or absurdly large', async () => {
+    const id = (await create({})).body.data.id as string;
+    for (const sortOrder of [-1, 1.5, 1_000_001, 'first']) {
+      const res = await user.browser.patch(`${user.base}/requests/${id}`).send({ sortOrder });
+      expect(res.status, String(sortOrder)).toBe(400);
+    }
+  });
+});

@@ -25,6 +25,12 @@ export type HttpRequestInput = {
   url: string;
   headers: Record<string, string | string[]>;
   body: Buffer | null;
+  /**
+   * Names of headers that carry a credential for THIS request (an API key header with a custom
+   * name, for example). They are dropped, like Authorization and Cookie, when a redirect leaves
+   * the origin they were meant for.
+   */
+  credentialHeaders?: readonly string[];
 };
 
 export type HttpLimits = {
@@ -386,6 +392,9 @@ export function createSafeHttpClient(options: ClientOptions = {}): SafeHttpClien
       let method = input.method;
       let body = input.body;
       let headers = { ...input.headers };
+      const extraCredentialHeaders = new Set(
+        (input.credentialHeaders ?? []).map((n) => n.toLowerCase()),
+      );
       let current = input.url;
 
       for (let hop = 0; hop <= limits.maxRedirects; hop += 1) {
@@ -457,7 +466,10 @@ export function createSafeHttpClient(options: ClientOptions = {}): SafeHttpClien
         // definition used for storing and redacting (Authorization, Cookie, API-key headers...).
         if (!isSameOrigin(url, next)) {
           headers = Object.fromEntries(
-            Object.entries(headers).filter(([name]) => !isSensitiveHeaderName(name)),
+            Object.entries(headers).filter(
+              ([name]) =>
+                !isSensitiveHeaderName(name) && !extraCredentialHeaders.has(name.toLowerCase()),
+            ),
           );
         }
         current = next.href;

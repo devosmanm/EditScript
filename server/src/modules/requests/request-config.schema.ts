@@ -41,13 +41,46 @@ const headerRowSchema = z.strictObject({
 });
 
 /**
+ * A credential inside an auth setting. Same idea as a header row: a stored secret comes back as
+ * the mask plus its `secretId`, and sending that pair back unchanged means "keep it".
+ */
+const authSecretFieldSchema = z.strictObject({
+  value: z.string().max(4096),
+  secretId: z.uuid().optional(),
+});
+
+/**
+ * The authentication helper (FR-07): none, Bearer, Basic, or an API key in a header or a query
+ * parameter. It is data only; the server turns it into the real header or parameter when it
+ * sends the request. Absent means "none".
+ */
+export const authSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('none') }),
+  z.strictObject({ type: z.literal('bearer'), token: authSecretFieldSchema }),
+  z.strictObject({
+    type: z.literal('basic'),
+    username: z.string().max(200),
+    password: authSecretFieldSchema,
+  }),
+  z.strictObject({
+    type: z.literal('apiKey'),
+    in: z.enum(['header', 'query']),
+    name: z.string().trim().min(1).max(200),
+    value: authSecretFieldSchema,
+  }),
+]);
+export type ApiAuth = z.infer<typeof authSchema>;
+
+/**
  * The shape of a request's configuration, with no storage rules. Used for sending a request.
- * strictObject: any extra field, for example an `auth` block, is rejected rather than ignored.
+ * strictObject: any extra field is rejected rather than ignored. `auth` is the one structured
+ * authentication setting.
  */
 export const requestConfigShapeSchema = z.strictObject({
   queryParams: z.array(keyValueSchema).max(MAX_QUERY_PARAMS).default([]),
   headers: z.array(headerRowSchema).max(MAX_HEADERS).default([]),
   body: bodySchema.default({ type: 'none' }),
+  auth: authSchema.optional(),
   timeoutMs: z.number().int().min(100).max(MAX_TIMEOUT_MS).optional(),
 });
 
@@ -95,10 +128,35 @@ const storedHeaderRowSchema = z.strictObject({
 });
 export type StoredHeaderRow = z.infer<typeof storedHeaderRowSchema>;
 
+/** A stored credential of an auth setting: protected means an empty `value` and a `secret`. */
+const storedAuthFieldSchema = z.strictObject({
+  value: z.string().max(4096),
+  secret: storedSecretSchema.optional(),
+});
+export type StoredAuthField = z.infer<typeof storedAuthFieldSchema>;
+
+/** "none" is never stored: no auth setting means none. */
+export const storedAuthSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('bearer'), token: storedAuthFieldSchema }),
+  z.strictObject({
+    type: z.literal('basic'),
+    username: z.string().max(200),
+    password: storedAuthFieldSchema,
+  }),
+  z.strictObject({
+    type: z.literal('apiKey'),
+    in: z.enum(['header', 'query']),
+    name: z.string().max(200),
+    value: storedAuthFieldSchema,
+  }),
+]);
+export type StoredAuth = z.infer<typeof storedAuthSchema>;
+
 export const storedConfigSchema = z.strictObject({
   queryParams: z.array(keyValueSchema).max(MAX_QUERY_PARAMS).default([]),
   headers: z.array(storedHeaderRowSchema).max(MAX_HEADERS).default([]),
   body: bodySchema.default({ type: 'none' }),
+  auth: storedAuthSchema.optional(),
   timeoutMs: z.number().int().min(100).max(MAX_TIMEOUT_MS).optional(),
 });
 export type StoredConfig = z.infer<typeof storedConfigSchema>;

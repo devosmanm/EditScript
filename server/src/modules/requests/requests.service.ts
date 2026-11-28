@@ -14,9 +14,11 @@ import {
   MAX_REQUESTS_PER_COLLECTION,
   type HttpMethodName,
 } from '../collections/index.js';
+import { resolveIncomingAuth, resolveStoredAuth } from './request-auth.js';
 import {
   DEFAULT_REQUEST_CONFIG,
   storedConfigSchema,
+  type ApiAuth,
   type RequestConfig,
   type StoredConfig,
 } from './request-config.schema.js';
@@ -201,6 +203,9 @@ export async function duplicateRequest(
 // ---- Sending ---------------------------------------------------------------------------------
 
 /** A request ready to be prepared for sending. Header values here are PLAINTEXT: in-memory only. */
+/** Spreads an auth setting into a config only when there is one (no explicit undefined). */
+const optionalAuth = (auth: ApiAuth | undefined) => (auth ? { auth } : {});
+
 export type ExecutionSource = {
   method: HttpMethodName;
   urlTemplate: string;
@@ -239,6 +244,8 @@ export async function resolveExecutionSource(
       config: {
         ...request.config,
         headers: resolveIncomingHeaders(request.config.headers, existing?.headers ?? null, secrets),
+        // Plain text from here on (in memory, for this one send): see resolveIncomingAuth.
+        ...optionalAuth(resolveIncomingAuth(request.config.auth, existing?.auth, secrets)),
       },
       savedRequest,
     };
@@ -254,6 +261,7 @@ export async function resolveExecutionSource(
       queryParams: stored.queryParams,
       headers: resolveStoredHeaders(stored.headers, secrets),
       body: stored.body,
+      ...optionalAuth(resolveStoredAuth(stored.auth, secrets)),
       ...(stored.timeoutMs !== undefined ? { timeoutMs: stored.timeoutMs } : {}),
     },
     savedRequest: { id: row.id, name: row.name },

@@ -6,7 +6,7 @@ import {
   MAX_URL_LENGTH,
 } from '../../shared/limits.js';
 import { VARIABLE_PLACEHOLDER, type ResolvedVariables } from '../../shared/variables.js';
-import type { RequestConfig } from '../requests/index.js';
+import { authConflicts, type RequestConfig } from '../requests/index.js';
 
 export type PreparedRequest = {
   method: string;
@@ -21,6 +21,8 @@ export type PreparedRequest = {
   historyUrl: string;
   /** True when a secret variable is part of the URL template (so even the host is not loggable). */
   secretInUrl: boolean;
+  /** Names of headers added by the auth setting: they must not follow a redirect to another origin. */
+  credentialHeaders: string[];
 };
 
 type PrepareInput = {
@@ -58,6 +60,12 @@ const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 // Anything that could end a header line or smuggle another one (tab is allowed).
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTERS = /[\u0000-\u0008\u000a-\u001f\u007f]/;
+
+/** localhost, 127.x.x.x and ::1: this machine, where http:// carries nothing across a network. */
+function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === 'localhost' || host === '[::1]' || /^127(\.\d{1,3}){3}$/.test(host);
+}
 
 const BODYLESS_METHODS = new Set(['GET', 'HEAD']);
 
@@ -117,6 +125,34 @@ export function prepareRequest(input: PrepareInput): PreparedRequest {
             ),
           }
         : config.body;
+
+  // The auth setting's credentials are filled in like any other value (a token can be a
+  // {{variable}}). Names are never filled in.
+  type FilledAuth =
+    | { type: 'bearer'; token: string }
+    | { type: 'basic'; username: string; password: string }
+    | { type: 'apiKey'; in: 'header' | 'query'; name: string; value: string };
+  const auth: FilledAuth | null = (() => {
+    const setting = config.auth;
+    if (!setting || setting.type === 'none') return null;
+    switch (setting.type) {
+      case 'bearer':
+        return { type: 'bearer', token: fill(setting.token.value) };
+      case 'basic':
+        return {
+          type: 'basic',
+          username: fill(setting.username),
+          password: fill(setting.password.value),
+        };
+      case 'apiKey':
+        return {
+          type: 'apiKey',
+          in: setting.in,
+          name: setting.name.trim(),
+          value: fill(setting.value.value),
+        };
+    }
+  })();
 
   if (unresolved.size > 0) {
     const names = [...unresolved].join(', ');
@@ -199,6 +235,53 @@ export function prepareRequest(input: PrepareInput): PreparedRequest {
     }
   });
 
+  // ---- Authentication helper ----------------------------------------------------------------
+  const credentialHeaders: string[] = [];
+  if (auth) {
+    for (const conflict of authConflicts(config)) problem(conflict.field, conflict.message);
+
+    const empty = (field: string, what: string) =>
+      problem(`config.auth.${field}.value`, `Enter ${what}.`);
+    if (auth.type === 'bearer' && auth.token === '') empty('token', 'the token');
+    if (auth.type === 'basic' && auth.password === '') empty('password', 'the password');
+    if (auth.type === 'apiKey' && auth.value === '') empty('value', 'the API key');
+    if (auth.type === 'basic' && auth.username === '') {
+      problem('config.auth.username', 'Enter the username.');
+    }
+
+    // Credentials from the helper travel only over https:// to remote servers. A local server
+    // (this machine) may use http://; in production those are blocked by the destination rules.
+    if (url && url.protocol === 'http:' && !isLoopbackHost(url.hostname)) {
+      problem(
+        'config.auth',
+        'Credentials from the auth setting are only sent over https://. Change the URL to https://, or turn the auth setting off.',
+      );
+    }
+
+    const credentialText =
+      auth.type === 'bearer'
+        ? [auth.token]
+        : auth.type === 'basic'
+          ? [auth.username, auth.password]
+          : [auth.value];
+    if (credentialText.some((text) => CONTROL_CHARACTERS.test(text))) {
+      problem('config.auth', 'Credentials cannot contain line breaks or control characters.');
+    }
+
+    // Any problem above is thrown below, before anything is sent.
+    const setHeader = (name: string, value: string) => {
+      headers[name] = value;
+      seen.set(name.toLowerCase(), name);
+      credentialHeaders.push(name);
+    };
+    if (auth.type === 'bearer') setHeader('Authorization', `Bearer ${auth.token}`);
+    else if (auth.type === 'basic') {
+      const pair = Buffer.from(`${auth.username}:${auth.password}`, 'utf8').toString('base64');
+      setHeader('Authorization', `Basic ${pair}`);
+    } else if (auth.in === 'header') setHeader(auth.name, auth.value);
+    else if (url) url.searchParams.append(auth.name, auth.value);
+  }
+
   // ---- Body ---------------------------------------------------------------------------------
   let body: Buffer | null = null;
   let defaultContentType: string | null = null;
@@ -247,5 +330,14 @@ export function prepareRequest(input: PrepareInput): PreparedRequest {
       problems,
     );
   }
-  return { method, url: url.href, headers, body, timeoutMs, historyUrl, secretInUrl };
+  return {
+    method,
+    url: url.href,
+    headers,
+    body,
+    timeoutMs,
+    historyUrl,
+    secretInUrl,
+    credentialHeaders,
+  };
 }

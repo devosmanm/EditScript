@@ -192,7 +192,7 @@ describe('executing a request', () => {
     expect(res.body.data.response.bodyText).toBe('<script>alert(1)</script>');
   });
 
-  it('keeps Set-Cookie headers visible in the result', async () => {
+  it('keeps Set-Cookie headers in the result, with the cookie values redacted', async () => {
     const target = await serve((_req, res) => {
       res.setHeader('Set-Cookie', ['a=1; HttpOnly', 'b=2']);
       res.end('ok');
@@ -204,7 +204,11 @@ describe('executing a request', () => {
     const cookies = res.body.data.response.headers.filter(
       (h: { name: string }) => h.name.toLowerCase() === 'set-cookie',
     );
-    expect(cookies.map((c: { value: string }) => c.value)).toEqual(['a=1; HttpOnly', 'b=2']);
+    // Names and attributes stay; the values never leave the server (see response-redaction.test.ts).
+    expect(cookies.map((c: { value: string }) => c.value)).toEqual([
+      'a=[REDACTED]; HttpOnly',
+      'b=[REDACTED]',
+    ]);
   });
 });
 

@@ -10,7 +10,7 @@ import type { KeyRing } from '../../shared/crypto/key-ring.js';
 
 /** What a secret is for. It is authenticated with the ciphertext, so a value encrypted for one
  *  purpose cannot be moved into another place and decrypted there. */
-export type SecretPurpose = 'request-header' | 'environment-variable';
+export type SecretPurpose = 'request-header' | 'request-auth' | 'environment-variable';
 
 const ENVELOPE_VERSION = 1;
 const IV_BYTES = 12; // the size GCM is designed for

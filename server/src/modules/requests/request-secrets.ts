@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { SecretError, type SecretsService } from '../../infrastructure/crypto/secrets.js';
 import { AppError, type FieldError } from '../../shared/errors/app-error.js';
 import { SECRET_MASK } from '../../shared/secret-mask.js';
+import { authConflicts, exposeAuth, protectAuth } from './request-auth.js';
 import type { RequestConfig, StoredConfig, StoredHeaderRow } from './request-config.schema.js';
 import { isLiteralSecretValue, isSensitiveHeaderName } from './sensitive-values.js';
 
@@ -103,19 +104,27 @@ export function protectConfig(
   existing: StoredConfig | null,
   secrets: SecretsService,
 ): StoredConfig {
+  // The auth setting and the headers or parameters must not set the same thing twice.
+  const conflicts = authConflicts(incoming);
+  if (conflicts.length > 0)
+    throw problemsToError(conflicts, 'The authentication setting conflicts.');
+  const auth = protectAuth(incoming.auth, existing?.auth, secrets);
   return {
     queryParams: incoming.queryParams,
     headers: protectHeaders(incoming.headers, existing?.headers ?? null, secrets),
     body: incoming.body,
+    ...(auth ? { auth } : {}),
     ...(incoming.timeoutMs !== undefined ? { timeoutMs: incoming.timeoutMs } : {}),
   };
 }
 
 export function exposeConfig(stored: StoredConfig): RequestConfig {
+  const auth = exposeAuth(stored.auth);
   return {
     queryParams: stored.queryParams,
     headers: exposeHeaders(stored.headers),
     body: stored.body,
+    ...(auth ? { auth } : {}),
     ...(stored.timeoutMs !== undefined ? { timeoutMs: stored.timeoutMs } : {}),
   };
 }

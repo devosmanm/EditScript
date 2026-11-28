@@ -9,6 +9,7 @@ import type { ExecutionRequestInput } from './execution.schema.js';
 import type { ExecutionResultDto } from './execution.types.js';
 import { prepareRequest } from './prepare-request.js';
 import { describeBody } from './response-body.js';
+import { redactResponseHeaders } from './response-headers.js';
 
 /** The limits that apply to every execution. Built from validated server configuration. */
 export type ExecutionLimits = {
@@ -94,6 +95,8 @@ export function createExecutionService(deps: ExecutionDeps) {
           url: prepared.url,
           headers: prepared.headers,
           body: prepared.body,
+          // Headers the auth setting added: dropped on a redirect to another origin.
+          credentialHeaders: prepared.credentialHeaders,
         },
         {
           timeoutMs: prepared.timeoutMs,
@@ -168,7 +171,8 @@ export function createExecutionService(deps: ExecutionDeps) {
       response: {
         statusCode: response.statusCode,
         statusText: response.statusText,
-        headers: response.headers,
+        // Credentials in response headers (Set-Cookie and others) never leave the server.
+        headers: redactResponseHeaders(response.headers),
         contentType: contentType?.value ?? null,
         bodyText: body.text,
         bodyIsBinary: body.isBinary,

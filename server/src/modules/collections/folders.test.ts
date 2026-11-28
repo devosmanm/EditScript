@@ -156,3 +156,40 @@ describe('folders', () => {
     expect(loop).toBe(false);
   });
 });
+
+describe('folders: order among siblings', () => {
+  it('changes only the position when just sortOrder is sent, and the tree follows it', async () => {
+    const collection = await createCollection(user);
+    const a = await createFolder(user, collection.id, 'A');
+    const b = await createFolder(user, collection.id, 'B');
+    const c = await createFolder(user, collection.id, 'C');
+    const orderOf = async () => {
+      const tree = await user.browser.get(`${user.base}/collections`);
+      const found = (tree.body.data as { id: string; folders: { id: string }[] }[]).find(
+        (item) => item.id === collection.id,
+      );
+      return found?.folders.map((folder) => folder.id);
+    };
+    expect(await orderOf()).toEqual([a.id, b.id, c.id]);
+
+    for (const [id, sortOrder] of [
+      [c.id, 0],
+      [a.id, 1],
+      [b.id, 2],
+    ] as const) {
+      const res = await user.browser.patch(`${user.base}/folders/${id}`).send({ sortOrder });
+      expect(res.status).toBe(200);
+      expect(res.body.data.parentFolderId).toBeNull(); // the folder did not move
+    }
+    expect(await orderOf()).toEqual([c.id, a.id, b.id]);
+  });
+
+  it('refuses a sort order that is negative or fractional', async () => {
+    const collection = await createCollection(user);
+    const a = await createFolder(user, collection.id, 'A');
+    for (const sortOrder of [-1, 0.5]) {
+      const res = await user.browser.patch(`${user.base}/folders/${a.id}`).send({ sortOrder });
+      expect(res.status, String(sortOrder)).toBe(400);
+    }
+  });
+});
