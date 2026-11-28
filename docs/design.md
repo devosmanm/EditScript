@@ -1,7 +1,7 @@
 **File:** `design.md`
 **Document type:** UI/UX direction and interaction specification
-**Version:** 1.0
-**Status:** Proposed design baseline — visual styling can evolve during implementation
+**Version:** 1.1
+**Status:** Approved UI direction in sections 19–24 (2026-11-27). Section 25 lists Proposed features that are not approved. Visual styling can still evolve during implementation.
 **Product:** DevAPI Studio
 
 # 1. Product experience goal
@@ -114,6 +114,8 @@ Initial tabs:
 - Body
 - Settings
 
+The Auth tab is a helper over the existing header and parameter rows (section 23). Show only what the current backend supports.
+
 Use editable key/value rows for parameters and headers. Each row should support enable/disable, edit and remove. Preserve disabled rows when saving so users can temporarily turn values off without losing them.
 
 ## 6.3 Body editor
@@ -153,6 +155,8 @@ Provide tabs:
 - Headers
 - Test Results (when assertions exist)
 
+Cookies is a Proposed extra tab (section 25). The structure, redaction of sensitive response headers and collapse behavior are specified in section 22.
+
 Body modes:
 
 - Pretty JSON for valid JSON.
@@ -170,7 +174,7 @@ Do not make transport errors look like an HTTP status code. Show safe, actionabl
 # 8. Collections, folders and history
 
 - Use a clear tree/list with nested folders.
-- Provide create, rename, move, duplicate and delete actions in predictable menus.
+- Provide create, rename, move, duplicate and delete actions in predictable menus. The menu contents and the Move and reorder behavior are specified in sections 20.5 and 24.
 - Use confirmation for destructive deletion.
 - Support empty states with one primary action.
 - Keep request names, method badges and optional descriptions readable.
@@ -208,7 +212,7 @@ Use a restrained, professional developer-tool aesthetic:
 - Compact but comfortable spacing; dense data tables must remain scannable.
 - Consistent border radius, shadows and icon style.
 
-Do not hard-code a brand palette before the first UI prototype. Define design tokens for color, spacing, typography, radius and elevation so the theme can be tuned centrally. Support light and dark themes if feasible without duplicating component styles.
+**Update:** the brand palette is now approved (section 19). Define design tokens for color, spacing, typography, radius and elevation so the theme can be tuned centrally. Support light and dark themes if feasible without duplicating component styles.
 
 # 12. Interaction states
 
@@ -285,3 +289,531 @@ Centralize design tokens in the styling configuration/CSS variables. Do not scat
 # 18. Design maintenance
 
 When a UI pattern is reused, update this document or the shared component documentation rather than allowing inconsistent one-off variants. If usability testing changes a key flow, record the decision and update the PRD/architecture where behavior or system structure changes.
+
+# 19. Approved brand direction — monochrome indigo
+
+**Selected primary brand color:** `#6767F3`
+
+This is the approved visual direction for the DevAPI Studio interface. Use a monochromatic indigo system for brand emphasis, with neutral surfaces carrying most of the interface. The palette below extends the original visual direction; it does not replace semantic status colors.
+
+## 19.1 Color palette
+
+| Token | Hex | Intended use |
+| --- | --- | --- |
+| Indigo 950 | `#20204F` | Deepest brand text or rare high-emphasis dark surface |
+| Indigo 900 | `#29296B` | Dark brand emphasis |
+| Indigo 800 | `#3F3FB8` | Strong hover/pressed emphasis on light surfaces |
+| Indigo 700 | `#5252D9` | Strong brand actions and selected states |
+| Indigo 600 | `#6767F3` | Primary brand color; primary buttons, links, active indicators |
+| Indigo 500 | `#7A7AF6` | Hover/secondary accent where contrast is sufficient |
+| Indigo 400 | `#9696F8` | Decorative accents and focus-ring support |
+| Indigo 300 | `#B4B4FA` | Borders and selected outlines |
+| Indigo 200 | `#D0D0FC` | Subtle selected backgrounds |
+| Indigo 100 | `#E7E7FE` | Soft brand-tinted surfaces |
+| Indigo 50 | `#F5F5FF` | Very subtle brand surface |
+
+Use Indigo 600 as the canonical brand token. Do not use every shade equally: 600 and 700 should carry most interactive emphasis; 50–200 should provide quiet backgrounds and borders. Avoid using light shades for small text on white.
+
+## 19.2 Neutral palette
+
+| Token | Hex | Intended use |
+| --- | --- | --- |
+| Neutral 950 | `#171923` | Main dark text |
+| Neutral 900 | `#202331` | Strong text |
+| Neutral 800 | `#343849` | Secondary headings |
+| Neutral 700 | `#4B5063` | Body text |
+| Neutral 600 | `#626879` | Secondary text |
+| Neutral 500 | `#7B8192` | Muted labels and metadata |
+| Neutral 400 | `#A1A6B3` | Disabled text and subtle icons |
+| Neutral 300 | `#D0D3DC` | Strong borders |
+| Neutral 200 | `#E2E4EB` | Default borders/dividers |
+| Neutral 100 | `#EFF0F5` | Subtle surface |
+| Neutral 50 | `#F7F8FC` | App background |
+| White | `#FFFFFF` | Cards, editor surfaces and menus |
+
+Use neutral colors for most text and surfaces. A professional developer tool should not look like every panel is a purple card.
+
+## 19.3 Semantic colors
+
+Semantic colors are independent of the monochrome brand palette. Never replace success, warning or error with indigo.
+
+| Meaning | Foreground | Soft background | Use |
+| --- | --- | --- | --- |
+| Success | `#15803D` | `#DCFCE7` | Successful save, 2xx response, passed assertion |
+| Warning | `#B45309` | `#FEF3C7` | Unsaved changes, redirects, caution |
+| Danger | `#B91C1C` | `#FEE2E2` | Validation errors, failed assertions, destructive actions |
+| Info | `#1D4ED8` | `#DBEAFE` | Helpful guidance and neutral information |
+
+Always pair semantic color with text, an icon, or another non-color cue. HTTP status categories should remain understandable without relying on color alone.
+
+## 19.4 CSS design tokens
+
+Centralize tokens in a global stylesheet or the project's existing theme-token location. Adapt naming to the current codebase rather than creating a second token system.
+
+```css
+:root {
+  color-scheme: light;
+
+  --color-brand-950: #20204F;
+  --color-brand-900: #29296B;
+  --color-brand-800: #3F3FB8;
+  --color-brand-700: #5252D9;
+  --color-brand-600: #6767F3;
+  --color-brand-500: #7A7AF6;
+  --color-brand-400: #9696F8;
+  --color-brand-300: #B4B4FA;
+  --color-brand-200: #D0D0FC;
+  --color-brand-100: #E7E7FE;
+  --color-brand-50: #F5F5FF;
+
+  --color-text-primary: #202331;
+  --color-text-secondary: #626879;
+  --color-text-muted: #7B8192;
+  --color-border: #E2E4EB;
+  --color-border-strong: #D0D3DC;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F7F8FC;
+  --color-surface-muted: #EFF0F5;
+
+  --color-success: #15803D;
+  --color-success-soft: #DCFCE7;
+  --color-warning: #B45309;
+  --color-warning-soft: #FEF3C7;
+  --color-danger: #B91C1C;
+  --color-danger-soft: #FEE2E2;
+  --color-info: #1D4ED8;
+  --color-info-soft: #DBEAFE;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 5%);
+  --shadow-md: 0 4px 12px rgb(16 24 40 / 8%);
+
+  --focus-ring: 0 0 0 3px rgb(103 103 243 / 24%);
+}
+```
+
+Do not copy raw hex values into individual feature components. Components should consume semantic tokens such as `--color-brand-600`, `--color-border` and `--color-text-secondary`.
+
+## 19.5 Color usage rules
+
+- Primary button: Indigo 600 background with white text. Hover: Indigo 700. Disabled: neutral background/text with a clear disabled state.
+- Secondary button: white or neutral surface, neutral border and neutral text; hover uses Neutral 50.
+- Tertiary/ghost button: transparent background; hover uses Neutral 100 or Indigo 50 when the action is brand-related.
+- Active navigation: Indigo 50 background, Indigo 700 text, and an optional narrow Indigo 600 indicator.
+- Links: Indigo 700 by default; underline on hover or where link recognition needs reinforcement.
+- Focus: visible focus ring based on Indigo 600. Never remove browser focus without a replacement.
+- Selected rows/tabs: subtle Indigo 50/100 background and a clear text/indicator change.
+- Large content surfaces: white or neutral backgrounds. Reserve indigo fills for small, meaningful emphasis.
+- Do not use gradients, glow effects or large purple background areas as default styling.
+- Do not use Indigo 400 or lighter for small text on white; use a darker shade for readable text.
+
+## 19.6 Typography
+
+Use a clean sans-serif for application UI and a monospaced font for HTTP/code content.
+
+- UI font: Inter, with a system sans-serif fallback.
+- Code font: JetBrains Mono, with a system monospace fallback.
+- Page title: 24–28px, semibold.
+- Section heading: 16–20px, semibold.
+- Body: 14px or 15px, regular.
+- Field label: 12px or 13px, medium.
+- Helper text/metadata: 12px, regular; maintain sufficient contrast.
+- Request URL, headers, JSON, code and response bodies: 13–14px monospace.
+- Use a restrained type scale; avoid excessive font-size variation.
+- Use tabular numerals for durations, sizes and status metrics when supported.
+
+## 19.7 Spacing and layout
+
+Use a consistent 4px base with an 8px primary rhythm.
+
+| Token | Value | Typical use |
+| --- | --- | --- |
+| Space 1 | 4px | Tight icon/text gap |
+| Space 2 | 8px | Compact control gap |
+| Space 3 | 12px | Input internal spacing |
+| Space 4 | 16px | Standard component spacing |
+| Space 5 | 20px | Related groups |
+| Space 6 | 24px | Section spacing |
+| Space 8 | 32px | Major section separation |
+| Space 10 | 40px | Large layout separation |
+| Space 12 | 48px | Page-level spacing |
+
+Recommended desktop shell:
+
+- Sidebar: approximately 240–280px, collapsible.
+- Main content: flexible, with a sensible minimum width.
+- Request/response split: adjustable; do not force a narrow response editor.
+- Page content: use available width for developer workflows, but keep forms and settings at readable line lengths.
+- Controls: generally 36–40px high; compact table controls may be smaller if still easy to operate.
+- Use consistent alignment across labels, inputs, table columns and action buttons.
+
+These are starting values, not hard constraints. Validate them against real content and the 1280px+ primary viewport.
+
+## 19.8 Components and visual behavior
+
+### Buttons
+
+- Primary: one dominant action per local area, normally Send or Save.
+- Secondary: supporting actions such as Format, Cancel or Export.
+- Destructive: use danger styling and confirmation when data loss is possible.
+- Icon-only: only for universally recognizable actions; always provide an accessible name and tooltip.
+- Include hover, active, focus, disabled and loading states.
+- Prevent repeated submission while an action is in progress unless concurrent execution is explicitly supported.
+
+### Inputs and editors
+
+- Persistent labels above or beside fields; placeholders are examples, not labels.
+- Clear focus border/ring and consistent height.
+- Validation feedback directly beside the relevant input or row.
+- Preserve entered values after validation errors.
+- Key/value rows should visually distinguish enabled and disabled rows without deleting disabled data.
+- Use monospace for URLs, header keys/values where appropriate, variables and code editors.
+- Do not make the entire form indigo-tinted.
+
+### Tabs and navigation
+
+- Active tab uses clear text emphasis and a bottom border or subtle selected surface.
+- Keyboard interaction must be supported; do not rely only on mouse click.
+- Preserve tab content and editor state when switching tabs.
+- Navigation hierarchy should make workspace, collection, folder and request context obvious.
+
+### Cards, panels and tables
+
+- Prefer white surfaces, subtle neutral borders and restrained shadows.
+- Use consistent padding and alignment.
+- Tables should have clear headers, row hover, readable density and responsive overflow behavior.
+- Avoid excessive nested cards and borders that create visual noise.
+
+### Dialogs, menus and toasts
+
+- Dialogs should state the consequence and offer clearly labeled actions.
+- Destructive confirmation must identify the affected resource.
+- Menus must support keyboard navigation and dismissal.
+- Toasts are for short-lived confirmations; persistent errors belong beside the affected content.
+
+### Status badges
+
+- Use compact badges for HTTP status, assertion outcome and resource state.
+- Include readable text such as `200 OK`, `Failed` or `Draft`.
+- Do not make every method or label a bright colored pill.
+
+## 19.9 Screen-level visual specifications
+
+### Dashboard
+
+- Show workspace context and a concise page heading.
+- Provide a clear primary action such as New Request.
+- Show recent requests/collections and useful activity only when data exists.
+- Empty state should guide the user to create a collection or request.
+- Avoid decorative charts or metrics that do not represent real product data.
+
+### Collections
+
+- Use a tree navigation with clear indentation and expand/collapse affordances.
+- Distinguish collections, folders and requests through labels/icons and hierarchy.
+- Show HTTP method as a compact text badge.
+- Keep create, rename, move and delete actions in predictable menus.
+- Show an empty state when a collection has no requests.
+
+### Request builder
+
+- Keep method, URL and Send together in the primary request bar.
+- Make the selected environment visible near the request bar.
+- Use clear Params, Headers, Auth, Body and Settings tabs.
+- Preserve disabled key/value rows.
+- Show unsaved state close to the request name or Save action.
+- Separate Save from Send; they must not imply the same operation.
+- Show request validation beside the exact invalid field or row.
+- If the request is executing, show progress and prevent accidental duplicate submission according to execution policy.
+
+### Response viewer
+
+- Put status, duration and response size in a compact summary.
+- Separate Body, Headers and Test Results.
+- Render valid JSON in a readable formatted view; allow raw text where relevant.
+- Clearly mark truncated output.
+- Distinguish an upstream HTTP 4xx/5xx response from DNS, TLS, timeout or blocked-destination transport failures.
+- Never display internal stack traces, credentials or secret values.
+
+### Environments and secrets
+
+- Make the active environment explicit.
+- Mask secret values by default; reveal only through deliberate user action if product policy allows it.
+- Provide clear indicators for secret variables.
+- Warn about unresolved variables before sending.
+- Never put secret values in tooltips, logs, browser console, request history or copied diagnostic output.
+
+### Documentation
+
+- Use a readable endpoint list with method, path, summary and tags.
+- Keep endpoint details scannable: parameters, request body, response schemas and examples.
+- Separate editor and preview clearly.
+- Display import validation, warnings and unsupported constructs before the user confirms.
+- Identify export format explicitly.
+- Make private/public visibility status unmistakable.
+
+### History
+
+- Display method, sanitized URL, timestamp, status and duration.
+- Use filters/search without hiding the active filter state.
+- Never show secrets or unsanitized sensitive query parameters.
+- Make replaying a request a deliberate action and show which environment will be used.
+
+## 19.10 Responsive behavior
+
+- Desktop (1280px and wider): full sidebar and editor/response workspace.
+- Tablet (768–1279px): collapsible sidebar; response panel may stack below the editor.
+- Narrow screens (below 768px): single-column navigation and read/inspect-first experience; request editing remains usable but may use dedicated Request and Response views.
+- Do not compress key/value editors into unreadable columns; allow controlled horizontal scrolling or row-based layouts.
+- Keep primary actions visible and reachable.
+- Avoid horizontal page overflow; horizontal scrolling may be limited to code blocks or intentionally wide data tables.
+- Preserve current request, response and unsaved state across layout changes.
+
+## 19.11 Accessibility and motion
+
+Target WCAG 2.2 AA for core workflows.
+
+- Verify text and interactive component contrast; do not assume a palette shade is accessible just because it is part of the brand scale.
+- Ensure keyboard access for every control, tab, menu, dialog and tree item.
+- Use visible focus indicators with sufficient contrast.
+- Associate labels and validation messages programmatically with inputs.
+- Announce asynchronous execution and save outcomes to assistive technology.
+- Do not use color as the only indication of status.
+- Respect `prefers-reduced-motion`; motion should be short and functional.
+- Avoid focus traps except inside modal dialogs, where focus must be managed correctly.
+
+## 19.12 Dark theme
+
+Dark theme is not a release blocker unless the product scope changes. Keep tokens semantic so a future dark theme can remap surfaces, borders and text without changing component logic. Do not simply invert the light palette. Indigo 600 may need a lighter interactive counterpart on dark surfaces, and all contrast must be re-tested.
+
+## 19.13 Implementation guidance for Claude Code
+
+1. Read the current `AGENTS.md`, `docs/design.md`, coding rules and existing component structure before changing UI.
+2. Inspect the existing styling setup and reuse it. Do not install a new UI library, icon library or font package without approval.
+3. Implement the palette as centralized tokens first; then migrate shared primitives; then update feature screens incrementally.
+4. Keep React components focused and reuse components only when a pattern is genuinely shared.
+5. Do not change API contracts, backend behavior or product scope as part of a visual-only task.
+6. Preserve current request-builder functionality, validation, unsaved-change protection and keyboard behavior.
+7. Do not use placeholder or fabricated metrics as if they were real data.
+8. Test responsive layouts, focus states, form errors, loading states and empty states.
+9. Run the existing lint, type-check, tests and production build.
+10. Report exactly what was changed and what was actually verified. Do not claim browser testing unless a real browser check was performed.
+
+## 19.14 Visual acceptance checklist
+
+- [ ]  `#6767F3` is the single canonical primary brand color.
+- [ ]  Brand shades are centralized as tokens, not scattered hard-coded values.
+- [ ]  Neutral surfaces dominate; indigo is used with restraint.
+- [ ]  Semantic success, warning, danger and info colors remain distinct.
+- [ ]  Text, buttons, focus indicators and status labels meet contrast requirements.
+- [ ]  Request builder remains the primary visual priority.
+- [ ]  Method, URL, active environment, Send and Save are easy to identify.
+- [ ]  Response status, duration, size and body are easy to scan.
+- [ ]  HTTP errors and transport failures look different.
+- [ ]  Secrets are masked in all UI surfaces and diagnostics.
+- [ ]  Empty, loading, success, validation, permission and network-error states are designed.
+- [ ]  Keyboard and screen-reader interactions are usable.
+- [ ]  Desktop, tablet and narrow-screen layouts are checked.
+- [ ]  No unrelated functionality or backend behavior changed during visual implementation.
+
+**Decision note:** The original section 11 asked not to hard-code a brand palette before the first prototype. The primary brand color has now been selected as `#6767F3`; this section supersedes that provisional palette instruction. The broader principles in section 11 remain valid.
+
+# 20. Final approved UI structure
+
+**Status:** Approved on 2026-11-27 by the product owner. Items that are not approved are listed only in section 25. Where this section and an older section disagree, this section wins.
+
+## 20.1 Layout
+
+```
+Top bar    ☰  DevAPI Studio                                  account menu
+Sidebar             | Request tabs:  [● Get Products ×] [Login ×] [+]
+ Workspace name     | Breadcrumb · request name · Saved/Unsaved · Save · …
+ [New ▾]            | [Method] [ URL ……………………… ] [ Send ]    Environment [Dev ▾]
+ Dashboard          | Params | Headers | Auth | Body | Settings
+ Environments       |   configuration ………………………………        | Environment card
+ History            |-----------------------------------------------------------
+ Settings           | Response: status · time · size                  [collapse]
+ Documentation *    | Body | Headers | Test Results *
+ Collections tree   |
+* shown only when the feature works
+```
+
+- The request editor is the main priority. The response sits below it and can be collapsed or resized without losing the response.
+- The environment selector stays next to the request bar (section 6.1). The environment card beside the configuration tabs shows the active environment, whether each `{{variable}}` the request uses is defined, and which are secret. It never shows a secret value and has no Base URL row.
+- There is no notifications control, plan or upgrade card, Send split button, HTML Preview, format dropdown, full-screen response button or theme toggle. See section 25.
+
+## 20.2 Top bar
+
+Sidebar toggle, product name, and an account menu (Settings, Sign out). The sidebar becomes a drawer below 1024px (sections 5.2 and 19.10).
+
+## 20.3 Sidebar and navigation
+
+1. Workspace name.
+2. **New** menu: New collection, New request, and New folder when a collection or folder is selected.
+3. Main navigation: Dashboard, Environments, History, Settings, and Documentation once its screens work.
+4. The collections tree with expand and collapse, the active row highlighted, and a menu on every row (section 20.5).
+
+Active navigation and selected rows use Indigo 50 background, Indigo 700 text and a narrow Indigo 600 edge. HTTP methods are shown as small neutral monospace text with the full method written out: no fill, no bright pill, no per-method color. Do not use gradients or large indigo areas (section 19.5).
+
+## 20.4 Creating things
+
+- A request can be created at the root of a collection or inside any folder. A folder never has to be created first.
+- "New request" with no place chosen asks for a collection and an optional folder.
+- Selecting a collection or folder shows its folders and requests, with an empty state and one clear first action.
+
+## 20.5 Menus
+
+| Row | Actions |
+| --- | --- |
+| Collection | New request, New folder, Rename, Delete (with confirmation) |
+| Folder | New request, New folder, Rename, Move, Move up, Move down, Delete (with confirmation) |
+| Request | Duplicate, Move, Move up, Move down, Delete (with confirmation). Rename is done in the editor, so saving a new name never replaces unsaved edits. |
+
+Menus work by mouse and keyboard: Enter, Space or ArrowDown opens, arrows move, Home and End jump, Escape closes and returns focus, Tab or an outside click closes. See section 24 for Move.
+
+## 20.6 Dashboard, Settings and History
+
+- **Dashboard:** workspace name, a New request action, collections with counts, and recent requests when there are some.
+- **Settings:** read-only account and workspace details and sign-out, until the backend offers editable settings (section 26).
+- **History:** method, sanitized URL, time, status and duration, with filters, a visible active-filter state and a no-results message. It never shows headers, bodies, query strings or secrets.
+
+# 21. Request tabs
+
+The editor can hold several requests at once, each in its own tab.
+
+## 21.1 Behavior
+
+- Opening a saved request (from the tree, History or search) focuses its tab if it is already open, otherwise opens a new tab.
+- **Maximum 8 tabs.** When all 8 are open, opening another shows a clear message and does not close anything.
+- "+" opens an unsaved draft tab. The first Save asks where to put it (collection and optional folder).
+- The active tab matches the address: `/requests/:id` for a saved request and `/requests/draft/:key` for an unsaved draft. Back and forward move between tabs.
+- A saved tab is titled with the **saved** name; unsaved edits are shown by the dot, not by a new title. A draft is titled with the name as it is typed, or "New request".
+- When 8 tabs are open and another request is opened, a message says so and nothing is closed. If the user then closes a tab, the request that was waiting opens by itself.
+- Tabs reopen after a reload but are not visible on the dashboard, so the dashboard lists the open tabs (Proposed, section 25).
+
+## 21.2 State held per tab (in memory only)
+
+Editor values, the selected configuration tab, the last response, and any send in progress. Switching tabs never asks a question and never loses anything. Closing a tab cancels its send in progress.
+
+## 21.3 Unsaved changes
+
+- A tab with unsaved changes shows a dot and the words "Unsaved changes" for assistive technology.
+- Closing such a tab asks **Save**, **Discard** or **Cancel** (section 6.5). Save is focused first, Escape means Cancel, and Tab stays inside the question. If Save fails, or the request has a problem that blocks saving, the tab stays open and says why.
+- A draft with no collection chosen cannot be saved from the close question: it says to use Save in the tab first, which asks where to put it.
+- Signing out, or closing or reloading the page, warns while any tab has unsaved changes.
+- A request deleted elsewhere (found the next time the tab refreshes) shows "This request was deleted elsewhere" in its tab. The user can **Keep as a new request** (its content becomes an unsaved draft in the same tab) or close the tab. Deleting a request on purpose, from the sidebar or the tab, closes its tab together with its edits.
+- Renaming or moving a request updates the tab title and breadcrumb but never replaces unsaved edits. The editor is only reset when the **saved content** changes, not when the request is moved or reordered.
+- Choosing an environment in one tab changes it in all tabs, so a hidden tab never sends with a different environment.
+
+## 21.4 What is stored in the browser
+
+Only the ids of the open saved requests, their order and the active tab, per workspace. **Unsaved edits, drafts, credentials, responses and environment values are never written to browser storage.** After a reload the tabs reopen from the server's saved versions; unsaved edits and responses are gone, and the browser warns before that happens.
+
+# 22. Response viewer structure
+
+- **Summary:** HTTP status as a number with its category in words, duration and size.
+- **Tabs:** Body, Headers and Test Results. Test Results appears only when assertions exist (sections 7 and 10). Cookies is a Proposed extra (section 25).
+- **Body:** Pretty or Raw, Copy with confirmation, a notice when truncated, and binary content named but not shown. Text is always rendered as plain text, never as HTML.
+- **HTTP response versus transport failure** are labeled and styled differently. A transport failure never looks like a status code.
+- The panel can be collapsed and resized; the response is kept while collapsed.
+
+## 22.1 Secrets in responses
+
+- **The server redacts sensitive response headers before the result is returned to the browser.** The same definition is used for logs and history: `Set-Cookie`, `Set-Cookie2`, `Authorization`, `Proxy-Authenticate`, `WWW-Authenticate`, `Cookie`, `Proxy-Authorization`, `X-API-Key`, `X-Auth-Token`, `X-Access-Token` (names compared without regard to case).
+- Header names, order and repeats are kept, so the user can see that a header was sent.
+- For `Set-Cookie` and `Set-Cookie2` the cookie **name and attributes are kept** (`session=[REDACTED]; Path=/; HttpOnly`) and only the value is replaced. For the other sensitive headers the whole value is replaced.
+- Because the server never sends the real values, the browser, its network tools and the saved history cannot show them. There is no "show value" control.
+- Because redaction happens inside the execution service, every result that contains response headers is covered, including the result of the assertions test endpoint. A header assertion can still check that a credential header is **present** (and, for `Set-Cookie`, a cookie name or attribute such as `HttpOnly`), but it can no longer compare a credential's value.
+- A response body is shown as received. It is the user's own upstream data and cannot be scrubbed. Redirect addresses and the final address never include a query string.
+- History keeps no headers, bodies or query strings.
+
+# 23. Auth helper (PRD FR-07)
+
+The **Auth** tab sits between Headers and Body. It uses only what the backend already supports: it edits the request's existing header and parameter rows. The request data has no `auth` field and none is added.
+
+| Type | What it does |
+| --- | --- |
+| None | Nothing is added. |
+| Bearer token | Sets the `Authorization` header to `Bearer <token>`. |
+| Basic | Takes a username and password and sets `Authorization: Basic <base64>`, computed in the browser. |
+| API key in a header | Adds a header row with a chosen name and the key. |
+| API key in a query parameter | Adds a query parameter row with a chosen name and the key. |
+
+Rules:
+
+- Use a `{{variable}}` for the credential whenever possible; the Auth tab suggests it. A secret environment variable is the safest choice.
+- A typed credential in the `Authorization` header, `Proxy-Authorization`, `Cookie`, `X-API-Key`, `X-Auth-Token` or `X-Access-Token` is stored encrypted by the server and comes back masked.
+- A header with any other name is **not** encrypted by the server. The Auth tab therefore accepts only a `{{variable}}` there and says why.
+- The server refuses a typed credential in a sensitive query parameter name (for example `api_key`, `token`, `key`). The Auth tab therefore accepts only a `{{variable}}` there too.
+- A warning appears when credentials would be sent to an `http://` address.
+- When the request already has an `Authorization` header, the tab says "Bearer" or "Basic" is in use. It cannot recognise an API key row or remember a chosen type, and after saving it cannot show a Basic username again. These limits come from the missing backend field (section 26).
+
+# 24. Move and reorder (PRD FR-05)
+
+**Supported by the backend today:** a request can change collection, folder and sort order; a folder can change its parent folder and sort order within its own collection, with depth and loop checks.
+
+- **Move** opens a dialog: pick a collection and a folder (or "collection root") for a request; pick a parent folder or the collection root for a folder. A folder cannot be moved into itself or its own subfolders, and the dialog does not list those.
+- **Move up** and **Move down** change the order among siblings. Every sibling is renumbered by its position, so duplicate or uneven saved numbers can never make a step do nothing, and only the siblings whose number changes are saved.
+- There is no single "reorder" endpoint, so each changed sibling is saved with its own request. If one fails, the sidebar is reloaded and shows what the server holds, and a message says the order could not be changed (section 26).
+- A move or reorder asks the server to place the item at the end of its new list or at a given position; the server still checks limits, nesting depth and loops, and its message is shown if it refuses.
+- **Moving a folder to another collection is not offered** (no backend support).
+- Moving a request with unsaved edits open never discards those edits.
+- Drag and drop is a future enhancement and is not part of this design.
+
+# 25. Proposed features (not approved)
+
+These exist or were suggested but are **not approved requirements**. Each can be removed without affecting an approved feature.
+
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Cookies tab in the response | Proposed | Shows cookie names and attributes. Values are redacted by the server (section 22.1). |
+| Global search (Ctrl+K) | Proposed | Searches the loaded collections, folders and requests. |
+| Search box for the collections tree | Proposed | Filters by name or method. |
+| Collection and folder pages | Proposed | Contents and empty states. |
+| Account menu | Proposed | Settings and Sign out. |
+| Footer connection status | Proposed | "Connected to API", "API reachable, database unavailable", "Cannot reach the API". Nothing else in the footer. |
+| Duplicate row in Params, Headers and form fields | Proposed | Not available for a stored secret. |
+| Line numbers and JSON coloring in the response | Proposed | Built in-house with text only; no new library. |
+| Keyboard-shortcut list in Settings | Proposed | |
+| "Open requests" list on the dashboard | Proposed | Shows the open tabs, including ones reopened after a reload, and which have unsaved changes. |
+| Dashboard recent requests | Required | PRD FR-01. Listed here only to avoid confusion. |
+
+**Removed from the target mockup, not to be built unless approved:** notifications, Upgrade to Pro and any plans or billing, Send split button, HTML Preview, response format dropdown, full-screen response, "Set as Global" and "Add to Collection" actions, Base URL display, theme toggle, "Last updated" and the display icon in the footer, colored method pills, solid indigo navigation and gradient backgrounds, an Info tab, and a Params "Type" column.
+
+# 26. Functional gaps requiring backend support
+
+Each item needs approval before any backend change.
+
+| Gap | Effect on the UI |
+| --- | --- |
+| A structured `auth` field on the request (type, header or parameter name, credential reference) | The Auth tab cannot remember the type, recognise an API key, or show a Basic username after saving (section 23). |
+| Moving a folder to another collection | Not offered (section 24). |
+| An atomic "set the order of these siblings" call | Reordering saves one request per changed sibling, so a failure part-way can leave the order briefly inconsistent until the list reloads (section 24). Nothing is lost. |
+| Server-side redaction is by header name only | A credential echoed in an unusual header or in the response body is not detected (section 22.1). |
+| Request parameter types (query, path, and so on) | No Type column. |
+| Response timing breakdown (DNS, connect, TLS, first byte) | Only total duration is shown. |
+| Editable account and workspace settings | Settings is read-only. |
+| Assertions: a backend exists in separate, not yet committed work (list and replace assertions, and a test endpoint that runs the saved request). Missing: the assertion editor and results view in the client, and any assertion result in the plain send result | The Test Results tab appears only once the client can show them (section 22). |
+| Notifications | No notifications control. Not in the PRD. |
+| Server-side storage of open tabs | Tabs are restored only from this browser's saved request ids (section 21.4). |
+
+# 27. Implementation status
+
+Updated 2026-11-27. "Built" means implemented and covered by automated tests. **No real-browser check has been recorded**, so no item is marked complete in the acceptance checklists (sections 17 and 19.14).
+
+| Area | Status |
+| --- | --- |
+| Palette and design tokens (section 19) | Built |
+| Sidebar, New menu, tree menus, collection and folder pages, request chooser | Built |
+| Request builder, environment selector and card, Saved or Unsaved indicator | Built |
+| Response viewer: summary, Body, Headers, Cookies (Proposed), collapse, resize | Built |
+| Server-side redaction of sensitive response headers (section 22.1) | Built, with regression tests through the real endpoints (direct send, saved request, redirect hop, assertions test endpoint, history, logs) |
+| Move and Move up / Move down for requests and folders (section 24) | Built, using the existing PATCH endpoints |
+| Auth tab (section 23) | Built, as a helper over header and parameter rows; no `auth` field is sent |
+| Request tabs (section 21): 8-tab limit, in-memory state, ids-only browser storage | Built |
+| Test Results tab and assertion editor | Not built. The assertions backend is separate work (section 26). |
+| Documentation screens | Not started in the client |

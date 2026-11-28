@@ -1,4 +1,6 @@
-<u>**File:** `UIdesign.md`</u>
+> **Superseded by `docs/design.md` (2026-11-27).** The approved design, the final UI structure, request tabs, the response viewer, the Auth helper, Move and reorder, the Proposed features list and the backend gaps now live in `docs/design.md`. This file is kept as the original reference and for its history. Its sections 20 and 21 (the roadmap and the mockup status) describe an earlier state and are no longer maintained: when they disagree with `docs/design.md`, `docs/design.md` wins.
+
+<u>**File:** `design.md`</u>
 **Document type:** UI/UX direction and interaction specification
 **Version:** 1.0
 **Status:** Proposed design baseline — visual styling can evolve during implementation
@@ -617,3 +619,374 @@ Dark theme is not a release blocker unless the product scope changes. Keep token
 - [ ]  No unrelated functionality or backend behavior changed during visual implementation.
 
 **Decision note:** The original section 11 asked not to hard-code a brand palette before the first prototype. The primary brand color has now been selected as `#6767F3`; this section supersedes that provisional palette instruction. The broader principles in section 11 remain valid.
+
+# 20. UI implementation roadmap — four delivery phases
+
+**Purpose:** Turn the existing functional frontend into a polished API development workspace while keeping the existing backend, API contracts, database model and working behavior intact.
+
+**Scope:** This roadmap covers the frontend UI and frontend integration with capabilities already exposed by the backend. It does not authorize a backend rewrite. If a desired interaction requires an API capability that does not exist, document the gap and request approval before changing the backend.
+
+## 20.1 Current UI problems observed
+
+The current request-builder screen has a basic form layout and does not yet communicate the hierarchy of a professional API client. The collection action menu is doing too much of the navigation work, the workspace has substantial unused space, the request name field dominates the page, the Send action is visually secondary/disabled, and there is no prominent response workspace in the shown screen.
+
+A key workflow issue is that request creation appears to depend on first creating a folder. The intended experience is that a user can create a request directly at the collection root or inside a folder. Collection and folder selection should also have useful landing/content views rather than leaving the user with an empty or confusing workspace.
+
+Treat these as observed UI/workflow issues to verify against the current implementation before changing behavior.
+
+## 20.2 Phase 1 — Application shell and navigation
+
+**Goal:** Establish a clear workspace structure and make core navigation/actions discoverable.
+
+### Layout
+
+- Build a consistent application shell with a compact top bar, collapsible left sidebar and main workspace.
+- Keep account/history access visible without allowing the top bar to dominate.
+- Use the existing monochrome indigo tokens and neutral surfaces.
+- Make the sidebar width and collapse behavior predictable; avoid large unused blank regions.
+
+### Sidebar information architecture
+
+- Workspace/brand header.
+- Primary action such as **New** with a menu for New collection and New request (and New folder when a collection/folder context is selected).
+- Search collections and requests if supported by existing data/query capabilities.
+- Expandable collection/folder tree.
+- Request rows with HTTP method badges and readable names.
+- Environments, Documentation, History and Settings navigation where those routes/features already exist.
+
+### Required request-creation behavior
+
+- Allow creating a request directly under a collection, without requiring a folder.
+- Allow creating a request inside an existing folder.
+- Allow creating a folder under a collection and nested folders where supported by the backend.
+- Provide contextual actions for collection, folder and request: rename, duplicate/move where supported, and delete with confirmation.
+- Do not invent unsupported actions. If the backend does not support an action, keep it unavailable and report the gap.
+
+### Landing/content states
+
+- Selecting a collection should show its overview and contained folders/requests.
+- Selecting a folder should show its contents.
+- An empty collection/folder should show a useful empty state and a clear Create request or Create folder action.
+- A new-request action should open a usable request editor without forcing an unnecessary folder-creation step.
+
+### Acceptance checklist
+
+- [ ]  User can create a collection from the primary New action.
+- [ ]  User can create a request directly in a collection root.
+- [ ]  User can create a request inside a folder.
+- [ ]  Collection and folder selection show meaningful content/empty states.
+- [ ]  Tree expand/collapse, active selection and contextual menus work by mouse and keyboard.
+- [ ]  Existing routes, persistence and authorization behavior remain unchanged.
+- [ ]  No existing collection, folder or request data is lost.
+
+## 20.3 Phase 2 — Request builder redesign
+
+**Goal:** Make composing, editing and saving requests the clearest primary workflow.
+
+### Request header and URL bar
+
+- Use a compact request title/header with breadcrumb context and a subtle unsaved indicator.
+- Place HTTP method selector, URL input and prominent primary **Send** action in one aligned request bar.
+- Place the active environment selector beside the request bar when environment selection is supported.
+- Make Save and additional actions easy to find without competing with Send.
+- Keep URL text readable and use monospaced typography for URL/code-like values.
+
+### Configuration editor
+
+- Present Params, Headers, Body and Settings as consistent tabs. Show Auth only if it is supported by the current implementation; do not imply an unavailable feature.
+- Use aligned key/value rows with enable/disable and remove controls.
+- Preserve disabled rows when saving and reloading.
+- Show validation beside the affected field and summarize invalid tabs with a visible marker.
+- Keep JSON/Text/Form body modes clear, preserve user-entered content when switching modes where the existing data model supports it, and provide a predictable Format JSON action.
+- Keep timeout and other advanced settings discoverable but visually secondary.
+
+### Save and navigation behavior
+
+- Distinguish Save from Send.
+- Show saved/unsaved state.
+- Preserve the existing unsaved-changes warning when switching requests or closing the page.
+- Do not silently discard edits.
+- Use a snapshot of current editor state when sending, as specified in the existing design direction.
+
+### Acceptance checklist
+
+- [ ]  Method, URL, Send, Save and active environment are easy to identify.
+- [ ]  Request configuration tabs are visually consistent.
+- [ ]  Params and Headers rows are easy to add, edit, disable and remove.
+- [ ]  Existing validation and disabled-row persistence still work.
+- [ ]  Body modes and JSON formatting remain functional.
+- [ ]  Unsaved changes are visible and protected.
+- [ ]  Existing request APIs and payload shapes are reused without contract changes.
+
+## 20.4 Phase 3 — Response viewer and history
+
+**Goal:** Make execution results understandable, inspectable and easy to revisit.
+
+### Response workspace
+
+- Add a dedicated response panel below the request editor or a resizable split pane, following the existing design direction.
+- Before execution, show a helpful empty state rather than a blank panel.
+- During execution, show progress and prevent misleading duplicate submissions.
+- After execution, show status, duration and response size when available.
+- Provide Body and Headers views; show Test Results only when assertions are implemented and available.
+- Render valid JSON in a readable formatted view; provide raw text for non-JSON responses.
+- Include copy controls and clear feedback.
+- Clearly label truncated responses.
+
+### Error presentation
+
+- Distinguish an upstream HTTP response (including 4xx/5xx) from a transport failure such as DNS, TLS, connection, blocked destination or timeout.
+- Never present a transport failure as if it were an HTTP status code.
+- Show safe, actionable messages without leaking internal server details.
+- Preserve the actual upstream status code and response metadata returned by the execution API.
+
+### History
+
+- Provide a history list with method, sanitized URL, timestamp, status and duration when available.
+- Allow opening a prior execution if the existing backend supports it.
+- Do not show Authorization, Cookie, API-key values or environment secrets in history, previews or diagnostics.
+- Include loading, empty, filtered/no-results and error states.
+
+### Acceptance checklist
+
+- [ ]  Response panel has clear empty, loading, success and failure states.
+- [ ]  Status, duration and response size are shown when available.
+- [ ]  JSON and raw response bodies are readable.
+- [ ]  Response headers are inspectable.
+- [ ]  HTTP responses and transport failures are visually distinct.
+- [ ]  Truncation is clearly indicated.
+- [ ]  History uses sanitized data and does not expose secrets.
+- [ ]  Existing execution and history APIs are used without changing their contracts.
+
+## 20.5 Phase 4 — Visual polish, responsiveness and accessibility
+
+**Goal:** Make all implemented screens feel like one coherent, reliable developer product.
+
+### Visual consistency
+
+- Apply the approved #6767F3 monochromatic palette through centralized design tokens.
+- Use neutral backgrounds for most surfaces; reserve indigo for primary actions, active navigation and meaningful selection.
+- Standardize typography, spacing, borders, radii, shadows, button sizes, inputs, dropdowns, tabs, dialogs, menus and status badges.
+- Use consistent HTTP method badges and status presentation.
+- Avoid excessive card borders, oversized headings, unnecessary empty space and decorative gradients.
+
+### Interaction states
+
+Design and implement where relevant:
+
+- Initial/empty states.
+- Loading/skeleton states.
+- Disabled states with clear reasons.
+- Success feedback.
+- Field-level validation errors.
+- API/network errors with safe retry guidance.
+- Permission-denied states.
+- Unsaved changes.
+- Destructive-action confirmation.
+- No-results/search states.
+
+### Responsive behavior
+
+- Desktop is the primary editing target.
+- On medium screens, allow the sidebar to collapse into a drawer.
+- On narrow screens, use a clear single-column Request/Response flow.
+- Do not compress key/value tables until values become unreadable.
+- Avoid page-level horizontal overflow.
+- Preserve request, response and unsaved state when the layout changes.
+
+### Accessibility
+
+- All controls must be keyboard reachable.
+- Provide visible focus indicators.
+- Use persistent labels and semantic controls.
+- Associate validation messages with their fields.
+- Do not communicate status by color alone.
+- Give icon-only actions accessible names.
+- Respect reduced-motion preferences.
+- Ensure dialogs manage focus correctly.
+
+### Acceptance checklist
+
+- [ ]  Brand tokens are centralized; feature components do not scatter raw color values.
+- [ ]  Semantic success, warning, danger and info colors remain distinct.
+- [ ]  Shared controls look and behave consistently.
+- [ ]  Empty, loading, success, disabled and error states are covered.
+- [ ]  Desktop, tablet and narrow-screen layouts are checked.
+- [ ]  Keyboard navigation and visible focus work.
+- [ ]  Labels, accessible names and validation associations are present.
+- [ ]  No secrets appear in UI diagnostics or history.
+- [ ]  Existing behavior passes regression testing.
+
+## 20.6 Implementation sequence and engineering guardrails
+
+Implement these phases incrementally in the order shown. Each phase should be reviewed and verified before moving to the next.
+
+1. Inspect the current repository, routes, components, data models, API client and existing tests.
+2. Map each visible UI action to an existing backend/API capability.
+3. Identify missing API capabilities separately; do not silently invent or implement them.
+4. Implement Phase 1 navigation and request-creation UX.
+5. Implement Phase 2 request-builder presentation using existing request APIs.
+6. Implement Phase 3 response and history views using existing execution/history APIs.
+7. Implement Phase 4 visual polish, responsive behavior and accessibility.
+8. Run lint, type-check, unit/integration tests and production build after each phase.
+9. Perform real browser click-through testing for the acceptance checklists.
+10. Report any unverified behavior or backend capability gap honestly.
+
+**Non-negotiable constraints**
+
+- Preserve the existing backend, database schema, API contracts, authentication, authorization and security controls.
+- Do not rewrite working backend functionality to simplify frontend work.
+- Do not remove existing features or change request persistence behavior without approval.
+- Do not add dependencies or a new UI framework without approval.
+- Do not fabricate response data, timing, status codes or environment values.
+- Do not expose secrets in the browser, logs, history or error messages.
+- Keep the execution engine's production safety gates intact.
+- Preserve the user's uncommitted work; inspect Git status before editing and never discard user changes.
+- If an API gap blocks a desired interaction, document the exact endpoint/capability needed and stop for approval before backend changes.
+
+## 20.7 Definition of UI completion
+
+The UI redesign is complete only when:
+
+- The four phases' acceptance checklists have been reviewed.
+- Core collection, folder, request, save, edit and navigation workflows work.
+- Request execution and response inspection work through the existing backend where enabled.
+- History and other visible navigation items lead to working screens, not placeholders.
+- All important loading, empty, validation, success and error states are implemented.
+- Responsive and keyboard checks are performed.
+- Existing backend and frontend tests pass, and the production build succeeds.
+- Browser verification is recorded accurately, including anything not tested.
+
+**Status:** Phases 1–3 are implemented in code and Phase 4 is partly done (2026-11-27). They are verified by automated tests, lint, type-check and the production build only; the real-browser check required by section 20.7 has not been done, so the checklists above stay unticked and no phase is marked complete. See section 21 for what is built, what is left and what needs a decision.
+
+# 21. Target visual reference and implementation status
+
+**Date of this assessment:** 2026-11-27
+**Reference:** the "final look" mockup supplied by the product owner (a Postman-style workspace: top bar with global search, environment selector, History, notifications and avatar; left navigation plus collections tree; multi-tab request editor; request bar; Params table; environment side card; response panel with Info/Timing side panel; footer status bar).
+
+**How to read this section.** The mockup is the *target look*. It is not an approved requirement list: several elements in it are not in the PRD, need backend work that does not exist, or conflict with rules in sections 19 and 20. Those are marked **Needs decision** so nobody builds them by accident.
+
+**What was and was not verified.** The status below comes from the code, the automated tests (184 client tests passing), lint, type-check and the production build. **No real-browser check has been done**, so nothing here claims the screens already match the mockup pixel-for-pixel. Section 20 checklists were left unticked on purpose until a browser check is recorded.
+
+## 21.1 Status legend
+
+| Status | Meaning |
+| --- | --- |
+| **Built** | Implemented and covered by automated tests. Visual match to the mockup is not browser-checked. |
+| **Partial** | Part of the element exists; the difference is listed. |
+| **Frontend only** | Not built. Can be built with data the backend already returns. No approval needed beyond normal review. |
+| **Backend needed** | Not built. Needs an API or data that does not exist. Per section 20.6, stop and get approval before changing the backend. |
+| **Needs decision** | Conflicts with the PRD, with sections 19/20, with a security rule, or is unclear. Do not build until the owner decides. |
+
+## 21.2 Section 20 phases
+
+| Phase | Status | Notes |
+| --- | --- | --- |
+| 1 — Shell and navigation | **Built**, browser check pending | Collapsible sidebar (drawer under 1024px), New menu, search, collection and folder landing pages, request creation at the collection root or in a folder, chooser when no place is given, request menu (Duplicate, Delete with confirmation). Move is not offered (no backend action). Rename of a request from the tree is deliberately absent: saving from there would replace the open editor and discard unsaved edits. Rename is done in the editor. |
+| 2 — Request builder | **Built**, browser check pending | Breadcrumb, name, Saved / Unsaved indicator, Save, method + URL + Send bar, environment selector, collapsible description, keyboard tabs, reason shown when Send is unavailable, focus-managed unsaved-changes dialog. No Auth tab (unsupported). |
+| 3 — Response and history | **Built**, browser check pending | Empty, loading, success and failure states; HTTP responses labelled separately from transport failures; collapsible, vertically resizable body; copy with confirmation; truncation notice; history filters, no-results and permission-denied states. No Test Results tab (assertions are not built). |
+| 4 — Polish and accessibility | **Partial** | Tokens, shared controls, skeletons, empty and error states, reduced motion, field-linked validation messages, skip link, dialog focus handling, arrow-key movement in menus, tabs and search results: built. Not done: real-browser responsive and keyboard checks, arrow-key navigation inside the collections tree (Tab works), a contrast decision for white on `#6767F3` (see 21.4). |
+
+## 21.3 Mockup element by element
+
+### Top bar
+
+| Mockup element | Status | Notes |
+| --- | --- | --- |
+| Logo and product name | **Built** | |
+| Global search "Search requests, collections… Ctrl+K" | **Built** | The top-bar search button and Ctrl+K (Cmd+K) open a dialog that searches collections, folders and requests from the already loaded tree. Arrow keys move, Enter opens, Esc closes, and each result shows where it lives. The sidebar search box stays for filtering the tree. |
+| Environment selector in the top bar | **Partial** | The selector exists but sits under the request bar, not in the top bar. Moving or duplicating it needs a decision on one active environment per workspace versus per request (today it is chosen in the request editor). |
+| History link | **Built** | In the sidebar navigation, not the top bar. |
+| Notifications bell with a count | **Backend needed** | There is no notification feature in the backend or the PRD. Treat as **Needs decision** before any backend work. |
+| User avatar | **Built** | The avatar (first letter of the email) opens an account menu with Settings and Sign out. The email is also shown beside it on wide screens. |
+
+### Left navigation and collections
+
+| Mockup element | Status | Notes |
+| --- | --- | --- |
+| "Workspace" (home) | **Built** | Named "Dashboard". |
+| History | **Built** | |
+| Settings | **Built** (first version) | `/settings` shows the account email and join date, the workspace name, role and creation date, sign out, and the keyboard shortcuts. Nothing is editable because the backend has no settings to change. Changing email, password or workspace name needs backend work and a decision. |
+| Documentation | **Backend needed** | A documentation module is being built on the server in a separate work stream. The frontend (project list, import, export, Scalar preview per section 9) is not started. Show the link only when the page works (section 20.7). |
+| Collections panel header with "+" | **Partial** | The same action is a **New** menu (collection, request, folder). |
+| "Search collections…" with a shortcut hint | **Partial** | Search works (name or method). No keyboard shortcut. |
+| Tree with expand/collapse, nested folders, active row | **Built** | |
+| Colored method badges (GET blue, POST green, PUT orange, DEL red, filled pills) | **Needs decision** | The built badge is neutral monospace text. Section 19.8 says "Do not make every method or label a bright colored pill". Option: method-colored **text** (not filled pills) with the method always written out, and a contrast check per color. |
+| Selected row highlight | **Built** | Indigo 50 background, Indigo 700 text, Indigo 600 edge (section 19.5). The mockup's "Workspace" item looks like a solid indigo fill; that differs from section 19.5 and should be confirmed. |
+| "Upgrade to Pro" card | **Needs decision** | Billing and plans are not in the PRD. Out of scope unless the PRD changes. |
+
+### Request editor
+
+| Mockup element | Status | Notes |
+| --- | --- | --- |
+| Request tabs ("Get Products ×", "New Tab") | **Needs decision** | Multi-tab editing is not built. It changes the unsaved-changes model (several dirty drafts at once, restore after reload) and so needs its own design before work starts. |
+| Method badge, title with edit pencil | **Partial** | Name is an always-editable title field; no method badge beside it (the method is in the bar). |
+| Save, Duplicate, "…" menu | **Built** | Save is a button; Duplicate and Delete are in a "More actions" (…) menu. Delete still asks for confirmation. |
+| Method select, URL, **Send** | **Built** | Send shows progress, Cancel and the Ctrl+Enter shortcut. |
+| Send split button (arrow next to Send) | **Needs decision** | No alternative send modes exist. Do not add an empty dropdown. |
+| Base URL / environment dropdown beside the bar | **Partial** | The environment selector is under the bar; "Resolves to" preview is shown. |
+| Tabs Params, Headers, Body, Settings | **Built** | No Auth tab, as the mockup also omits it. |
+| Params table with column headers Key, Value, Type, Actions | **Partial** | A visible header row (On, Name, Value, Actions) now sits above the rows; every field keeps its own accessible name. The Type column is still missing (next row). |
+| "Type" column (Query) | **Backend needed** | The saved data has query parameters only. Other types (path, header) would change the data model. |
+| Copy-row action | **Built** | "Duplicate row" inserts a copy right after the row and keeps its enabled state. It is disabled for a stored secret (a copy would not carry the credential) and when the row limit is reached. It applies to Params, Headers and form fields. |
+| Add Parameter button | **Built** | Reads "Add parameter". |
+| Disabled rows kept | **Built** | Dimmed, preserved on save. |
+| Environment side card (variable summary, Base URL value, Quick Actions) | **Partial** | Built: a card beside the request configuration (below it on narrower screens) with the active environment's name and variable count, its Base URL (the variable named `baseUrl`), and whether each `{{variable}}` the request uses is defined, with a lock and the word "Secret" for secrets (never their values). It links to "Manage environments". "Set as Global" and "Add to Collection" have no backend meaning: **Needs decision**. |
+
+### Response panel
+
+| Mockup element | Status | Notes |
+| --- | --- | --- |
+| Status, time, size summary | **Built** | |
+| Response / Headers tabs | **Built** | Labelled Body and Headers with a count. |
+| Cookies tab | **Built** | "Cookies (n)" lists name, value and attributes read from the `Set-Cookie` headers. Values are hidden by default behind a Show values button, and everything is shown as plain text. |
+| Test Results tab | **Backend needed** | Assertions are not built (section 10). Show the tab only when they exist, as section 7 says. |
+| Pretty / Raw | **Built** | |
+| Preview (rendered HTML) | **Needs decision** | Conflicts with the rule to render upstream content safely and never trust HTML. Only acceptable inside a sandboxed frame with no scripts, and only with approval. |
+| "JSON" format dropdown | **Needs decision** | The format is detected from the content type today. A manual override is optional. |
+| Copy | **Built** | With "Copied" feedback. |
+| Line numbers | **Built** | In a separate hidden column, so the "Response body" text and copying are exactly the response. Long lines scroll sideways. |
+| JSON syntax highlighting | **Built** | A small in-house tokenizer colours keys, strings, numbers and true/false/null using text spans only (never HTML). Bodies over 100,000 characters stay plain to keep the page responsive. |
+| Info panel (request URL, method, status, time, size) | **Built** | An "Info" tab (not a side panel) with request URL, method, status, response time, size, content type and redirects followed. The query string is left out, because it can carry a secret from a variable. |
+| Timing panel (DNS, connect, TLS, first byte) | **Backend needed** | The execution API returns total duration only. |
+| Expand (full screen) | **Partial** | The panel can be collapsed and resized, but not maximised. |
+| "Request completed successfully" banner | **Partial** | The status badge and text already say this. A banner is optional and low value. |
+| HTTP error versus transport failure | **Built** | Not shown in the mockup; kept because section 7 requires it. |
+
+### Footer
+
+| Mockup element | Status | Notes |
+| --- | --- | --- |
+| "Connected to API" | **Built** | The footer uses the existing `/api/v1/health/ready` every 30 seconds and when the window regains focus. It says "Connected to API", "API reachable, database unavailable" or "Cannot reach the API", with an icon and a Check again button. |
+| "Last updated" time | **Needs decision** | Unclear what it refers to. |
+| Theme toggle | **Needs decision** | Dark theme is not required (section 19.12). Tokens are semantic, so it is possible later. |
+| Display icon | **Needs decision** | Purpose unclear. |
+
+### Built, but not in the mockup
+
+Collapsible sidebar and tablet drawer, keyboard-shortcut list, skip link, dashboard with real collections and recent activity, collection and folder landing pages, new-request chooser, request row menu, saved / unsaved indicator, "Send unavailable" reasons, history filters, shared empty, loading and error states.
+
+## 21.4 What is left, in suggested order
+
+1. **Record a real browser check** of Phases 1–4 and the items added since (desktop 1280px+, tablet, narrow; keyboard only; focus rings; the Ctrl+K dialog; the environment card beside the editor at 1280px). Then tick the section 20 checklists that pass and write down the ones that do not. This is required by section 20.7 before the redesign can be called complete.
+2. **Decisions needed from the owner** (one answer each unblocks work):
+   - Method badge style: keep neutral text, or colored text per method.
+   - White text on `#6767F3` measures 4.36:1, just under the 4.5:1 target. Keep the specified color, or use Indigo 700 (`#5252D9`, 5.89:1) for button fills?
+   - Active navigation: Indigo 50 with Indigo 700 text (current spec) or a solid fill as in the mockup.
+   - Multi-tab request editor: yes or no, and how unsaved drafts should behave.
+   - "Upgrade to Pro", notifications, Send dropdown, Set as Global, Add to Collection, theme toggle, "Last updated" in the footer: in or out of the MVP.
+   - Preview tab for HTML responses: allowed in a sandboxed frame, or never.
+3. **Frontend only, small:** arrow-key navigation inside the collections tree (Tab works today).
+4. **Needs backend work first (approval required):** the Params Type column, Test Results and assertions, response timing breakdown, notifications, editable account and workspace settings, and the Documentation screens that sit on the documentation module being built separately.
+
+## 21.5 Verification record
+
+| Check | Result |
+| --- | --- |
+| Client tests | 184 of 184 passed |
+| Prettier, ESLint on `client` | Clean |
+| Type-check (client and server) | Passed |
+| Client production build | Succeeded |
+| Real-browser click-through | **Not performed** (no browser tool could open the local app). This applies to every item marked Built above. |
+| Pixel comparison with the mockup | **Not performed** |
+| Contrast, measured | White on `#6767F3` 4.36:1 (below 4.5:1); white on `#5252D9` 5.89:1; `#5252D9` on white 5.89:1; muted text `#6B7183` on white 4.87:1 |

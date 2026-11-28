@@ -548,6 +548,42 @@ The user is changing the client shell in parallel (`App.tsx`, `AppShell.tsx` and
 - A 10 MB JSON body is parsed on the server's single thread when a JSON assertion runs (the per-user rate limit and execution limits apply).
 - CI for this commit has not been seen.
 
+## 23. UI alignment with the PRD and design — approved plan, 2026-11-27
+
+The owner approved this plan after a review of the target mockup against `docs/prd.md`, `docs/design.md` and `docs/architecture.md`. The approved design lives in `docs/design.md` (sections 19–27). `docs/UIdesign.md` is kept with a "superseded" banner. **Nothing is committed.**
+
+| Step | Work | Status |
+| --- | --- | --- |
+| 1 | Consolidate the approved design into `docs/design.md`; banner on `UIdesign.md`; update this file and `memory.md` | Done (documents only) |
+| 2 | Remove unapproved UI (Info tab, Base URL row, cookie "show value"); server-side redaction of sensitive response headers with regression tests | Done and tested (see Progress) |
+| 3 | Move and up/down reorder for requests and folders, using the existing PATCH endpoints | Done and tested |
+| 4 | Auth tab as a helper over existing headers and parameters (no `auth` API field) | Done and tested |
+| 5 | Request tabs: maximum 8, in-memory state, browser storage of open request ids and the active tab only | Done and tested |
+| 6 | Final requirement, security and regression verification | Done for automated checks; **no real-browser check** |
+
+Fixed rules for this work: Cookies tab stays **Proposed**; drag and drop is a future enhancement; folders are **not** moved across collections; unsaved credentials and response data are **never** written to browser storage; no backend contract is changed without approval; nothing is committed or pushed without approval.
+
+### Progress (what was verified, and how)
+
+- **Redaction (server).** `modules/execution/response-headers.ts`, applied inside `execute()` so every consumer is covered. `Set-Cookie` keeps its name and attributes and loses only the value; other credential headers lose the whole value. Tests: `response-headers.test.ts` (unit) and `response-redaction.test.ts` (through the real endpoints: direct send, saved request, redirect hop, malformed cookies, the assertions test endpoint, history, logs, and our own response headers). Switching the redaction off made 6 of the 10 integration tests fail, so they do detect a leak. Execution and assertions suites: 14 files, 259 tests passed.
+- **Move and reorder.** Client dialog and menus, `planReorder` renumbers siblings, one PATCH per changed sibling. Server tests added for sort-order-only PATCH on requests and folders; `requests.test.ts` and `folders.test.ts` passed (39 tests); the existing tests in them already cover moves, loops, depth limits and cross-collection rules. A schema-validation failure returns 400, not 422.
+- **Auth helper.** `auth-helper.ts` and `AuthEditor.tsx`. Tests assert no `auth` key is ever sent, stored credentials are never shown and never copied, and typed API keys are accepted only where the server protects them.
+- **Request tabs.** `requests/tabs/`. Tests cover opening, the 8-tab limit, state kept per tab, the Save/Discard/Cancel question, drafts, sign-out and reload warnings, restore from ids, hostile storage, and that no secret, edit or response reaches any browser storage.
+- **Client suite:** 277 tests pass; Prettier, ESLint, type-check and the production build pass.
+
+### Effects on other work (please read)
+
+- **Assertions (other work stream).** Because redaction happens in `execute()`, the assertions test endpoint now sees redacted credential headers. A header assertion can still check presence (and a cookie's name or attributes such as `HttpOnly`) but cannot compare a credential's value. The assertions tests still pass (259 across execution and assertions).
+- **Old behavior removed on purpose:** the "leave this page?" prompt when moving between requests (tabs keep their edits instead), the cookie "show value" button, the Info tab, and the Base URL row.
+
+### Open gaps (need approval before backend work)
+
+See `docs/design.md` section 26: a structured `auth` field, moving a folder to another collection, an atomic reorder call, parameter types, response timing breakdown, editable account settings, notifications, and the assertion editor and results view.
+
+### Not verified
+
+No real-browser check was done (layout, focus, drawer, tab strip at narrow widths). The Documentation screens are not started in the client.
+
 ## 24. Security review of the backend of Phases 5 to 8 — 2026-11-27
 
 ### Method
@@ -575,3 +611,59 @@ Read the new modules (history, environments, documentation, assertions) and the 
 - Server: the documentation module passed 70 tests (49 of them for the importer and its worker, including the hostile-document and heartbeat tests) and the logging module 11 tests (including the real database error); after the last small worker edits the worker tests (6) and 13 API tests that use it were run again and passed. ESLint, Prettier and TypeScript: clean. The compiled build's worker was run once.
 - The full server suite was not run locally (the user asked that it not be run often); CI runs it on push.
 - Not checked: CI for the earlier pushes, and a real browser.
+
+## 25. FR-07 authentication helper, backend — built and tested, not committed (2026-11-28)
+
+The user chose "07 next" from the backend gaps. Nothing here is committed. No database migration is needed (the setting lives inside the saved request's configuration JSON).
+
+### Design (decided while building; PROPOSED until reviewed)
+
+- A request's configuration gets one optional structured `auth` setting: `none`, `bearer` (token), `basic` (username and password), `apiKey` (in a header or in a query parameter, with a name and a value). Absent means none.
+- Credentials (token, password, API key value) are **encrypted like header credentials**: stored with an empty readable value plus an envelope under a new purpose `request-auth`; the API returns the mask and a `secretId`; sending the pair back unchanged keeps the secret; a `secretId` is honoured only inside **that request's own** stored auth. A credential that is a `{{variable}}` reference, or empty, is stored as written.
+- **Applied by the server when sending** (`prepareRequest`): Bearer becomes `Authorization: Bearer ...`, Basic becomes `Authorization: Basic <base64 of user:password>`, API key becomes a header or a query parameter. Credentials can come from environment variables. No `auth` setting is ever put into history (a query key is not recorded) or logs.
+- **Conflicts are refused**, when saving and when sending: Bearer or Basic next to an enabled `Authorization` header, an API key whose header or parameter is already set, an API key header name that is not a valid header name, a Basic username with a colon, an empty credential, line breaks in a credential (also via a variable).
+- **HTTPS rule (PRD FR-07):** credentials from the auth setting are only sent over `https://`, except to this machine (localhost, 127.x.x.x, ::1; in production those destinations are blocked anyway). A header typed by hand is not covered by this rule.
+- **Redirects:** the HTTP client now takes `credentialHeaders`, the names of headers the auth setting added. They are dropped when a redirect leaves the origin, like Authorization. Before this, an API key in a header with a custom name **was forwarded to the redirect target** (a test shows it).
+
+### Done
+
+- Schema (`request-config.schema.ts`: `authSchema`, `storedAuthSchema`; the request config is still strict: unknown fields are refused), `SecretPurpose` `request-auth`, `modules/requests/request-auth.ts` (protect, expose, resolve for saved and for editor sends, conflict rules), wiring in `request-secrets.ts`, `requests.service.ts` and `requests/index.ts`, the application in `modules/execution/prepare-request.ts`, `credentialHeaders` in `infrastructure/http/safe-http-client.ts` and the one-line pass-through in `execution.service.ts`.
+- Tests written and passing: `request-auth.test.ts` and `safe-http-client.credential-headers.test.ts` (27 together), `prepare-request.auth.test.ts` (22; the whole prepare-request group is 66). TypeScript passed after the last code edit. The earlier unit groups that touch this code (90) passed before the tests were added.
+
+### Verified
+
+- Server: 36 new database-backed API tests (`requests-auth.test.ts`: saving and masking each kind, keep/replace/remove by id, refusals including another request's and another user's id, sends of every kind with an environment secret, editor sends with a masked credential, the https rule, a custom API key header not reaching a redirect target, nothing in history or logs, a damaged secret, two users, the assertions test endpoint), plus 27 unit tests (auth handling, redirect behaviour) and 22 (request preparation). All passed.
+- Regression run over the `requests`, `execution`, `assertions` and `infrastructure/http` folders: 790 tests, 788 passed; the 2 that failed were a 30 second timeout and a registration HTTP 500 in `execution-environments.test.ts` (the same hosted-database hiccup seen before), and that file passed 13 of 13 when rerun alone. The full server suite was not run locally; CI runs it on push.
+- ESLint, Prettier and TypeScript: clean.
+
+### Still open
+
+- Ask the user before committing (see "Things to know" for the files shared with the other session).
+- The client could move from its header-row Auth tab to the structured field (needs the user's approval; the tab keeps working unchanged until then).
+- Not covered by the https rule: a credential typed by hand into a header. OAuth 2.0 is out of the MVP.
+
+### Things to know
+
+- `requests.test.ts` still has a test titled "refuses an auth block inside the config instead of silently storing it". It still passes (it sends the old plain-string form, which the new schema refuses), but its title is now misleading. It was **not edited** because that file also holds the other session's uncommitted changes. Fix its title once those are committed.
+- `execution.service.ts` now has one line from this work (`credentialHeaders`) next to the other session's uncommitted redaction lines. When committing, stage only this work's lines (the same technique used for `docs/tasks.md`: build the staged file from the committed version plus these edits).
+- The other session's client Auth tab builds the same thing from header and parameter rows and sends no `auth` field. It keeps working unchanged. When the user approves, the client can move to the structured field (it would then also remember the auth type).
+
+## 26. Front end for the finished backend — 2026-11-28
+
+### Done
+
+- **Documentation screens are now part of the app.** The projects page and the project page (paste or upload, **Check document**, report, confirm, revisions, endpoints, export, rename, delete) were already written; they are now routed (`documentationRoutes` in `App.tsx`) and linked as "Documentation" in the main navigation. A test opens them from the real navigation.
+- **Tests tab (FR-10) on every saved request** (`client/src/features/assertions/`). An assertion editor with the five kinds (status code, response time, body text, JSON value, response header) and their operators; values typed as text, number, true/false or null for JSON values; checks the same rules as the server before saving (ranges, path rules, header names, lengths) and shows the server's own messages on the exact row; "Save assertions" replaces the whole list; "Run tests" sends the **saved** request (with the chosen environment) and shows the summary, the response status and time, and one result per assertion with a word for each outcome (Passed, Failed, Could not check, Skipped), never colour alone. Run is disabled with a reason while there are unsaved assertions or no switched-on one. A draft request has no Tests tab. Enter inside a field no longer saves the whole request. Text from the other server is only ever shown as text.
+- `apiPut` added to the shared API client (the one route that needs it).
+- Existing tests adjusted for the new tab: the tab order now ends with **Tests** (`auth-tab.test.tsx`, `builder-layout.test.tsx`), and the duplicate test now waits for the second tab (it was a timing flake that also failed once on its own before this work).
+
+### Verified
+
+- Client: 313 tests pass in 20 files (35 for the assertions feature, 19 for documentation). ESLint, Prettier, TypeScript and the production build: clean. Nothing was checked in a real browser.
+
+### Still open on the front end
+
+- **Auth tab on the structured `auth` field.** The backend now has it (section 25), but the Auth tab built by the other session still writes ordinary header and parameter rows, which keeps working. Moving it means rewriting about 660 lines and their tests, so it waits for the user's decision. (It would also let the tab remember its type.)
+- **Scalar rendering** of a stored revision needs a new dependency (`@scalar/api-reference`) and the user's approval (ADR-007 is still Proposed).
+- A visual endpoint editor (FR-08 manual definitions) is not built, front or back.
+- No real-browser check of anything above, including the tab strip with its new last tab.

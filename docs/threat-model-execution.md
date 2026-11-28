@@ -144,3 +144,10 @@ All of these must be true before `EXECUTION_ENABLED=true` on a public server:
 - **Untrusted documents are read in a worker thread** (`documentation/openapi/analyze-isolated.ts`) with a time limit (4 s), a memory limit (512 MB) and an empty environment, because validating a hostile 2 MB document on the main thread took 6.3 s and would freeze every user. Reading a document never touches the database or the network.
 - **Errors are logged through an allow-list** (`serializeError`): kind, message, code, stack and the table name only. A database error otherwise carries the failing row with every value.
 - Details and residual risks: `docs/tasks.md` section 23.
+
+# 11. Authentication helper (FR-07)
+
+- **Redirect leak fixed.** A credential in a header with a custom name (an API key header) was forwarded to the target of a cross-origin redirect, because only a fixed list of names was dropped. The auth setting now names the headers it adds, and the HTTP client drops them too (`credentialHeaders`). A test shows the old behaviour without the list and the fix with it.
+- **HTTPS rule.** Credentials from the auth setting are refused over `http://` to a remote host (checked after variables are filled in, so a variable cannot slip an `http://` base URL past the rule). Local addresses are exempt.
+- **No new place for plain text.** Stored credentials are encrypted (purpose `request-auth`, so a value cannot be decrypted as a header secret or an environment secret), masked in the API, decrypted only inside `resolveExecutionSource` after an execution slot is held, kept out of history and logs, and out of every error message.
+- A credential that arrives through a variable is checked for line breaks like any header value.

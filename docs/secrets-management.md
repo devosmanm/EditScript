@@ -136,3 +136,25 @@ Refused with HTTP 422: the mask without the id of a stored secret **of this envi
 
 **Sending.** Secrets are decrypted in `resolveEnvironmentVariables`, the only place, after an execution slot is held, and only held in memory for that call. They are never returned, never logged, and history keeps a secret in the URL as its `{{name}}`. If a secret cannot be read (for example damaged data), the send fails with the variable's name and nothing is sent.
 
+# 10. Authentication helper credentials (FR-07)
+
+A request can carry one structured `auth` setting in its configuration: `none`, `bearer` (`token`), `basic` (`username`, `password`) or `apiKey` (`in`: `header` or `query`, `name`, `value`). The credential parts (token, password, API key value) are protected exactly like header credentials, with the purpose `request-auth`:
+
+```
+{ "type": "bearer", "token": { "value": "••••••••", "secretId": "<uuid>" } }
+```
+
+| The user… | The client sends | The server does |
+| --- | --- | --- |
+| leaves the credential alone | the same mask and `secretId` | keeps the stored secret |
+| types a new value | the new text (the `secretId` may stay) | encrypts it; the old one is discarded |
+| switches auth off | no `auth`, or `{ "type": "none" }` | removes the setting and its secret |
+| types a `{{variable}}` | the text | stores it readable; it is not a secret |
+
+Refused with HTTP 422, with the field named and nothing changed: the mask without a `secretId`; an id that is not in **this request's own** stored auth (another request, another user); Bearer or Basic next to an enabled `Authorization` header; an API key header or parameter that is also a header or parameter row; an API key header name that is not a valid header name; a Basic username with a colon.
+
+**Sending.** The server turns the setting into a header or a query parameter in `prepareRequest`, after variables are filled in (so a token can come from an environment secret). A masked credential in an editor send is filled in from the saved request named by `requestId`; without one it is refused. Credentials are decrypted in memory for that one call and are never logged, recorded in history (a query key is not part of a recorded URL) or returned.
+
+**HTTPS only.** Credentials from the auth setting are sent only over `https://`, except to this machine (`localhost`, `127.x.x.x`, `::1`; in production those are blocked by the destination rules anyway). A header typed by hand is not covered by this rule.
+
+**Redirects.** The headers the setting adds are passed to the HTTP client as `credentialHeaders` and are dropped when a redirect leaves the origin, like `Authorization`. This matters for an API key header with a custom name, which the built-in list of credential names does not know (before this change such a header was forwarded to the redirect target).
