@@ -8,7 +8,8 @@
   },
   "workspaces": [
     "client",
-    "server"
+    "server",
+    "e2e"
   ],
   "scripts": {
     "lint": "eslint . --no-error-on-unmatched-pattern",
@@ -17,7 +18,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm test"
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
+    "e2e": "npm run e2e -w e2e --"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -9,6 +9,8 @@ export default tseslint.config(
       '**/coverage/**',
       '**/generated/**',
       '**/node_modules/**',
+      'e2e/playwright-report/**',
+      'e2e/test-results/**',
     ],
   },
   js.configs.recommended,
