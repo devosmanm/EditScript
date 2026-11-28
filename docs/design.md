@@ -114,7 +114,7 @@ Initial tabs:
 - Body
 - Settings
 
-The Auth tab is a helper over the existing header and parameter rows (section 23). Show only what the current backend supports.
+The Auth tab edits the request's structured `auth` setting (section 23).
 
 Use editable key/value rows for parameters and headers. Each row should support enable/disable, edit and remove. Preserve disabled rows when saving so users can temporarily turn values off without losing them.
 
@@ -733,7 +733,7 @@ Only the ids of the open saved requests, their order and the active tab, per wor
 
 # 23. Auth helper (PRD FR-07)
 
-The **Auth** tab sits between Headers and Body. It uses only what the backend already supports: it edits the request's existing header and parameter rows. The request data has no `auth` field and none is added.
+The **Auth** tab sits between Headers and Body. Since 2026-11-28 it edits the request's structured `auth` setting (none, Bearer, Basic, or an API key in a header or a query parameter), which the server stores encrypted, returns masked and applies when it sends the request (`docs/secrets-management.md` section 10). The tab no longer writes Authorization header or parameter rows. A request that still has an Authorization header typed in Headers shows a note, and choosing a type next to it is an error until the header is removed (the server refuses both together).
 
 | Type | What it does |
 | --- | --- |
@@ -790,7 +790,7 @@ Each item needs approval before any backend change.
 
 | Gap | Effect on the UI |
 | --- | --- |
-| A structured `auth` field on the request (type, header or parameter name, credential reference) | The Auth tab cannot remember the type, recognise an API key, or show a Basic username after saving (section 23). |
+| ~~A structured `auth` field on the request~~ | **Done 2026-11-28** (backend and Auth tab). |
 | Moving a folder to another collection | Not offered (section 24). |
 | An atomic "set the order of these siblings" call | Reordering saves one request per changed sibling, so a failure part-way can leave the order briefly inconsistent until the list reloads (section 24). Nothing is lost. |
 | Server-side redaction is by header name only | A credential echoed in an unusual header or in the response body is not detected (section 22.1). |
@@ -813,7 +813,7 @@ Updated 2026-11-27. "Built" means implemented and covered by automated tests. **
 | Response viewer: summary, Body, Headers, Cookies (Proposed), collapse, resize | Built |
 | Server-side redaction of sensitive response headers (section 22.1) | Built, with regression tests through the real endpoints (direct send, saved request, redirect hop, assertions test endpoint, history, logs) |
 | Move and Move up / Move down for requests and folders (section 24) | Built, using the existing PATCH endpoints |
-| Auth tab (section 23) | Built, as a helper over header and parameter rows; no `auth` field is sent |
+| Auth tab (section 23) | Built on the structured `auth` field (2026-11-28); stored credentials show only as "Stored securely" with Replace |
 | Request tabs (section 21): 8-tab limit, in-memory state, ids-only browser storage | Built |
 | Test Results tab and assertion editor | Not built. The assertions backend is separate work (section 26). |
 | Documentation screens | Not started in the client |

@@ -22,9 +22,9 @@ import {
 import { HTTP_METHODS, type HttpMethod } from '../../collections';
 import { DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS } from '../limits';
 import { stableJson } from '../stable-json';
-import type { RequestConfig, RequestFormValues } from '../types';
+import type { RequestAuth, RequestConfig, RequestFormValues } from '../types';
 import { validateRequestValues, type Issues } from '../validation';
-import { describeAuthorization } from '../auth-helper';
+import { hasAuthorizationHeader } from '../auth-helper';
 import { AuthEditor } from './AuthEditor';
 import { BodyEditor } from './BodyEditor';
 import { KeyValueEditor } from './KeyValueEditor';
@@ -185,6 +185,15 @@ export function RequestForm({
   const setConfig = (patch: Partial<RequestConfig>) =>
     setValues((previous) => ({ ...previous, config: { ...previous.config, ...patch } }));
 
+  /** Sets the auth setting, or removes it (an absent setting means none). */
+  function setAuth(auth: RequestAuth | undefined) {
+    setValues((previous) => {
+      const rest = { ...previous.config };
+      delete rest.auth; // the old setting is dropped, whatever the new one is
+      return { ...previous, config: auth ? { ...rest, auth } : rest };
+    });
+  }
+
   function changeTimeout(text: string) {
     setValues((previous) => {
       const config: RequestConfig = { ...previous.config };
@@ -250,7 +259,7 @@ export function RequestForm({
     {
       id: 'auth',
       label: 'Auth',
-      count: describeAuthorization(values.config.headers).kind === 'none' ? 0 : 1,
+      count: values.config.auth || hasAuthorizationHeader(values.config.headers) ? 1 : 0,
     },
     { id: 'body', label: 'Body', count: values.config.body.type === 'none' ? 0 : 1 },
     { id: 'settings', label: 'Settings', count: values.config.timeoutMs === undefined ? 0 : 1 },
@@ -259,7 +268,7 @@ export function RequestForm({
   const tabProblems: Record<TabId, number> = {
     params: countProblems(issues, 'config.queryParams'),
     headers: countProblems(issues, 'config.headers'),
-    auth: 0,
+    auth: countProblems(issues, 'config.auth'),
     body: countProblems(issues, 'config.body'),
     settings: countProblems(issues, 'config.timeoutMs'),
     tests: 0,
@@ -511,10 +520,11 @@ export function RequestForm({
             )}
             {tab === 'auth' && (
               <AuthEditor
+                auth={values.config.auth}
                 headers={values.config.headers}
-                queryParams={values.config.queryParams}
                 urlTemplate={values.urlTemplate}
-                onChange={setConfig}
+                issues={issues}
+                onChange={setAuth}
                 onShowTab={setTab}
               />
             )}

@@ -1,4 +1,5 @@
 import { MAX_BODY_CHARS, MAX_TIMEOUT_MS, MAX_URL_LENGTH, MIN_TIMEOUT_MS } from './limits';
+import { validateAuth } from './auth-helper';
 import type { RequestFormValues } from './types';
 
 /**
@@ -69,6 +70,10 @@ export function validateRequestValues(values: RequestFormValues): Issues {
       }
     });
   }
+
+  const authIssues = validateAuth(config);
+  Object.assign(errors, authIssues.errors);
+  Object.assign(warnings, authIssues.warnings);
 
   if (config.timeoutMs !== undefined) {
     const t = config.timeoutMs;

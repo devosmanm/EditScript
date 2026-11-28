@@ -1,75 +1,60 @@
 import { useState } from 'react';
 import { useScopedId } from '../../../components/id-scope';
 import {
-  apiKeyProblems,
-  basicValue,
-  describeAuthorization,
-  isVariableReference,
-  sendsOverHttp,
-  withAuthorization,
-  withRow,
-  type ApiKeyProblems,
+  blankAuth,
+  hasAuthorizationHeader,
+  isStoredCredential,
+  sendsCredentialsInClear,
 } from '../auth-helper';
-import type { KeyValueRow } from '../types';
-
-type Mode = 'none' | 'bearer' | 'basic' | 'apikey';
+import { SECRET_MASK, type AuthField, type KeyValueRow, type RequestAuth } from '../types';
+import type { Issues } from '../validation';
 
 type Props = {
+  auth: RequestAuth | undefined;
   headers: KeyValueRow[];
-  queryParams: KeyValueRow[];
   urlTemplate: string;
-  onChange: (patch: { headers?: KeyValueRow[]; queryParams?: KeyValueRow[] }) => void;
-  /** Lets "Added to Headers" lead the user to the row. */
-  onShowTab: (tab: 'headers' | 'params') => void;
+  issues: Issues;
+  /** The new setting, or undefined for "none". */
+  onChange: (auth: RequestAuth | undefined) => void;
+  /** Lets the note about an existing Authorization header lead the user to Headers. */
+  onShowTab: (tab: 'headers') => void;
 };
 
-const MODES: { value: Mode; label: string }[] = [
+const TYPES: { value: RequestAuth['type']; label: string }[] = [
   { value: 'none', label: 'None' },
   { value: 'bearer', label: 'Bearer token' },
   { value: 'basic', label: 'Basic' },
-  { value: 'apikey', label: 'API key' },
+  { value: 'apiKey', label: 'API key' },
 ];
 
 /**
- * A helper for the Authorization header and API keys. It only reads and writes the request's
- * ordinary header and parameter rows: the request has no separate "auth" setting. Typed
- * credentials end up in the Authorization header, which the server stores encrypted and returns
- * masked. Using a {{variable}} instead is safer and is suggested everywhere.
+ * The authentication helper: one structured setting on the request. Credentials typed here are
+ * stored encrypted by the server and come back only as "Stored securely": they can be replaced
+ * or removed but never read. A {{variable}} keeps a credential out of the request altogether and
+ * is suggested everywhere.
  */
-export function AuthEditor({ headers, queryParams, urlTemplate, onChange, onShowTab }: Props) {
-  const state = describeAuthorization(headers);
-  const [mode, setMode] = useState<Mode>(
-    state.kind === 'bearer'
-      ? 'bearer'
-      : state.kind === 'none' || state.kind === 'stored' || state.kind === 'other'
-        ? 'none'
-        : 'basic',
-  );
-  // After "Replace" on a stored credential, the fields start empty.
-  const [replacing, setReplacing] = useState(false);
-
-  const setAuthorization = (value: string | null) => {
-    setReplacing(false);
-    onChange({ headers: withAuthorization(headers, value) });
-  };
-  const hasCredential = state.kind !== 'none';
+export function AuthEditor({ auth, headers, urlTemplate, issues, onChange, onShowTab }: Props) {
+  const sid = useScopedId();
+  const type = auth?.type ?? 'none';
+  const authorizationInHeaders = !auth && hasAuthorizationHeader(headers);
+  const problem = issues.errors['config.auth'];
 
   return (
     <div className="space-y-4">
       <fieldset>
         <legend className="field-label">Authentication type</legend>
         <div className="mt-1 flex flex-wrap gap-4">
-          {MODES.map((option) => (
+          {TYPES.map((option) => (
             <label
               key={option.value}
               className="flex items-center gap-1.5 text-sm text-neutral-800"
             >
               <input
                 type="radio"
-                name="auth-type"
+                name={sid('auth-type')}
                 value={option.value}
-                checked={mode === option.value}
-                onChange={() => setMode(option.value)}
+                checked={type === option.value}
+                onChange={() => onChange(blankAuth(option.value))}
                 className="size-4 accent-brand-600"
               />
               {option.label}
@@ -78,422 +63,220 @@ export function AuthEditor({ headers, queryParams, urlTemplate, onChange, onShow
         </div>
       </fieldset>
 
-      <CurrentCredential state={state} onRemove={() => setAuthorization(null)} />
+      {authorizationInHeaders && (
+        <div role="status" className="notice notice-info text-sm">
+          <p>
+            This request sets an Authorization header in Headers. Choose a type here only after
+            removing that header, because the server refuses both together.
+          </p>
+          <button
+            type="button"
+            className="link mt-1 font-medium"
+            onClick={() => onShowTab('headers')}
+          >
+            Show Headers
+          </button>
+        </div>
+      )}
 
-      {hasCredential && sendsOverHttp(urlTemplate) && (
+      {auth && auth.type !== 'none' && sendsCredentialsInClear(urlTemplate) && (
         <p role="alert" className="notice notice-warning text-sm">
-          This request goes to an <code>http://</code> address, so its credentials would be sent
-          without encryption. Use <code>https://</code> for anything outside your own machine.
+          This request goes to an <code>http://</code> address. The server only sends these
+          credentials over <code>https://</code> (a local address is the exception), so sending will
+          be refused. Change the address to <code>https://</code>.
         </p>
       )}
 
-      {mode === 'none' && (
+      {problem && (
+        <p role="alert" className="notice notice-danger text-sm">
+          {problem}
+        </p>
+      )}
+
+      {type === 'none' && (
         <p className="field-hint">
-          Choose a type to add credentials. Nothing is added until you enter a value.
+          Choose a type to add credentials. Nothing is sent until you do.
         </p>
       )}
 
-      {mode === 'bearer' && (
-        <BearerForm
-          state={state}
-          replacing={replacing}
-          onReplace={() => setReplacing(true)}
-          onToken={(token) => setAuthorization(token === '' ? null : `Bearer ${token}`)}
+      {auth?.type === 'bearer' && (
+        <CredentialField
+          label="Token"
+          field={auth.token}
+          problem={
+            issues.errors['config.auth.token.value'] ?? issues.warnings['config.auth.token.value']
+          }
+          onChange={(token) => onChange({ type: 'bearer', token })}
+          help={'Sent as "Authorization: Bearer <token>".'}
         />
       )}
 
-      {mode === 'basic' && (
-        <BasicForm
-          state={state}
-          replacing={replacing}
-          onReplace={() => setReplacing(true)}
-          onValue={setAuthorization}
-        />
+      {auth?.type === 'basic' && (
+        <div className="space-y-4">
+          <div>
+            <label htmlFor={sid('auth-username')} className="field-label">
+              Username
+            </label>
+            <input
+              id={sid('auth-username')}
+              value={auth.username}
+              onChange={(e) => onChange({ ...auth, username: e.target.value })}
+              autoComplete="off"
+              spellCheck={false}
+              aria-invalid={Boolean(issues.errors['config.auth.username'])}
+              className="input input-mono mt-1"
+            />
+            <Message
+              error={issues.errors['config.auth.username']}
+              warning={issues.warnings['config.auth.username']}
+            />
+          </div>
+          <CredentialField
+            label="Password"
+            field={auth.password}
+            problem={
+              issues.errors['config.auth.password.value'] ??
+              issues.warnings['config.auth.password.value']
+            }
+            onChange={(password) => onChange({ ...auth, password })}
+            help={'Sent as "Authorization: Basic" with the username and password encoded together.'}
+          />
+        </div>
       )}
 
-      {mode === 'apikey' && (
-        <ApiKeyForm
-          onAddHeader={(name, value) => {
-            onChange({ headers: withRow(headers, name, value) });
-            onShowTab('headers');
-          }}
-          onAddParameter={(name, value) => {
-            onChange({ queryParams: withRow(queryParams, name, value) });
-            onShowTab('params');
-          }}
-        />
+      {auth?.type === 'apiKey' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-4">
+            <div>
+              <label htmlFor={sid('auth-key-in')} className="field-label">
+                Add to
+              </label>
+              <select
+                id={sid('auth-key-in')}
+                value={auth.in}
+                onChange={(e) => onChange({ ...auth, in: e.target.value as 'header' | 'query' })}
+                className="input mt-1 w-auto"
+              >
+                <option value="header">Header</option>
+                <option value="query">Query parameter</option>
+              </select>
+            </div>
+            <div className="min-w-48 flex-1">
+              <label htmlFor={sid('auth-key-name')} className="field-label">
+                Key name
+              </label>
+              <input
+                id={sid('auth-key-name')}
+                value={auth.name}
+                onChange={(e) => onChange({ ...auth, name: e.target.value })}
+                placeholder={auth.in === 'header' ? 'X-API-Key' : 'api_key'}
+                spellCheck={false}
+                autoComplete="off"
+                aria-invalid={Boolean(issues.errors['config.auth.name'])}
+                className="input input-mono mt-1"
+              />
+              <Message error={issues.errors['config.auth.name']} />
+            </div>
+          </div>
+          <CredentialField
+            label="Key"
+            field={auth.value}
+            problem={
+              issues.errors['config.auth.value.value'] ?? issues.warnings['config.auth.value.value']
+            }
+            onChange={(value) => onChange({ ...auth, value })}
+            help={
+              auth.in === 'header'
+                ? 'Sent in the header named above.'
+                : 'Added to the query string when the request is sent. It is not kept in the history.'
+            }
+          />
+        </div>
       )}
     </div>
   );
 }
 
-function CurrentCredential({
-  state,
-  onRemove,
-}: {
-  state: ReturnType<typeof describeAuthorization>;
-  onRemove: () => void;
-}) {
-  const text =
-    state.kind === 'none'
-      ? 'This request has no Authorization header.'
-      : state.kind === 'stored'
-        ? 'An Authorization credential is stored securely. Its value is never shown again.'
-        : state.kind === 'bearer'
-          ? 'The Authorization header holds a Bearer token.'
-          : state.kind === 'basic' || state.kind === 'basicVariable'
-            ? 'The Authorization header holds Basic credentials.'
-            : 'The Authorization header has a custom value. Edit it on the Headers tab.';
-  return (
-    <div role="status" className="rounded-md bg-surface-muted px-3 py-2 text-sm">
-      <p>
-        {text}
-        {state.kind !== 'none' && !state.enabled && ' It is switched off.'}
-      </p>
-      {state.kind !== 'none' && (
-        <button type="button" onClick={onRemove} className="link mt-1 text-xs">
-          Remove the Authorization header
-        </button>
-      )}
-    </div>
-  );
+function Message({ error, warning }: { error?: string | undefined; warning?: string | undefined }) {
+  if (error) return <p className="mt-1 text-sm text-danger">Error: {error}</p>;
+  if (warning) return <p className="mt-1 text-sm text-warning">Warning: {warning}</p>;
+  return null;
 }
 
-function RevealInput({
-  id,
+/** One credential: hidden while typed, and only ever "Stored securely" once the server holds it. */
+function CredentialField({
   label,
-  value,
+  field,
+  problem,
+  help,
   onChange,
-  describedBy,
-  invalid,
-  autoComplete,
 }: {
-  id: string;
   label: string;
-  value: string;
-  onChange: (value: string) => void;
-  describedBy?: string | undefined;
-  invalid?: boolean;
-  autoComplete?: string;
+  field: AuthField;
+  problem?: string | undefined;
+  help: string;
+  onChange: (field: AuthField) => void;
 }) {
+  const sid = useScopedId();
   const [shown, setShown] = useState(false);
+  const stored = isStoredCredential(field);
+  const id = sid(`auth-${label.toLowerCase()}`);
+
   return (
     <div>
       <label htmlFor={id} className="field-label">
         {label}
       </label>
-      <div className="mt-1 flex gap-2">
-        <input
-          id={id}
-          type={shown ? 'text' : 'password'}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          autoComplete={autoComplete ?? 'off'}
-          spellCheck={false}
-          aria-describedby={describedBy}
-          aria-invalid={invalid}
-          className="input input-mono"
-        />
-        <button
-          type="button"
-          onClick={() => setShown((v) => !v)}
-          aria-pressed={shown}
-          className="btn btn-secondary"
-        >
-          {shown ? 'Hide' : 'Show'}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function StoredNotice({ onReplace }: { onReplace: () => void }) {
-  return (
-    <div className="flex flex-wrap items-center gap-3 text-sm">
-      <span className="field-hint">A credential is stored securely.</span>
-      <button type="button" onClick={onReplace} className="btn btn-secondary btn-sm">
-        Replace
-      </button>
-    </div>
-  );
-}
-
-function BearerForm({
-  state,
-  replacing,
-  onReplace,
-  onToken,
-}: {
-  state: ReturnType<typeof describeAuthorization>;
-  replacing: boolean;
-  onReplace: () => void;
-  onToken: (token: string) => void;
-}) {
-  const sid = useScopedId();
-  if (state.kind === 'stored' && !replacing) return <StoredNotice onReplace={onReplace} />;
-  const token = state.kind === 'bearer' ? state.token : '';
-  return (
-    <div className="max-w-xl space-y-2">
-      <RevealInput
-        id={sid('auth-bearer')}
-        label="Token"
-        value={token}
-        onChange={onToken}
-        describedBy={sid('auth-bearer-hint')}
-      />
-      <p id={sid('auth-bearer-hint')} className="field-hint text-xs">
-        Best: a variable such as <code>{'{{apiToken}}'}</code>, ideally a secret variable. A token
-        typed here is saved encrypted and shown masked afterwards.
-        {state.kind !== 'none' && state.kind !== 'bearer' && state.kind !== 'stored'
-          ? ' Entering a token replaces the current Authorization header.'
-          : ''}
-      </p>
-    </div>
-  );
-}
-
-function BasicForm({
-  state,
-  replacing,
-  onReplace,
-  onValue,
-}: {
-  state: ReturnType<typeof describeAuthorization>;
-  replacing: boolean;
-  onReplace: () => void;
-  onValue: (value: string | null) => void;
-}) {
-  const sid = useScopedId();
-  const [useVariable, setUseVariable] = useState(state.kind === 'basicVariable');
-  const [reference, setReference] = useState(state.kind === 'basicVariable' ? state.reference : '');
-  const [referenceProblem, setReferenceProblem] = useState<string | null>(null);
-  const [usernameProblem, setUsernameProblem] = useState<string | null>(null);
-
-  if (state.kind === 'stored' && !replacing) return <StoredNotice onReplace={onReplace} />;
-  const username = state.kind === 'basic' ? state.username : '';
-  const password = state.kind === 'basic' ? state.password : '';
-
-  function write(nextUsername: string, nextPassword: string) {
-    if (nextUsername === '' && nextPassword === '') {
-      setUsernameProblem(null);
-      onValue(null);
-      return;
-    }
-    const value = basicValue(nextUsername, nextPassword);
-    if (value === null) {
-      setUsernameProblem('A username cannot contain a colon (:).');
-      return;
-    }
-    setUsernameProblem(null);
-    onValue(value);
-  }
-
-  return (
-    <div className="max-w-xl space-y-3">
-      <div className="flex flex-wrap gap-4">
-        {[
-          { id: false, label: 'Username and password' },
-          { id: true, label: 'A variable' },
-        ].map((option) => (
-          <label
-            key={String(option.id)}
-            className="flex items-center gap-1.5 text-sm text-neutral-800"
-          >
-            <input
-              type="radio"
-              name="basic-source"
-              checked={useVariable === option.id}
-              onChange={() => setUseVariable(option.id)}
-              className="size-4 accent-brand-600"
-            />
-            {option.label}
-          </label>
-        ))}
-      </div>
-
-      {useVariable ? (
-        <div>
-          <label htmlFor={sid('auth-basic-variable')} className="field-label">
-            Variable holding the encoded credentials
-          </label>
+      {stored ? (
+        <div className="mt-1 flex items-center gap-2">
           <input
-            id={sid('auth-basic-variable')}
-            value={reference}
-            onChange={(e) => {
-              const text = e.target.value;
-              setReference(text);
-              if (text.trim() === '') {
-                setReferenceProblem(null);
-                onValue(null);
-              } else if (isVariableReference(text)) {
-                setReferenceProblem(null);
-                onValue(`Basic ${text.trim()}`);
-              } else {
-                setReferenceProblem('Enter a variable such as {{basicCredentials}}.');
-              }
-            }}
-            placeholder="{{basicCredentials}}"
-            spellCheck={false}
-            aria-invalid={referenceProblem !== null}
-            aria-describedby={sid('auth-basic-variable-hint')}
-            className="input input-mono mt-1"
+            id={id}
+            type="password"
+            readOnly
+            value={SECRET_MASK}
+            aria-label={`${label} (stored securely)`}
+            className="input input-mono flex-1"
           />
-          <p
-            id={sid('auth-basic-variable-hint')}
-            className={`mt-1 text-xs ${referenceProblem ? 'text-danger' : 'field-hint'}`}
+          <span className="field-hint shrink-0 text-xs">Stored securely</span>
+          <button
+            type="button"
+            // Starting over: the new value carries no id, so the old secret is discarded on save.
+            onClick={() => onChange({ value: '' })}
+            aria-label={`Replace ${label.toLowerCase()}`}
+            className="btn btn-secondary btn-sm"
           >
-            {referenceProblem ??
-              'Store the base64 text of username:password as a secret variable. The request then sends “Basic ” followed by that variable.'}
-          </p>
+            Replace
+          </button>
         </div>
       ) : (
-        <>
-          <div>
-            <label htmlFor={sid('auth-basic-user')} className="field-label">
-              Username
-            </label>
-            <input
-              id={sid('auth-basic-user')}
-              value={username}
-              onChange={(e) => write(e.target.value, password)}
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={usernameProblem !== null}
-              aria-describedby={usernameProblem ? sid('auth-basic-user-problem') : undefined}
-              className="input input-mono mt-1"
-            />
-            {usernameProblem && (
-              <p id={sid('auth-basic-user-problem')} className="mt-1 text-xs text-danger">
-                {usernameProblem}
-              </p>
-            )}
-          </div>
-          <RevealInput
-            id={sid('auth-basic-password')}
-            label="Password"
-            value={password}
-            onChange={(value) => write(username, value)}
-            describedBy={sid('auth-basic-hint')}
-            autoComplete="new-password"
+        <div className="mt-1 flex items-center gap-3">
+          <input
+            id={id}
+            type={shown ? 'text' : 'password'}
+            value={field.value}
+            onChange={(e) => onChange({ value: e.target.value })}
+            placeholder="{{variable}} or the value"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={Boolean(problem) && !field.value}
+            className="input input-mono flex-1"
           />
-          <p id={sid('auth-basic-hint')} className="field-hint text-xs">
-            The username and password are encoded in your browser and saved encrypted. After saving
-            they are shown masked and cannot be read back. Variables are not filled in inside the
-            encoded text: to use a secret variable, choose “A variable”.
-          </p>
-        </>
-      )}
-    </div>
-  );
-}
-
-function ApiKeyForm({
-  onAddHeader,
-  onAddParameter,
-}: {
-  onAddHeader: (name: string, value: string) => void;
-  onAddParameter: (name: string, value: string) => void;
-}) {
-  const sid = useScopedId();
-  const [where, setWhere] = useState<'header' | 'query'>('header');
-  const [name, setName] = useState('X-API-Key');
-  const [value, setValue] = useState('');
-  const [problems, setProblems] = useState<ApiKeyProblems>({});
-  const [added, setAdded] = useState<string | null>(null);
-
-  function add() {
-    const found = apiKeyProblems(where, name, value);
-    setProblems(found);
-    if (found.name || found.value) {
-      setAdded(null);
-      return;
-    }
-    if (where === 'header') onAddHeader(name, value);
-    else onAddParameter(name, value);
-    setAdded(`Added “${name.trim()}” to ${where === 'header' ? 'Headers' : 'Params'}.`);
-    setValue('');
-  }
-
-  return (
-    <div className="max-w-xl space-y-3">
-      <div className="flex flex-wrap gap-4">
-        {(
-          [
-            ['header', 'Send in a header'],
-            ['query', 'Send in the query string'],
-          ] as const
-        ).map(([id, label]) => (
-          <label key={id} className="flex items-center gap-1.5 text-sm text-neutral-800">
+          <label className="flex shrink-0 items-center gap-1 text-xs text-fg-secondary">
             <input
-              type="radio"
-              name="apikey-where"
-              checked={where === id}
-              onChange={() => {
-                setWhere(id);
-                setName(id === 'header' ? 'X-API-Key' : 'api_key');
-                setProblems({});
-                setAdded(null);
-              }}
+              type="checkbox"
+              checked={shown}
+              onChange={(e) => setShown(e.target.checked)}
+              aria-label={`Show ${label.toLowerCase()}`}
               className="size-4 accent-brand-600"
             />
-            {label}
+            Show
           </label>
-        ))}
-      </div>
-
-      <div>
-        <label htmlFor={sid('apikey-name')} className="field-label">
-          {where === 'header' ? 'Header name' : 'Parameter name'}
-        </label>
-        <input
-          id={sid('apikey-name')}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          spellCheck={false}
-          aria-invalid={Boolean(problems.name)}
-          aria-describedby={problems.name ? sid('apikey-name-problem') : undefined}
-          className="input input-mono mt-1"
-        />
-        {problems.name && (
-          <p id={sid('apikey-name-problem')} className="mt-1 text-xs text-danger">
-            {problems.name}
-          </p>
-        )}
-      </div>
-
-      <div>
-        <RevealInput
-          id={sid('apikey-value')}
-          label="Key"
-          value={value}
-          onChange={setValue}
-          describedBy={sid('apikey-value-hint')}
-          invalid={Boolean(problems.value)}
-        />
-        <p
-          id={sid('apikey-value-hint')}
-          className={`mt-1 text-xs ${problems.value ? 'text-danger' : 'field-hint'}`}
-        >
-          {problems.value ??
-            'Best: a variable such as {{apiKey}}. A key typed here is only accepted in headers the server stores encrypted.'}
-        </p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={add} className="btn btn-secondary">
-          {where === 'header' ? 'Add header' : 'Add parameter'}
-        </button>
-        {added && (
-          <span role="status" className="text-sm text-success">
-            <span aria-hidden>✓ </span>
-            {added}
-          </span>
-        )}
-      </div>
-      <p className="field-hint text-xs">
-        The row is added to the request like any other. API key rows are not remembered as a type:
-        edit or remove them on the Headers or Params tab.
+        </div>
+      )}
+      <p className="field-hint mt-1 text-xs">
+        {help} Use a <code>{'{{variable}}'}</code> to keep it out of this request.
       </p>
+      {problem && <Message warning={problem} />}
     </div>
   );
 }

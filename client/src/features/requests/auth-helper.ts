@@ -1,164 +1,102 @@
-import { SECRET_MASK, type KeyValueRow } from './types';
+import { SECRET_MASK, type KeyValueRow, type RequestAuth, type RequestConfig } from './types';
 
-// The Auth tab is a helper over the request's ordinary header and parameter rows. The request
-// has no "auth" field (the server rejects unknown fields), so everything here reads and writes
-// rows. See docs/design.md section 23.
+// Helpers for the Auth tab. The request has one structured `auth` setting (none, Bearer, Basic or
+// an API key): the server stores its credentials encrypted and returns them masked, and builds the
+// real header or query parameter when it sends the request (see docs/secrets-management.md
+// section 10). Nothing here ever holds a stored credential's text: only its mask and id.
 
-const AUTHORIZATION = 'authorization';
-
-/**
- * Request headers whose typed values the server stores encrypted and returns masked. This repeats
- * the list in the server's shared/sensitive-names.ts and must be kept in step with it. It only
- * steers what the Auth tab writes; the real protection is the server's.
- */
-const ENCRYPTED_HEADERS = new Set([
-  'authorization',
-  'proxy-authorization',
-  'cookie',
-  'x-api-key',
-  'x-auth-token',
-  'x-access-token',
-]);
-
-export const isEncryptedHeaderName = (name: string) =>
-  ENCRYPTED_HEADERS.has(name.trim().toLowerCase());
+// RFC 9110 "token" characters: what an HTTP header name may contain.
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
 const VARIABLE_REFERENCE = /^\{\{\s*[A-Za-z_][\w.-]*\s*\}\}$/;
 
 /** True for text that is only a `{{variable}}` reference, which is not a secret itself. */
 export const isVariableReference = (text: string) => VARIABLE_REFERENCE.test(text.trim());
 
-/** True when the address would send credentials in the clear. */
-export const sendsOverHttp = (urlTemplate: string) => /^\s*http:\/\//i.test(urlTemplate);
+/** True for a credential the server holds: the browser only has its mask. */
+export const isStoredCredential = (field: { value: string }) => field.value === SECRET_MASK;
 
-// ---- Base64 for Basic authentication (UTF-8 safe) ----
+/** True when an enabled header row sets Authorization (the server refuses it next to Bearer or Basic). */
+export const hasAuthorizationHeader = (headers: readonly KeyValueRow[]) =>
+  headers.some((row) => row.enabled && row.key.trim().toLowerCase() === 'authorization');
 
-function toBase64(text: string): string {
-  let binary = '';
-  new TextEncoder().encode(text).forEach((byte) => {
-    binary += String.fromCharCode(byte);
-  });
-  return btoa(binary);
+/**
+ * True when the address would send credentials in the clear: a typed `http://` address to a
+ * remote host. This machine (localhost, 127.x.x.x, ::1) is exempt, as on the server, which
+ * refuses credentials from the auth setting over http:// to anywhere else.
+ */
+export function sendsCredentialsInClear(urlTemplate: string): boolean {
+  const match = /^\s*http:\/\/(\[[^\]]*\]|[^/?#:@]+)/i.exec(urlTemplate);
+  if (!match) return false;
+  const host = (match[1] ?? '').toLowerCase();
+  return !(host === 'localhost' || host === '[::1]' || /^127(\.\d{1,3}){3}$/.test(host));
 }
 
-function fromBase64(encoded: string): string | null {
-  try {
-    const binary = atob(encoded.trim());
-    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    return null;
+/** The auth setting with nothing filled in, for a type the user just chose. */
+export function blankAuth(type: RequestAuth['type']): RequestAuth | undefined {
+  switch (type) {
+    case 'none':
+      return undefined;
+    case 'bearer':
+      return { type: 'bearer', token: { value: '' } };
+    case 'basic':
+      return { type: 'basic', username: '', password: { value: '' } };
+    case 'apiKey':
+      return { type: 'apiKey', in: 'header', name: '', value: { value: '' } };
   }
-}
-
-/** `Basic <base64(username:password)>`, or null when the username holds a colon (not allowed). */
-export function basicValue(username: string, password: string): string | null {
-  if (username.includes(':')) return null;
-  return `Basic ${toBase64(`${username}:${password}`)}`;
-}
-
-// ---- What the Authorization header currently holds ----
-
-export type AuthState =
-  | { kind: 'none' }
-  /** A credential the server holds. Its text is never in the browser, so its type is unknown. */
-  | { kind: 'stored'; index: number; enabled: boolean }
-  | { kind: 'bearer'; index: number; enabled: boolean; token: string }
-  | { kind: 'basic'; index: number; enabled: boolean; username: string; password: string }
-  | { kind: 'basicVariable'; index: number; enabled: boolean; reference: string }
-  | { kind: 'other'; index: number; enabled: boolean };
-
-export function describeAuthorization(headers: readonly KeyValueRow[]): AuthState {
-  const index = headers.findIndex((row) => row.key.trim().toLowerCase() === AUTHORIZATION);
-  const row = headers[index];
-  if (index < 0 || !row) return { kind: 'none' };
-  const enabled = row.enabled;
-
-  if (row.secretId !== undefined || row.value === SECRET_MASK) {
-    return { kind: 'stored', index, enabled };
-  }
-  const bearer = /^Bearer\s+(.*)$/is.exec(row.value.trim());
-  if (bearer) return { kind: 'bearer', index, enabled, token: bearer[1] ?? '' };
-
-  const basic = /^Basic\s+(.*)$/is.exec(row.value.trim());
-  if (basic) {
-    const rest = (basic[1] ?? '').trim();
-    if (isVariableReference(rest))
-      return { kind: 'basicVariable', index, enabled, reference: rest };
-    const decoded = fromBase64(rest);
-    const colon = decoded?.indexOf(':') ?? -1;
-    if (decoded !== null && colon >= 0) {
-      return {
-        kind: 'basic',
-        index,
-        enabled,
-        username: decoded.slice(0, colon),
-        password: decoded.slice(colon + 1),
-      };
-    }
-  }
-  return { kind: 'other', index, enabled };
 }
 
 /**
- * The header rows with the Authorization header set to `value` (kept in the same place, switched
- * on, and never carrying a stored credential's id), or removed when `value` is null.
- * All other rows are left exactly as they were.
+ * Problems with the auth setting, keyed like the server's messages ("config.auth.username") so the
+ * Auth tab shows both in the same place. Errors block saving (the server refuses them too);
+ * warnings do not, because a draft may be unfinished.
  */
-export function withAuthorization(
-  headers: readonly KeyValueRow[],
-  value: string | null,
-): KeyValueRow[] {
-  const index = headers.findIndex((row) => row.key.trim().toLowerCase() === AUTHORIZATION);
-  if (value === null) return index < 0 ? [...headers] : headers.filter((_, i) => i !== index);
-  const row: KeyValueRow = { key: 'Authorization', value, enabled: true };
-  if (index < 0) return [...headers, row];
-  return headers.map((existing, i) => (i === index ? row : existing));
-}
+export function validateAuth(config: RequestConfig): {
+  errors: Record<string, string>;
+  warnings: Record<string, string>;
+} {
+  const errors: Record<string, string> = {};
+  const warnings: Record<string, string> = {};
+  const { auth } = config;
+  if (!auth || auth.type === 'none') return { errors, warnings };
 
-// ---- API key rows ----
-
-const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
-const PARAMETER_NAME = /^[A-Za-z0-9_.\-[\]]+$/;
-
-export type ApiKeyProblems = { name?: string; value?: string };
-
-/**
- * Checks an API key before a row is added. The server encrypts a typed key only in the headers
- * listed above and refuses a typed key in a sensitive query parameter, so the helper accepts a
- * literal key only where the server protects it. Anywhere else the key must be a `{{variable}}`.
- */
-export function apiKeyProblems(
-  where: 'header' | 'query',
-  name: string,
-  value: string,
-): ApiKeyProblems {
-  const problems: ApiKeyProblems = {};
-  const trimmed = name.trim();
-  if (trimmed === '') problems.name = 'Enter a name.';
-  else if (where === 'header' && !HEADER_NAME.test(trimmed)) {
-    problems.name =
-      "A header name can only use letters, digits and these symbols: ! # $ % & ' * + . ^ _ ` | ~ -";
-  } else if (where === 'query' && !PARAMETER_NAME.test(trimmed)) {
-    problems.name = 'A parameter name can only use letters, digits and . _ - [ ]';
-  }
-
-  if (value.trim() === '') problems.value = 'Enter a value.';
-  else if (!isVariableReference(value)) {
-    if (where === 'query') {
-      problems.value =
-        'Use a {{variable}} here. A key typed into a URL is refused by the server, because URLs are shown and logged in many places.';
-    } else if (!isEncryptedHeaderName(trimmed)) {
-      problems.value =
-        'Use a {{variable}} here. The server only stores a typed key encrypted in the Authorization, Proxy-Authorization, Cookie, X-API-Key, X-Auth-Token and X-Access-Token headers.';
+  if (auth.type === 'bearer' || auth.type === 'basic') {
+    if (hasAuthorizationHeader(config.headers)) {
+      errors['config.auth'] =
+        'The Authorization header is also set in Headers. Remove it there, or choose None here.';
     }
   }
-  return problems;
+  if (auth.type === 'bearer' && auth.token.value === '') {
+    warnings['config.auth.token.value'] = 'Enter the token before sending.';
+  }
+  if (auth.type === 'basic') {
+    if (auth.username.includes(':')) {
+      errors['config.auth.username'] = 'A Basic username cannot contain a colon (:).';
+    } else if (auth.username === '') {
+      warnings['config.auth.username'] = 'Enter the username before sending.';
+    }
+    if (auth.password.value === '') {
+      warnings['config.auth.password.value'] = 'Enter the password before sending.';
+    }
+  }
+  if (auth.type === 'apiKey') {
+    const name = auth.name.trim();
+    if (name === '') {
+      errors['config.auth.name'] = 'Enter a name.';
+    } else if (auth.in === 'header' && !HEADER_NAME.test(name)) {
+      errors['config.auth.name'] = 'This is not a valid header name.';
+    } else if (
+      auth.in === 'header'
+        ? config.headers.some(
+            (row) => row.enabled && row.key.trim().toLowerCase() === name.toLowerCase(),
+          )
+        : config.queryParams.some((row) => row.enabled && row.key === name)
+    ) {
+      errors['config.auth'] =
+        `"${name}" is also set in ${auth.in === 'header' ? 'Headers' : 'Params'}. Remove it there, or choose None here.`;
+    }
+    if (auth.value.value === '')
+      warnings['config.auth.value.value'] = 'Enter the key before sending.';
+  }
+  return { errors, warnings };
 }
-
-/** A new enabled row appended to the list. */
-export const withRow = (
-  rows: readonly KeyValueRow[],
-  key: string,
-  value: string,
-): KeyValueRow[] => [...rows, { key: key.trim(), value, enabled: true }];

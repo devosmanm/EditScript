@@ -663,7 +663,11 @@ The user chose "07 next" from the backend gaps. Nothing here is committed. No da
 
 ### Still open on the front end
 
-- **Auth tab on the structured `auth` field.** The backend now has it (section 25), but the Auth tab built by the other session still writes ordinary header and parameter rows, which keeps working. Moving it means rewriting about 660 lines and their tests, so it waits for the user's decision. (It would also let the tab remember its type.)
+- ~~Auth tab on the structured `auth` field~~ **Done** (below).
 - **Scalar rendering** of a stored revision needs a new dependency (`@scalar/api-reference`) and the user's approval (ADR-007 is still Proposed).
 - A visual endpoint editor (FR-08 manual definitions) is not built, front or back.
 - No real-browser check of anything above, including the tab strip with its new last tab.
+
+### Auth tab on the structured field — 2026-11-28
+
+The Auth tab no longer edits header and parameter rows. It edits the request's structured `auth` setting (backend: section 25): choose None, Bearer token, Basic or API key (in a header or a query parameter); credentials are typed hidden (with a Show checkbox) and, once saved, appear only as "Stored securely" with a Replace button; a `{{variable}}` can be used instead of a value. The tab remembers its type after saving. Rules shown before saving (the server enforces them too): Bearer or Basic next to an enabled Authorization header, an API key header or parameter that is also a row, a bad key name, a Basic username with a colon; an empty credential is only a warning (a draft may be unfinished). A note appears for a request that still has an Authorization header in Headers, and for an `http://` address to a remote host (the server sends these credentials only over `https://`; this machine is exempt). A stored credential goes out with Send as its mask and `secretId` together with the saved request id; a typed credential is never written to browser storage (tested). Replaced the old 660-line header-based helper and its tests with 35 new tests (21 for the helper rules, 14 for the tab in the editor); the "Name" field of an API key is labelled "Key name" so it does not clash with the request's own Name.

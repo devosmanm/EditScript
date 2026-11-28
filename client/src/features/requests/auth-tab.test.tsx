@@ -1,11 +1,13 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mockApi, renderApp, SESSION } from '../../test/render-app';
-import { SECRET_MASK, type KeyValueRow, type SavedRequest } from './types';
+import { apiError, mockApi, renderApp, SESSION } from '../../test/render-app';
+import { SECRET_MASK, type RequestAuth, type SavedRequest } from './types';
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.localStorage.clear();
+  window.sessionStorage.clear();
 });
 
 const WS = '/api/v1/workspaces/w1';
@@ -24,6 +26,42 @@ const saved = (over: Partial<SavedRequest> = {}): SavedRequest => ({
   updatedAt: '2026-01-01T00:00:00.000Z',
   ...over,
 });
+const withAuth = (auth: RequestAuth, over: Partial<SavedRequest> = {}) =>
+  saved({ config: { queryParams: [], headers: [], body: { type: 'none' }, auth }, ...over });
+const STORED: RequestAuth = { type: 'bearer', token: { value: SECRET_MASK, secretId: 'sec-1' } };
+
+const execution = {
+  outcome: 'response',
+  durationMs: 5,
+  redirects: [],
+  response: {
+    statusCode: 200,
+    statusText: 'OK',
+    headers: [],
+    contentType: 'text/plain',
+    bodyText: 'ok',
+    bodyIsBinary: false,
+    bodyTruncated: false,
+    sizeBytes: 2,
+    finalUrl: 'https://api.example.test/me',
+  },
+};
+
+function maskTypedCredentials(config: SavedRequest['config']): SavedRequest['config'] {
+  const { auth } = config;
+  if (!auth || auth.type === 'none') return config;
+  const mask = (field: { value: string; secretId?: string }) =>
+    field.value === '' || field.value === SECRET_MASK || /^\{\{.*\}\}$/.test(field.value)
+      ? field
+      : { value: SECRET_MASK, secretId: 'sec-new' };
+  const masked: RequestAuth =
+    auth.type === 'bearer'
+      ? { ...auth, token: mask(auth.token) }
+      : auth.type === 'basic'
+        ? { ...auth, password: mask(auth.password) }
+        : { ...auth, value: mask(auth.value) };
+  return { ...config, auth: masked };
+}
 
 function open(request: SavedRequest = saved()) {
   let current = request;
@@ -31,9 +69,17 @@ function open(request: SavedRequest = saved()) {
     'GET /api/v1/auth/me': { body: { data: SESSION } },
     [`GET ${WS}/requests/r1`]: () => ({ body: { data: current } }),
     [`PATCH ${WS}/requests/r1`]: ({ body }: { body: unknown }) => {
-      current = { ...current, ...(body as object), updatedAt: '2026-02-02T00:00:00.000Z' };
+      const changes = body as { config?: SavedRequest['config'] };
+      // Like the real server: a typed credential comes back only as the mask and an id.
+      current = {
+        ...current,
+        ...changes,
+        ...(changes.config ? { config: maskTypedCredentials(changes.config) } : {}),
+        updatedAt: '2026-02-02T00:00:00.000Z',
+      };
       return { body: { data: current } };
     },
+    [`POST ${WS}/executions`]: { body: { data: execution } },
   });
   renderApp('/requests/r1');
   return mocks;
@@ -44,287 +90,325 @@ const openAuth = async () => {
   fireEvent.click(screen.getByRole('tab', { name: /^Auth/ }));
 };
 const chooseType = (label: string) => fireEvent.click(screen.getByLabelText(label));
-const headerRows = () => {
-  fireEvent.click(screen.getByRole('tab', { name: /Headers/ }));
-  const rows: { name: string; value: string }[] = [];
-  for (let i = 1; screen.queryByLabelText(`Header name ${i}`); i += 1) {
-    rows.push({
-      name: (screen.getByLabelText(`Header name ${i}`) as HTMLInputElement).value,
-      value:
-        (screen.queryByLabelText(`Header value ${i}`) as HTMLInputElement | null)?.value ??
-        '(masked)',
-    });
-  }
-  return rows;
-};
+const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+const saveButton = () => screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
 const patchConfig = (calls: { method: string; body: unknown }[]) =>
   (calls.find((c) => c.method === 'PATCH')?.body as { config: Record<string, unknown> }).config;
+const patched = (calls: { method: string }[]) =>
+  waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
 
 describe('Auth tab', () => {
-  it('sits between Headers and Body', async () => {
+  it('sits between Headers and Body, and starts with None', async () => {
     open();
-    await screen.findByLabelText('Name');
+    await openAuth();
     const names = within(screen.getByRole('tablist', { name: 'Request configuration' }))
       .getAllByRole('tab')
       .map((tab) => tab.textContent?.replace(/\(.*\)/, '').trim());
     expect(names).toEqual(['Params', 'Headers', 'Auth', 'Body', 'Settings', 'Tests']);
+    expect((screen.getByLabelText('None') as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText(/Nothing is sent until you do/)).toBeTruthy();
   });
 
-  it('adds nothing until a value is entered', async () => {
-    const { calls } = open();
+  it('adds nothing until a type is chosen: saving is not even offered', async () => {
+    open();
     await openAuth();
-    expect(screen.getByText('This request has no Authorization header.')).toBeTruthy();
-    chooseType('Bearer token');
-    expect(screen.queryByText(/Unsaved changes/)).toBeNull();
-    expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+    expect(saveButton().disabled).toBe(true);
   });
 });
 
 describe('Bearer token', () => {
-  it('writes the Authorization header, saves it, and sends no "auth" field', async () => {
+  it('saves the structured setting, and writes no Authorization header', async () => {
     const { calls } = open();
     await openAuth();
     chooseType('Bearer token');
-    fireEvent.change(screen.getByLabelText('Token'), { target: { value: 'abc.def.ghi' } });
-
-    expect(screen.getByText('The Authorization header holds a Bearer token.')).toBeTruthy();
     expect(screen.getByRole('tab', { name: /^Auth\s*\(1\)/ })).toBeTruthy();
-    expect(headerRows()).toEqual([{ name: 'Authorization', value: 'Bearer abc.def.ghi' }]);
+    fireEvent.change(screen.getByLabelText('Token'), { target: { value: 'abc.def.ghi' } });
+    save();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+    await patched(calls);
     const config = patchConfig(calls);
-    expect(config['headers']).toEqual([
-      { key: 'Authorization', value: 'Bearer abc.def.ghi', enabled: true },
-    ]);
-    // The request has no separate auth setting: only the existing parts are sent.
-    expect(Object.keys(config).sort()).toEqual(['body', 'headers', 'queryParams']);
-    expect(JSON.stringify(calls.map((c) => c.body))).not.toMatch(/"auth"/);
+    expect(config['auth']).toEqual({ type: 'bearer', token: { value: 'abc.def.ghi' } });
+    expect(config['headers']).toEqual([]);
   });
 
-  it('hides the token until asked, and accepts a variable', async () => {
+  it('hides the token until asked', async () => {
     open();
     await openAuth();
     chooseType('Bearer token');
-    const token = screen.getByLabelText('Token') as HTMLInputElement;
-    expect(token.type).toBe('password');
-    fireEvent.change(token, { target: { value: '{{apiToken}}' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
-    expect(token.type).toBe('text');
-    expect(headerRows()).toEqual([{ name: 'Authorization', value: 'Bearer {{apiToken}}' }]);
+    const field = screen.getByLabelText('Token') as HTMLInputElement;
+    expect(field.type).toBe('password');
+    fireEvent.click(screen.getByLabelText('Show token'));
+    expect(field.type).toBe('text');
+    fireEvent.click(screen.getByLabelText('Show token'));
+    expect(field.type).toBe('password');
   });
 
-  it('removes the header again when the token is cleared', async () => {
-    open();
+  it('accepts a variable, which is not a secret', async () => {
+    const { calls } = open();
     await openAuth();
     chooseType('Bearer token');
-    fireEvent.change(screen.getByLabelText('Token'), { target: { value: 'x' } });
-    fireEvent.change(screen.getByLabelText('Token'), { target: { value: '' } });
-    expect(headerRows()).toEqual([]);
+    fireEvent.change(screen.getByLabelText('Token'), { target: { value: '{{apiToken}}' } });
+    save();
+    await patched(calls);
+    expect(patchConfig(calls)['auth']).toEqual({
+      type: 'bearer',
+      token: { value: '{{apiToken}}' },
+    });
   });
 
-  it('leaves the other headers alone', async () => {
-    open(
-      saved({
-        config: {
-          queryParams: [],
-          headers: [
-            { key: 'Accept', value: 'application/json', enabled: true },
-            { key: 'X-Trace', value: '1', enabled: false },
-          ],
-          body: { type: 'none' },
-        },
-      }),
-    );
+  it('removes the setting when None is chosen again', async () => {
+    const { calls } = open(withAuth({ type: 'bearer', token: { value: '{{apiToken}}' } }));
+    await openAuth();
+    expect((screen.getByLabelText('Bearer token') as HTMLInputElement).checked).toBe(true);
+    chooseType('None');
+    save();
+    await patched(calls);
+    expect(Object.keys(patchConfig(calls)).sort()).toEqual(['body', 'headers', 'queryParams']);
+  });
+
+  it('warns about an empty token, but still allows saving a draft', async () => {
+    const { calls } = open();
     await openAuth();
     chooseType('Bearer token');
-    fireEvent.change(screen.getByLabelText('Token'), { target: { value: 'tok' } });
-    expect(headerRows().map((row) => row.name)).toEqual(['Accept', 'X-Trace', 'Authorization']);
-    expect((screen.getByLabelText('Enable header 2') as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText(/Enter the token before sending/)).toBeTruthy();
+    expect(saveButton().disabled).toBe(false);
+    save();
+    await patched(calls);
+    expect(patchConfig(calls)['auth']).toEqual({ type: 'bearer', token: { value: '' } });
   });
 });
 
 describe('Basic authentication', () => {
-  it('encodes the username and password, and shows them again when the tab is reopened', async () => {
-    open();
+  it('saves the username in the clear and the password as a credential', async () => {
+    const { calls } = open();
     await openAuth();
     chooseType('Basic');
-    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'Aladdin' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'open sesame' } });
-
-    expect(headerRows()).toEqual([
-      { name: 'Authorization', value: 'Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==' },
-    ]);
-
-    fireEvent.click(screen.getByRole('tab', { name: /^Auth/ }));
-    expect(screen.getByText('The Authorization header holds Basic credentials.')).toBeTruthy();
-    // Nothing was lost by switching tabs: the fields come from the header itself.
-    expect((screen.getByLabelText('Username') as HTMLInputElement).value).toBe('Aladdin');
-    expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('open sesame');
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'ada' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'p:ass word' } });
+    save();
+    await patched(calls);
+    expect(patchConfig(calls)['auth']).toEqual({
+      type: 'basic',
+      username: 'ada',
+      password: { value: 'p:ass word' },
+    });
   });
 
-  it('refuses a username with a colon and writes nothing', async () => {
-    open();
+  it('refuses a username with a colon and blocks saving', async () => {
+    const { calls } = open();
     await openAuth();
     chooseType('Basic');
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'a:b' } });
-    expect(screen.getByText('A username cannot contain a colon (:).')).toBeTruthy();
-    expect(headerRows()).toEqual([]);
-  });
-
-  it('can use a variable instead, and rejects text that is not a variable', async () => {
-    open();
-    await openAuth();
-    chooseType('Basic');
-    fireEvent.click(screen.getByLabelText('A variable'));
-    const field = screen.getByLabelText('Variable holding the encoded credentials');
-
-    fireEvent.change(field, { target: { value: 'plain-text' } });
-    expect(screen.getByText('Enter a variable such as {{basicCredentials}}.')).toBeTruthy();
-    expect(headerRows()).toEqual([]);
-
-    fireEvent.click(screen.getByRole('tab', { name: /^Auth/ }));
-    chooseType('Basic');
-    fireEvent.click(screen.getByLabelText('A variable'));
-    fireEvent.change(screen.getByLabelText('Variable holding the encoded credentials'), {
-      target: { value: '{{basicCredentials}}' },
-    });
-    expect(headerRows()).toEqual([{ name: 'Authorization', value: 'Basic {{basicCredentials}}' }]);
-  });
-});
-
-describe('a credential the server holds', () => {
-  const storedRow: KeyValueRow = {
-    key: 'Authorization',
-    value: SECRET_MASK,
-    enabled: true,
-    secretId: 'sec-1',
-  };
-  const withStored = () =>
-    saved({ config: { queryParams: [], headers: [storedRow], body: { type: 'none' } } });
-
-  it('says it is stored, never shows its text, and keeps it unless replaced', async () => {
-    const { calls } = open(withStored());
-    await openAuth();
-    expect(
-      screen.getByText(
-        'An Authorization credential is stored securely. Its value is never shown again.',
-      ),
-    ).toBeTruthy();
-    chooseType('Bearer token');
-    expect(screen.getByText('A credential is stored securely.')).toBeTruthy();
-    expect(screen.queryByLabelText('Token')).toBeNull();
-    // No field in the tab holds the mask or the stored credential's id.
-    expect(screen.queryByDisplayValue(SECRET_MASK)).toBeNull();
-    expect(document.body.innerHTML).not.toContain('sec-1');
+    expect(await screen.findByText(/A Basic username cannot contain a colon/)).toBeTruthy();
+    expect(saveButton().disabled).toBe(true);
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
-    expect(screen.queryByText(/Unsaved changes/)).toBeNull();
-  });
-
-  it('replaces it with a new value that carries no stored id', async () => {
-    const { calls } = open(withStored());
-    await openAuth();
-    chooseType('Bearer token');
-    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
-    fireEvent.change(screen.getByLabelText('Token'), { target: { value: 'fresh-token' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
-    const headers = patchConfig(calls)['headers'] as KeyValueRow[];
-    expect(headers).toEqual([{ key: 'Authorization', value: 'Bearer fresh-token', enabled: true }]);
-    expect(headers[0]).not.toHaveProperty('secretId');
-  });
-
-  it('can be removed explicitly', async () => {
-    const { calls } = open(withStored());
-    await openAuth();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove the Authorization header' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
-    expect(patchConfig(calls)['headers']).toEqual([]);
   });
 });
 
 describe('API key', () => {
-  it('adds a header row for a header the server stores encrypted', async () => {
-    open();
+  it('goes in a header by default and can go in a query parameter', async () => {
+    const { calls } = open();
     await openAuth();
     chooseType('API key');
-    expect((screen.getByLabelText('Header name') as HTMLInputElement).value).toBe('X-API-Key');
-    fireEvent.change(screen.getByLabelText('Key'), { target: { value: 'abc123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add header' }));
-
-    // The tab moves to Headers, where the row can be edited like any other.
-    expect(screen.getByRole('tab', { name: /Headers/ }).getAttribute('aria-selected')).toBe('true');
-    expect((screen.getByLabelText('Header name 1') as HTMLInputElement).value).toBe('X-API-Key');
-    expect((screen.getByLabelText('Header value 1') as HTMLInputElement).value).toBe('abc123');
+    fireEvent.change(screen.getByLabelText('Key name'), { target: { value: 'X-Partner-Key' } });
+    fireEvent.change(screen.getByLabelText('Key'), { target: { value: 'K-1' } });
+    save();
+    await patched(calls);
+    expect(patchConfig(calls)['auth']).toEqual({
+      type: 'apiKey',
+      in: 'header',
+      name: 'X-Partner-Key',
+      value: { value: 'K-1' },
+    });
   });
 
-  it('requires a variable in a header the server would not encrypt', async () => {
-    open();
+  it('can add the key to the query string', async () => {
+    const { calls } = open();
     await openAuth();
     chooseType('API key');
-    fireEvent.change(screen.getByLabelText('Header name'), { target: { value: 'X-Custom-Key' } });
-    fireEvent.change(screen.getByLabelText('Key'), { target: { value: 'abc123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add header' }));
-    expect(screen.getByText(/only stores a typed key encrypted in the Authorization/)).toBeTruthy();
-    expect(headerRows()).toEqual([]);
-
-    fireEvent.click(screen.getByRole('tab', { name: /^Auth/ }));
-    chooseType('API key');
-    fireEvent.change(screen.getByLabelText('Header name'), { target: { value: 'X-Custom-Key' } });
-    fireEvent.change(screen.getByLabelText('Key'), { target: { value: '{{customKey}}' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add header' }));
-    expect((screen.getByLabelText('Header value 1') as HTMLInputElement).value).toBe(
-      '{{customKey}}',
-    );
+    fireEvent.change(screen.getByLabelText('Add to'), { target: { value: 'query' } });
+    fireEvent.change(screen.getByLabelText('Key name'), { target: { value: 'api_key' } });
+    fireEvent.change(screen.getByLabelText('Key'), { target: { value: 'K-2' } });
+    expect(screen.getByText(/not kept in the history/)).toBeTruthy();
+    save();
+    await patched(calls);
+    expect(patchConfig(calls)['auth']).toEqual({
+      type: 'apiKey',
+      in: 'query',
+      name: 'api_key',
+      value: { value: 'K-2' },
+    });
   });
 
-  it('never accepts a typed key in the query string', async () => {
+  it('checks the name', async () => {
     open();
     await openAuth();
     chooseType('API key');
-    fireEvent.click(screen.getByLabelText('Send in the query string'));
-    expect((screen.getByLabelText('Parameter name') as HTMLInputElement).value).toBe('api_key');
-    fireEvent.change(screen.getByLabelText('Key'), { target: { value: 'abc123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add parameter' }));
-    expect(screen.getByText(/refused by the server/)).toBeTruthy();
-    expect(screen.queryByLabelText('Parameter name 1')).toBeNull();
+    expect(await screen.findByText(/Error: Enter a name/)).toBeTruthy();
+    expect(saveButton().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Key name'), { target: { value: 'Bad Name' } });
+    expect(await screen.findByText(/not a valid header name/)).toBeTruthy();
+    // The same name is fine as a query parameter.
+    fireEvent.change(screen.getByLabelText('Add to'), { target: { value: 'query' } });
+    expect(screen.queryByText(/not a valid header name/)).toBeNull();
+  });
+});
 
-    fireEvent.change(screen.getByLabelText('Key'), { target: { value: '{{apiKey}}' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add parameter' }));
-    expect(screen.getByRole('tab', { name: /Params/ }).getAttribute('aria-selected')).toBe('true');
-    expect((screen.getByLabelText('Parameter value 1') as HTMLInputElement).value).toBe(
-      '{{apiKey}}',
-    );
+describe('a credential the server holds', () => {
+  it('says it is stored and never shows its text', async () => {
+    open(withAuth(STORED));
+    await openAuth();
+    const field = screen.getByLabelText('Token (stored securely)') as HTMLInputElement;
+    expect(field.type).toBe('password');
+    expect(field.readOnly).toBe(true);
+    expect(screen.getByText('Stored securely')).toBeTruthy();
+    // There is nothing to show: the browser never had the text.
+    expect(screen.queryByLabelText('Show token')).toBeNull();
   });
 
-  it('checks the name and an empty value', async () => {
-    open();
+  it('keeps it when something else is saved: the mask and its id go back unchanged', async () => {
+    const { calls } = open(withAuth(STORED));
     await openAuth();
-    chooseType('API key');
-    fireEvent.change(screen.getByLabelText('Header name'), { target: { value: 'Bad Name' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add header' }));
-    expect(screen.getByText(/A header name can only use/)).toBeTruthy();
-    expect(screen.getByText('Enter a value.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /Settings/ }));
+    fireEvent.change(screen.getByLabelText(/Timeout/), { target: { value: '5000' } });
+    save();
+    await patched(calls);
+    expect(patchConfig(calls)['auth']).toEqual(STORED);
+  });
+
+  it('replaces it with a new value that carries no stored id', async () => {
+    const { calls } = open(withAuth(STORED));
+    await openAuth();
+    fireEvent.click(screen.getByRole('button', { name: 'Replace token' }));
+    expect((screen.getByLabelText('Token') as HTMLInputElement).value).toBe('');
+    fireEvent.change(screen.getByLabelText('Token'), { target: { value: 'NEW-SECRET' } });
+    save();
+    await patched(calls);
+    expect(patchConfig(calls)['auth']).toEqual({ type: 'bearer', token: { value: 'NEW-SECRET' } });
+    // After saving it is stored securely again, and the typed text is gone from the page. (The
+    // form reloads from the server after a save and starts on its first tab.)
+    fireEvent.click(await screen.findByRole('tab', { name: /^Auth/ }));
+    expect(await screen.findByLabelText('Token (stored securely)')).toBeTruthy();
+    expect(document.body.innerHTML).not.toContain('NEW-SECRET');
+  });
+
+  it('can be removed by choosing None', async () => {
+    const { calls } = open(withAuth(STORED));
+    await openAuth();
+    chooseType('None');
+    save();
+    await patched(calls);
+    expect(patchConfig(calls)).not.toHaveProperty('auth');
+  });
+
+  it('is sent with the request as the mask plus its id, together with the saved request id', async () => {
+    const { calls } = open(withAuth(STORED));
+    await screen.findByLabelText('Name');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('200 OK');
+    const body = calls.find((c) => c.method === 'POST' && c.path === `${WS}/executions`)?.body as {
+      request: { config: { auth: unknown } };
+      requestId: string;
+    };
+    expect(body.request.config.auth).toEqual(STORED);
+    expect(body.requestId).toBe('r1');
+  });
+
+  it('shows the server’s message when a stored credential cannot be used', async () => {
+    mockApi({
+      'GET /api/v1/auth/me': { body: { data: SESSION } },
+      [`GET ${WS}/requests/r1`]: { body: { data: withAuth(STORED) } },
+      [`POST ${WS}/executions`]: apiError(
+        409,
+        'CONFLICT',
+        'A saved credential could not be read. Enter it again and save the request.',
+        [
+          {
+            field: 'config.auth.token.value',
+            message: 'This saved value could not be read. Enter it again.',
+          },
+        ],
+      ),
+    });
+    renderApp('/requests/r1');
+    await screen.findByLabelText('Name');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText(/A saved credential could not be read/)).toBeTruthy();
+  });
+});
+
+describe('an Authorization header typed in Headers', () => {
+  const legacy = () =>
+    saved({
+      config: {
+        queryParams: [],
+        headers: [{ key: 'Authorization', value: 'Bearer typed', enabled: true }],
+        body: { type: 'none' },
+      },
+    });
+
+  it('is explained, and counted on the tab', async () => {
+    open(legacy());
+    await openAuth();
+    expect(screen.getByText(/sets an Authorization header in Headers/)).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /^Auth\s*\(1\)/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show Headers' }));
+    expect(screen.getByLabelText('Header name 1')).toBeTruthy();
+  });
+
+  it('conflicts with a chosen type, which blocks saving until one of them is removed', async () => {
+    const { calls } = open(legacy());
+    await openAuth();
+    chooseType('Bearer token');
+    expect(await screen.findByText(/Authorization header is also set in Headers/)).toBeTruthy();
+    expect(saveButton().disabled).toBe(true);
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+
+    chooseType('None');
+    expect(saveButton().disabled).toBe(true); // nothing changed from the saved version
   });
 });
 
 describe('plain HTTP warning', () => {
-  it('warns when credentials would be sent without encryption', async () => {
-    open(saved({ urlTemplate: 'http://api.example.test/me' }));
+  it('warns when credentials would be sent over http to a remote host', async () => {
+    open(
+      withAuth(
+        { type: 'bearer', token: { value: '{{t}}' } },
+        { urlTemplate: 'http://api.example.test/me' },
+      ),
+    );
     await openAuth();
-    expect(screen.queryByText(/without encryption/)).toBeNull();
-    chooseType('Bearer token');
-    fireEvent.change(screen.getByLabelText('Token'), { target: { value: 'x' } });
-    expect((await screen.findByRole('alert')).textContent).toMatch(/http:\/\/.*without encryption/);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getByText(/only sends these credentials over/)).toBeTruthy();
   });
 
-  it('does not warn for https', async () => {
-    open();
+  it('does not warn for https, for this machine, or without credentials', async () => {
+    for (const [auth, url] of [
+      [{ type: 'bearer', token: { value: '{{t}}' } }, 'https://api.example.test/me'],
+      [{ type: 'bearer', token: { value: '{{t}}' } }, 'http://localhost:3000/me'],
+      [undefined, 'http://api.example.test/me'],
+    ] as [RequestAuth | undefined, string][]) {
+      open(auth ? withAuth(auth, { urlTemplate: url }) : saved({ urlTemplate: url }));
+      await openAuth();
+      expect(screen.queryByText(/only sends these credentials over/)).toBeNull();
+      cleanup();
+    }
+  });
+});
+
+describe('what the browser keeps', () => {
+  it('never writes a typed credential to browser storage', async () => {
+    const { calls } = open();
     await openAuth();
-    chooseType('Bearer token');
-    fireEvent.change(screen.getByLabelText('Token'), { target: { value: 'x' } });
-    expect(screen.queryByText(/without encryption/)).toBeNull();
+    chooseType('Basic');
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'ada' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'TYPED-PASSWORD' } });
+    save();
+    await patched(calls);
+    const everything = JSON.stringify([
+      Object.entries(window.localStorage),
+      Object.entries(window.sessionStorage),
+    ]);
+    expect(everything).not.toContain('TYPED-PASSWORD');
   });
 });
