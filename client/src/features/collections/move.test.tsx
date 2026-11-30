@@ -46,6 +46,8 @@ const setup = (extra = {}) =>
   mockApi({ ...ME, [`GET ${WS}/collections`]: { body: { data: tree } }, ...extra });
 
 const sidebarTree = () => screen.findByRole('list', { name: 'Collections' });
+const puts = (calls: { method: string; path: string; body?: unknown }[]) =>
+  calls.filter((c) => c.method === 'PUT').map((c) => ({ path: c.path, body: c.body }));
 const patches = (calls: { method: string; path: string; body: unknown }[]) =>
   calls.filter((c) => c.method === 'PATCH').map((c) => ({ path: c.path, body: c.body }));
 
@@ -202,20 +204,23 @@ describe('moving a folder', () => {
 });
 
 describe('moving up and down', () => {
-  it('renumbers the two requests that swap', async () => {
+  it('sets the new order of the requests with one call', async () => {
     const { calls } = setup({
-      [`PATCH ${WS}/requests/r1`]: { body: { data: { id: 'r1' } } },
-      [`PATCH ${WS}/requests/r3`]: { body: { data: { id: 'r3' } } },
+      [`PUT ${WS}/requests/order`]: { body: { data: { ids: ['r3', 'r1'] } } },
     });
     renderApp('/');
     await sidebarTree();
     await openMenu('List users', 'Move down');
 
-    await waitFor(() => expect(patches(calls)).toHaveLength(2));
-    expect(patches(calls)).toEqual([
-      { path: `${WS}/requests/r3`, body: { sortOrder: 0 } },
-      { path: `${WS}/requests/r1`, body: { sortOrder: 1 } },
+    await waitFor(() => expect(puts(calls)).toHaveLength(1));
+    // One call names every request in that place, in the new order; nothing is saved one by one.
+    expect(puts(calls)).toEqual([
+      {
+        path: `${WS}/requests/order`,
+        body: { collectionId: 'c1', folderId: null, ids: ['r3', 'r1'] },
+      },
     ]);
+    expect(patches(calls)).toEqual([]);
   });
 
   it('disables Move up for the first item and Move down for the last', async () => {
@@ -234,23 +239,25 @@ describe('moving up and down', () => {
 
   it('reorders folders the same way', async () => {
     const { calls } = setup({
-      [`PATCH ${WS}/folders/f1`]: { body: { data: { id: 'f1' } } },
-      [`PATCH ${WS}/folders/f2`]: { body: { data: { id: 'f2' } } },
+      [`PUT ${WS}/folders/order`]: { body: { data: { ids: ['f2', 'f1'] } } },
     });
     renderApp('/');
     await sidebarTree();
     await openMenu('Billing', 'Move up');
 
-    await waitFor(() => expect(patches(calls)).toHaveLength(2));
-    expect(patches(calls)).toEqual([
-      { path: `${WS}/folders/f2`, body: { sortOrder: 0 } },
-      { path: `${WS}/folders/f1`, body: { sortOrder: 1 } },
+    await waitFor(() => expect(puts(calls)).toHaveLength(1));
+    expect(puts(calls)).toEqual([
+      {
+        path: `${WS}/folders/order`,
+        body: { collectionId: 'c1', parentFolderId: null, ids: ['f2', 'f1'] },
+      },
     ]);
+    expect(patches(calls)).toEqual([]);
   });
 
   it('says so, and reloads the tree, when a step fails', async () => {
     const { calls } = setup({
-      [`PATCH ${WS}/folders/f2`]: apiError(500, 'INTERNAL', 'Something went wrong.'),
+      [`PUT ${WS}/folders/order`]: apiError(500, 'INTERNAL', 'Something went wrong.'),
     });
     renderApp('/');
     await sidebarTree();

@@ -11,6 +11,7 @@ import {
   SidebarIcon,
 } from '../components/icons';
 import { Menu, MenuItem, MenuLink } from '../components/Menu';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { useSession } from '../features/auth';
 import { CommandPalette, newRequestHref, Sidebar } from '../features/collections';
 import { RequestRowMenu, RequestTabsHost, RequestTabsProvider } from '../features/requests';
@@ -165,11 +166,12 @@ function AppFrame() {
         </button>
 
         <div className="flex min-w-0 items-center gap-2 text-sm">
+          <ThemeToggle />
           <span className="hidden min-w-0 truncate text-fg-secondary lg:inline">{email}</span>
           <Menu
             label="Account menu"
             trigger={<span aria-hidden>{email.charAt(0).toUpperCase() || '?'}</span>}
-            triggerClassName="flex size-8 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white hover:bg-brand-700"
+            triggerClassName="flex size-8 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white hover:bg-brand-solid-hover"
           >
             <MenuLink to="/settings">Settings</MenuLink>
             <MenuItem onSelect={signOut.request}>Sign out</MenuItem>
@@ -184,7 +186,7 @@ function AppFrame() {
             aria-label="Close sidebar"
             tabIndex={-1}
             onClick={() => setDrawerOpen(false)}
-            className="fixed inset-0 top-12 z-20 bg-neutral-950/30"
+            className="fixed inset-0 top-12 z-20 bg-black/30"
           />
         )}
         <aside

@@ -67,18 +67,47 @@ describe('tokenizeJsonLine', () => {
     }
   });
 
-  it('tells keys from strings, and numbers from literals', () => {
+  it('tells keys from strings, and numbers from true, false and null', () => {
     const kinds = (line: string) =>
       tokenizeJsonLine(line)
-        .filter((token) => token.kind !== 'plain')
+        .filter((token) => !['plain', 'brace', 'punct'].includes(token.kind))
         .map((token) => `${token.kind}:${token.text}`);
     expect(kinds('"id": 1,')).toEqual(['key:"id"', 'number:1']);
     expect(kinds('"name": "x"')).toEqual(['key:"name"', 'string:"x"']);
     expect(kinds('"a": [true, false, null]')).toEqual([
       'key:"a"',
-      'literal:true',
-      'literal:false',
-      'literal:null',
+      'boolean:true',
+      'boolean:false',
+      'null:null',
+    ]);
+  });
+
+  it('colours brackets and braces apart from the commas and colons between them', () => {
+    expect(
+      tokenizeJsonLine('  "a": [1, {}],').map((token) => `${token.kind}:${token.text}`),
+    ).toEqual([
+      'plain:  ',
+      'key:"a"',
+      'punct::',
+      'plain: ',
+      'brace:[',
+      'number:1',
+      'punct:,',
+      'plain: ',
+      'brace:{',
+      'brace:}',
+      'brace:]',
+      'punct:,',
+    ]);
+  });
+
+  it('keeps an escaped quote inside a key or string as part of it', () => {
+    const line = '  "say \\"hi\\"": "a\\b",';
+    expect(tokenizeJsonLine(line).filter((token) => token.kind === 'key')).toEqual([
+      { text: '"say \\"hi\\""', kind: 'key' },
+    ]);
+    expect(tokenizeJsonLine(line).filter((token) => token.kind === 'string')).toEqual([
+      { text: '"a\\b"', kind: 'string' },
     ]);
   });
 

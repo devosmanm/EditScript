@@ -1,10 +1,12 @@
-export type TokenKind = 'key' | 'string' | 'number' | 'literal' | 'plain';
+export type TokenKind =
+  'key' | 'string' | 'number' | 'boolean' | 'null' | 'brace' | 'punct' | 'plain';
 
 export type Token = { text: string; kind: TokenKind };
 
-// A JSON string (optionally followed by ":" which makes it a key), a number, or true/false/null.
+// A JSON string (optionally followed by ":" which makes it a key), a number, true/false, null,
+// a bracket or brace, or a comma / colon.
 const PATTERN =
-  /("(?:\\.|[^"\\\n])*")(\s*:)?|(?<![\w.])(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b|\b(true|false|null)\b/g;
+  /("(?:\\.|[^"\\\n])*")(\s*:)?|(?<![\w.])(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b|\b(true|false)\b|\b(null)\b|([{}[\]])|([,:])/g;
 
 /**
  * Splits one line of JSON into pieces to colour. The pieces always join back into exactly the
@@ -19,11 +21,17 @@ export function tokenizeJsonLine(line: string): Token[] {
     if (start > last) tokens.push({ text: line.slice(last, start), kind: 'plain' });
     if (match[1] !== undefined) {
       tokens.push({ text: match[1], kind: match[2] !== undefined ? 'key' : 'string' });
-      if (match[2] !== undefined) tokens.push({ text: match[2], kind: 'plain' });
+      if (match[2] !== undefined) tokens.push({ text: match[2], kind: 'punct' });
     } else if (match[3] !== undefined) {
       tokens.push({ text: match[3], kind: 'number' });
+    } else if (match[4] !== undefined) {
+      tokens.push({ text: match[4], kind: 'boolean' });
+    } else if (match[5] !== undefined) {
+      tokens.push({ text: match[5], kind: 'null' });
+    } else if (match[6] !== undefined) {
+      tokens.push({ text: match[6], kind: 'brace' });
     } else {
-      tokens.push({ text: match[4] ?? '', kind: 'literal' });
+      tokens.push({ text: match[7] ?? '', kind: 'punct' });
     }
     last = start + match[0].length;
   }
@@ -31,13 +39,17 @@ export function tokenizeJsonLine(line: string): Token[] {
   return tokens;
 }
 
-// Colours for each kind of piece, shared by the response viewer and the documentation viewer.
-// Keys lead (brand indigo), strings are green, numbers blue, true/false/null a lighter indigo, and
-// punctuation stays neutral. Orange is not used: it reads as a warning.
+// One colour per kind of piece, shared by the response viewer and the documentation viewer. The
+// colours are theme tokens (styles/index.css), so each has a light and a dark value that keep
+// readable contrast: keys indigo, strings green, numbers blue, true/false purple, null pink,
+// brackets stronger than the commas and colons between them.
 export const TOKEN_CLASS: Record<TokenKind, string> = {
-  key: 'text-brand-800',
-  string: 'text-success',
-  number: 'text-info',
-  literal: 'font-medium text-brand-600',
+  key: 'text-code-key',
+  string: 'text-code-string',
+  number: 'text-code-number',
+  boolean: 'font-medium text-code-boolean',
+  null: 'font-medium text-code-null',
+  brace: 'text-code-brace',
+  punct: 'text-code-punct',
   plain: 'text-fg-secondary',
 };

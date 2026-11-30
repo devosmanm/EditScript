@@ -649,6 +649,10 @@ All routes are versioned under `/api/v1` to allow future evolution.
 | POST | /api/v1/auth/login | Create session |
 | POST | /api/v1/auth/logout | Revoke session |
 | GET | /api/v1/auth/me | Current user/session |
+| PUT | /api/v1/auth/password | Change the password (asks for the current one; ends the other sessions) |
+| PATCH | /api/v1/workspaces/:workspaceId | Rename the workspace (owner only) |
+| PUT | /api/v1/workspaces/:workspaceId/folders/order | Set the order of all the folders in one place, in one transaction |
+| PUT | /api/v1/workspaces/:workspaceId/requests/order | Set the order of all the requests in one place, in one transaction |
 | GET | /api/v1/workspaces | List accessible workspaces |
 | GET/POST | /api/v1/collections | List/create collections |
 | GET/PATCH/DELETE | /api/v1/collections/:id | Read/update/delete collection |

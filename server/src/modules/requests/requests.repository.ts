@@ -27,6 +27,31 @@ export function countRequestsInCollection(db: Db, collectionId: string) {
   return db.savedRequest.count({ where: { collectionId } });
 }
 
+/** The IDs of the requests that sit directly in one place (a folder, or the top of a collection). */
+export async function listSiblingRequestIds(
+  db: Db,
+  collectionId: string,
+  folderId: string | null,
+): Promise<string[]> {
+  const rows = await db.savedRequest.findMany({
+    where: { collectionId, folderId },
+    select: { id: true },
+    take: 1001,
+  });
+  return rows.map((row) => row.id);
+}
+
+/** Gives each request its position in the list (0, 1, 2 ...) with one statement. IDs are bound values. */
+export async function writeRequestOrder(db: Db, ids: string[]): Promise<void> {
+  const positions = ids.map((_, index) => index);
+  await db.$executeRaw`
+    UPDATE "SavedRequest" AS r
+    SET "sortOrder" = v."position"
+    FROM unnest(${ids}::uuid[], ${positions}::int[]) AS v("id", "position")
+    WHERE r."id" = v."id"
+  `;
+}
+
 export async function nextRequestSortOrder(
   db: Db,
   collectionId: string,

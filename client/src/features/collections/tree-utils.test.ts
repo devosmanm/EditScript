@@ -6,7 +6,7 @@ import {
   findRequest,
   folderOptions,
   folderSiblings,
-  planReorder,
+  orderAfterMove,
   requestSiblings,
   searchItems,
 } from './tree-utils';
@@ -132,47 +132,30 @@ describe('searchItems', () => {
   });
 });
 
-describe('planReorder', () => {
+describe('orderAfterMove', () => {
   const items = (...orders: number[]) =>
     orders.map((sortOrder, index) => ({ id: `i${index}`, sortOrder }));
 
-  it('swaps an item with the one above or below it', () => {
-    expect(planReorder(items(0, 1, 2), 'i1', 'up')).toEqual([
-      { id: 'i1', sortOrder: 0 },
-      { id: 'i0', sortOrder: 1 },
-    ]);
-    expect(planReorder(items(0, 1, 2), 'i1', 'down')).toEqual([
-      { id: 'i2', sortOrder: 1 },
-      { id: 'i1', sortOrder: 2 },
-    ]);
+  it('gives the whole new order after swapping an item with the one above or below it', () => {
+    expect(orderAfterMove(items(0, 1, 2), 'i1', 'up')).toEqual(['i1', 'i0', 'i2']);
+    expect(orderAfterMove(items(0, 1, 2), 'i1', 'down')).toEqual(['i0', 'i2', 'i1']);
   });
 
-  it('does nothing at either end', () => {
-    expect(planReorder(items(0, 1, 2), 'i0', 'up')).toEqual([]);
-    expect(planReorder(items(0, 1, 2), 'i2', 'down')).toEqual([]);
-    expect(planReorder(items(0, 1, 2), 'missing', 'up')).toEqual([]);
+  it('returns nothing at either end, or for an item that is not there', () => {
+    expect(orderAfterMove(items(0, 1, 2), 'i0', 'up')).toBeNull();
+    expect(orderAfterMove(items(0, 1, 2), 'i2', 'down')).toBeNull();
+    expect(orderAfterMove(items(0, 1, 2), 'missing', 'up')).toBeNull();
   });
 
-  it('still moves when saved numbers are tied or have gaps, by renumbering from the shown order', () => {
+  it('works from the shown order even when the saved numbers are tied or have gaps', () => {
     // Shown order is i0, i1, i2 although all three are saved as 5.
-    const plan = planReorder(items(5, 5, 5), 'i2', 'up');
-    const apply = (base: ReturnType<typeof items>) =>
-      base
-        .map((item) => plan.find((change) => change.id === item.id) ?? item)
-        .sort((a, b) => a.sortOrder - b.sortOrder);
-    // After the plan the order is i0, i2, i1 and every number is distinct.
-    // (i0 keeps 5 only if it was already at position 0; here it is renumbered to 0.)
-    const result = apply(items(5, 5, 5));
-    expect(result.map((item) => item.id)).toEqual(['i0', 'i2', 'i1']);
-    expect(new Set(result.map((item) => item.sortOrder)).size).toBe(3);
+    expect(orderAfterMove(items(5, 5, 5), 'i2', 'up')).toEqual(['i0', 'i2', 'i1']);
   });
 
-  it('leaves siblings that already hold their position out of the plan', () => {
-    expect(
-      planReorder(items(0, 1, 2, 3), 'i2', 'down')
-        .map((change) => change.id)
-        .sort(),
-    ).toEqual(['i2', 'i3']);
+  it('does not change the list it was given', () => {
+    const list = items(0, 1, 2);
+    orderAfterMove(list, 'i0', 'down');
+    expect(list.map((item) => item.id)).toEqual(['i0', 'i1', 'i2']);
   });
 });
 

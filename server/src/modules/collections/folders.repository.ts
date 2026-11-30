@@ -33,6 +33,31 @@ export function listFolderRefs(db: Db, collectionId: string) {
   });
 }
 
+/** The IDs of the folders that sit directly in one place (a folder, or the top of a collection). */
+export async function listSiblingFolderIds(
+  db: Db,
+  collectionId: string,
+  parentFolderId: string | null,
+): Promise<string[]> {
+  const rows = await db.folder.findMany({
+    where: { collectionId, parentFolderId },
+    select: { id: true },
+    take: 1001,
+  });
+  return rows.map((row) => row.id);
+}
+
+/** Gives each folder its position in the list (0, 1, 2 ...) with one statement. IDs are bound values. */
+export async function writeFolderOrder(db: Db, ids: string[]): Promise<void> {
+  const positions = ids.map((_, index) => index);
+  await db.$executeRaw`
+    UPDATE "Folder" AS f
+    SET "sortOrder" = v."position"
+    FROM unnest(${ids}::uuid[], ${positions}::int[]) AS v("id", "position")
+    WHERE f."id" = v."id"
+  `;
+}
+
 export async function nextFolderSortOrder(
   db: Db,
   collectionId: string,

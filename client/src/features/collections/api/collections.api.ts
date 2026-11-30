@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPatch, apiPost } from '../../../lib/api-client';
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '../../../lib/api-client';
 import type { CollectionNode } from '../types';
 
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}`;
@@ -27,6 +27,12 @@ export const renameFolder = (workspaceId: string, folderId: string, name: string
 
 export const deleteFolder = (workspaceId: string, folderId: string) =>
   apiDelete(`${base(workspaceId)}/folders/${folderId}`);
+
+/** Sets the order of ALL the folders in one place in one step (the list must be exactly those folders). */
+export const setFolderOrder = (
+  workspaceId: string,
+  input: { collectionId: string; parentFolderId: string | null; ids: string[] },
+) => apiPut<{ data: { ids: string[] } }>(`${base(workspaceId)}/folders/order`, input);
 
 /** Move a folder (a new parent, or null for the collection root) and/or set its position. */
 export const updateFolder = (

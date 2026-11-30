@@ -4,18 +4,26 @@ import {
   TRANSACTION_OPTIONS,
 } from '../../infrastructure/database/prisma.js';
 import { AppError } from '../../shared/errors/app-error.js';
+import { sameIdSet } from '../../shared/validation/ids.js';
 import { MAX_FOLDER_DEPTH, MAX_FOLDERS_PER_COLLECTION } from './collections.constants.js';
 import { assertCollectionInWorkspace } from './collections.service.js';
-import type { CreateFolderInput, UpdateFolderInput } from './collections.schema.js';
+import type {
+  CreateFolderInput,
+  SetFolderOrderInput,
+  UpdateFolderInput,
+} from './collections.schema.js';
 import type { FolderDto } from './collections.types.js';
 import { folderDepth, isSelfOrDescendant, subtreeHeight } from './folder-tree.js';
 import {
   createFolderRow,
   deleteFolderRow,
+  findFolderInCollection,
   findFolderInWorkspace,
   listFolderRefs,
+  listSiblingFolderIds,
   nextFolderSortOrder,
   updateFolderRow,
+  writeFolderOrder,
 } from './folders.repository.js';
 
 type FolderRow = NonNullable<Awaited<ReturnType<typeof findFolderInWorkspace>>>;
@@ -122,4 +130,35 @@ export async function updateFolder(
 /** Deletes the folder and, by database cascade, its subfolders and every request inside. */
 export async function deleteFolder(workspaceId: string, folderId: string): Promise<void> {
   if ((await deleteFolderRow(prisma, workspaceId, folderId)) === 0) throw folderNotFound();
+}
+
+/**
+ * Sets the order of all the folders in one place at once. The list must be exactly the folders
+ * that are there now: if one was added, removed or moved meanwhile, nothing is changed and the
+ * caller is told to reload. So a failure never leaves the order half-changed.
+ */
+export async function setFolderOrder(
+  workspaceId: string,
+  input: SetFolderOrderInput,
+): Promise<{ ids: string[] }> {
+  return prisma.$transaction(async (tx) => {
+    await assertCollectionInWorkspace(tx, workspaceId, input.collectionId);
+    await lockCollectionRow(tx, input.collectionId);
+    if (
+      input.parentFolderId &&
+      !(await findFolderInCollection(tx, input.collectionId, input.parentFolderId))
+    ) {
+      throw folderNotFound();
+    }
+    const current = await listSiblingFolderIds(tx, input.collectionId, input.parentFolderId);
+    if (!sameIdSet(current, input.ids)) {
+      throw new AppError(
+        409,
+        'CONFLICT',
+        'These folders changed since the list was loaded. Reload and try again.',
+      );
+    }
+    await writeFolderOrder(tx, input.ids);
+    return { ids: input.ids };
+  }, TRANSACTION_OPTIONS);
 }

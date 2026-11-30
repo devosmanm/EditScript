@@ -144,10 +144,10 @@ See `rules.md` for the detailed enforceable conventions and `architecture.md` fo
 
 **Open, in order:**
 
-1. Look at GitHub Actions (the repo is private, `gh` is not signed in): no CI result has ever been seen. Browser tests are not in CI.
+1. CI is green (seen 2026-11-30, run of the push after `41da824`): format, lint, type-check, migrations, build, client 449 tests and server 1048 tests, in 3m20s, against a PostgreSQL container. One annotation warning has not been read. Browser tests (`e2e/`) are not in CI.
 2. Deployment checklist: execution stays **off in production** until `docs/threat-model-execution.md` section 7 passes; document key management and rotation.
-3. Features not built: visual endpoint editor (FR-08), password reset, email verification, account deletion. A second workspace needs a server endpoint and approval.
-4. Owner decisions pending: `design.md` sections 25 (Proposed) and 26 (gaps needing backend approval).
+3. Features not built: visual endpoint editor (FR-08); password reset and email verification (need an email service); account deletion (open decision on the data). A second workspace needs a server endpoint and approval.
+4. Owner decisions on `design.md` sections 25 and 26 were made on 2026-11-30 (`tasks.md` section 29): atomic reorder and account settings built; the rest decided against for now.
 
 **Working rules that still apply:** no Claude co-author line on commits; keep the git identity; hosted PostgreSQL for dev and tests only with unique per-run ids, never wipe data; do not run the full server suite often (about 14 minutes); ask before commit or push; browser tests tag their accounts with a run id and remove them (`e2e/README.md`).
 

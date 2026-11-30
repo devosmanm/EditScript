@@ -16,7 +16,7 @@ export {
   flattenTree,
   folderOptions,
   folderSiblings,
-  planReorder,
+  orderAfterMove,
   requestSiblings,
   searchItems,
 } from './tree-utils';

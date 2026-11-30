@@ -48,14 +48,11 @@ export function useCollectionActions() {
         api.updateFolder(workspaceId, v.id, { parentFolderId: v.parentFolderId }),
       onSuccess: refresh,
     }),
-    // There is no single "reorder" endpoint, so each changed sibling is saved in turn. If one call
-    // fails the tree is reloaded either way, so the sidebar always shows what the server holds.
+    // One call sets the whole order, so it either all changes or nothing does. The tree is reloaded
+    // either way, so the sidebar always shows what the server holds.
     reorderFolders: useMutation({
-      mutationFn: async (changes: { id: string; sortOrder: number }[]) => {
-        for (const change of changes) {
-          await api.updateFolder(workspaceId, change.id, { sortOrder: change.sortOrder });
-        }
-      },
+      mutationFn: (v: { collectionId: string; parentFolderId: string | null; ids: string[] }) =>
+        api.setFolderOrder(workspaceId, v),
       onSettled: refresh,
     }),
     deleteFolder: useMutation({

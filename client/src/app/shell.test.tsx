@@ -165,7 +165,9 @@ describe('account menu and settings', () => {
     const account = screen.getByRole('region', { name: 'Account' });
     expect(within(account).getByText('dev@example.test')).toBeTruthy();
     const workspace = screen.getByRole('region', { name: 'Workspace' });
-    expect(within(workspace).getByText('Personal workspace')).toBeTruthy();
+    expect((within(workspace).getByLabelText('Workspace name') as HTMLInputElement).value).toBe(
+      'Personal workspace',
+    );
     expect(within(workspace).getByText('Owner')).toBeTruthy();
     expect(screen.getByRole('table', { name: 'Keyboard shortcuts' })).toBeTruthy();
   });

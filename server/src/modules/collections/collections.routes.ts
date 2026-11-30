@@ -6,6 +6,7 @@ import {
   patchFolder,
   postCollection,
   postFolder,
+  putFolderOrder,
   removeCollection,
   removeFolder,
 } from './collections.handler.js';
@@ -20,5 +21,6 @@ collectionsRouter.delete('/:collectionId', removeCollection);
 collectionsRouter.post('/:collectionId/folders', postFolder);
 
 export const foldersRouter = Router({ mergeParams: true });
+foldersRouter.put('/order', putFolderOrder);
 foldersRouter.patch('/:folderId', patchFolder);
 foldersRouter.delete('/:folderId', removeFolder);

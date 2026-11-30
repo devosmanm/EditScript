@@ -1,6 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { fetchCurrentSession, loginAccount, logoutAccount, registerAccount } from '../api/auth.api';
+import {
+  changeAccountPassword,
+  fetchCurrentSession,
+  loginAccount,
+  logoutAccount,
+  registerAccount,
+  renameWorkspaceName,
+} from '../api/auth.api';
 import type { Credentials } from '../types';
 
 export const sessionQueryKey = ['auth', 'me'] as const;
@@ -20,6 +27,19 @@ export function useSignIn(mode: 'login' | 'register') {
       await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
       void navigate('/', { replace: true });
     },
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({ mutationFn: changeAccountPassword });
+}
+
+/** After a rename the session is read again, so the new name shows in the sidebar and everywhere. */
+export function useRenameWorkspace(workspaceId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => renameWorkspaceName(workspaceId, name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionQueryKey }),
   });
 }
 

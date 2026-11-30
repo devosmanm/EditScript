@@ -561,8 +561,8 @@ describe('response: cookies, info, line numbers', () => {
       Array.from({ length: pretty.split('\n').length }, (_, i) => i + 1).join('\n'),
     );
     // keys and numbers are coloured by class, so the colour is not the only information
-    expect(body.querySelector('.text-brand-800')?.textContent).toBe('"users"');
-    expect(body.querySelector('.text-info')?.textContent).toBe('1');
+    expect(body.querySelector('.text-code-key')?.textContent).toBe('"users"');
+    expect(body.querySelector('.text-code-number')?.textContent).toBe('1');
   });
 
   it('shows a non-JSON body as plain numbered text', async () => {
@@ -571,7 +571,9 @@ describe('response: cookies, info, line numbers', () => {
     await screen.findByText('200 OK');
     const body = screen.getByLabelText('Response body');
     expect(body.textContent).toBe('line one\nline two');
-    expect(body.querySelector('.text-info, .text-success, .text-brand-800')).toBeNull();
+    expect(
+      body.querySelector('[class*="text-code-"]:not(.text-code-brace):not(.text-code-punct)'),
+    ).toBeNull();
   });
 
   it('moves between response tabs with the arrow keys', async () => {

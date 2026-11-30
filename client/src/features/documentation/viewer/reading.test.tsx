@@ -206,8 +206,8 @@ describe('examples', () => {
     });
     const example = await screen.findByLabelText('Example: Example');
     // Coloured: keys, strings and numbers are in separate pieces, and the text is unchanged.
-    expect(example.querySelector('.text-brand-800')).toBeTruthy();
-    expect(example.querySelector('.text-success')).toBeTruthy();
+    expect(example.querySelector('.text-code-key')).toBeTruthy();
+    expect(example.querySelector('.text-code-string')).toBeTruthy();
     expect(JSON.parse(example.textContent as string)).toEqual(items);
 
     const more = screen.getByRole('button', { name: /^Show all \d+ lines$/ });

@@ -183,26 +183,24 @@ export function requestSiblings(tree: CollectionNode[], requestId: string) {
 }
 
 /**
- * The new sort orders for moving one item a single step up or down among its siblings.
- * Every sibling is given its position (0, 1, 2 …) as its sort order, so ties and gaps in the saved
- * numbers can never make a move do nothing. Only the siblings whose number changes are returned.
- * An item already at the end it is moving towards returns nothing.
+ * The new order, as the full list of IDs, after moving one item a single step up or down among its
+ * siblings. The whole list is what the server needs to set the order in one step, so a saved
+ * number that is tied or has a gap can never make a move do nothing. An item already at the end
+ * it is moving towards (or one that is not in the list) returns null.
  */
-export function planReorder(
-  siblings: readonly Sibling[],
+export function orderAfterMove(
+  siblings: readonly { id: string }[],
   id: string,
   direction: 'up' | 'down',
-): Sibling[] {
+): string[] | null {
   const from = siblings.findIndex((sibling) => sibling.id === id);
   const to = direction === 'up' ? from - 1 : from + 1;
-  if (from < 0 || to < 0 || to >= siblings.length) return [];
-  const order = siblings.slice();
-  const moved = order[from] as Sibling;
-  order[from] = order[to] as Sibling;
+  if (from < 0 || to < 0 || to >= siblings.length) return null;
+  const order = siblings.map((sibling) => sibling.id);
+  const moved = order[from] as string;
+  order[from] = order[to] as string;
   order[to] = moved;
-  return order.flatMap((sibling, position) =>
-    sibling.sortOrder === position ? [] : [{ id: sibling.id, sortOrder: position }],
-  );
+  return order;
 }
 
 export type FolderOption = { id: string; label: string };

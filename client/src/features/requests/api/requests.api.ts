@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPatch, apiPost } from '../../../lib/api-client';
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '../../../lib/api-client';
 import type { RequestFormValues, SavedRequest } from '../types';
 
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/requests`;
@@ -40,6 +40,12 @@ export const deleteRequest = (workspaceId: string, requestId: string) =>
 
 export const duplicateRequest = (workspaceId: string, requestId: string) =>
   apiPost<SavedRequest>(`${base(workspaceId)}/${requestId}/duplicate`);
+
+/** Sets the order of ALL the requests in one place in one step (the list must be exactly those requests). */
+export const setRequestOrder = (
+  workspaceId: string,
+  input: { collectionId: string; folderId: string | null; ids: string[] },
+) => apiPut<{ data: { ids: string[] } }>(`${base(workspaceId)}/order`, input);
 
 /** Move a request to a collection and folder (null = the collection root), or set its position. */
 export const relocateRequest = (

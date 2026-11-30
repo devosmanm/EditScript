@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { descriptionSchema, nameSchema, sortOrderSchema } from '../../shared/validation/fields.js';
+import {
+  descriptionSchema,
+  nameSchema,
+  orderedIdsSchema,
+  sortOrderSchema,
+} from '../../shared/validation/fields.js';
 import {
   DEFAULT_REQUEST_CONFIG,
   requestConfigSchema,
@@ -30,6 +35,15 @@ const urlTemplateSchema = z
   });
 
 // strictObject: unknown fields (for example a client-supplied workspaceId) are rejected.
+// Sets the order of ALL the requests that sit directly in one place, in one step.
+export const setRequestOrderSchema = z.strictObject({
+  collectionId: z.uuid(),
+  /** The folder they sit in, or null for the top of the collection. */
+  folderId: z.uuid().nullable(),
+  ids: orderedIdsSchema,
+});
+export type SetRequestOrderInput = z.infer<typeof setRequestOrderSchema>;
+
 export const createRequestSchema = z.strictObject({
   collectionId: z.uuid(),
   folderId: z.uuid().nullable().optional(),

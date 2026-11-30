@@ -64,12 +64,10 @@ export function useRequestActions() {
         return refreshTree();
       },
     }),
+    // One call sets the whole order, so it either all changes or nothing does.
     reorder: useMutation({
-      mutationFn: async (changes: { id: string; sortOrder: number }[]) => {
-        for (const change of changes) {
-          await api.relocateRequest(workspaceId, change.id, { sortOrder: change.sortOrder });
-        }
-      },
+      mutationFn: (v: { collectionId: string; folderId: string | null; ids: string[] }) =>
+        api.setRequestOrder(workspaceId, v),
       onSettled: () => refreshTree(),
     }),
     duplicate: useMutation({

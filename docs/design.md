@@ -590,7 +590,9 @@ Target WCAG 2.2 AA for core workflows.
 
 ## 19.12 Dark theme
 
-Dark theme is not a release blocker unless the product scope changes. Keep tokens semantic so a future dark theme can remap surfaces, borders and text without changing component logic. Do not simply invert the light palette. Indigo 600 may need a lighter interactive counterpart on dark surfaces, and all contrast must be re-tested.
+**Built and approved (2026-11-30, owner request).** The dark theme exists. It is chosen with a sun/moon button in the header or with Light / Dark / Same as my device in Settings, remembered in this browser (`localStorage`, key `devapi.theme`) and applied before the first paint by `client/public/theme-init.js`, so there is no light flash. It only remaps the tokens in `client/src/styles/index.css` (`:root[data-theme='dark']`); components have no dark styles of their own. Brand 600 stays the interactive colour; brand 50-200 become dark tints and 700-950 become the readable text shades. Solid fills use `--color-brand-solid-hover` and `--solid-danger` so white text stays readable. Contrast was checked by eye in Chrome on the main pages, not by an automated audit.
+
+Original guidance: dark theme is not a release blocker unless the product scope changes. Keep tokens semantic so a future dark theme can remap surfaces, borders and text without changing component logic. Do not simply invert the light palette. Indigo 600 may need a lighter interactive counterpart on dark surfaces, and all contrast must be re-tested.
 
 ## 19.13 Implementation guidance for Claude Code
 
@@ -646,7 +648,7 @@ Sidebar             | Request tabs:  [● Get Products ×] [Login ×] [+]
 
 - The request editor is the main priority. The response sits below it and can be collapsed or resized without losing the response.
 - The environment selector stays next to the request bar (section 6.1). The card beside the configuration tabs is titled "Variables in this request". It lists each `{{variable}}` the request uses and whether the selected environment defines it, and which are secret. It does not repeat the environment name, the selector or the Manage link, it is not shown when the request uses no variables, and it never shows a secret value or a Base URL row.
-- There is no notifications control, plan or upgrade card, Send split button, HTML Preview, format dropdown, full-screen response button or theme toggle. See section 25.
+- There is no notifications control, plan or upgrade card, Send split button, HTML Preview, format dropdown, full-screen response button. See section 25. (A theme toggle was added later at the owner's request, see section 19.12.)
 
 ## 20.2 Top bar
 
@@ -773,18 +775,18 @@ These exist or were suggested but are **not approved requirements**. Each can be
 | Feature | Status | Notes |
 | --- | --- | --- |
 | Cookies tab in the response | **Approved 2026-11-28** | Shows cookie names and attributes. Values are redacted by the server (section 22.1). One switch in the response panel code can hide it again. |
-| Global search (Ctrl+K) | Proposed | Searches the loaded collections, folders and requests. |
+| Global search (Ctrl+K) | **Approved 2026-11-30** | Searches the loaded collections, folders and requests. |
 | Search box for the collections tree | **Removed 2026-11-28** | The top bar search covers it. |
-| Collection and folder pages | Proposed | Contents and empty states. |
-| Account menu | Proposed | Settings and Sign out. |
-| Footer connection status | Proposed | "Connected to API", "API reachable, database unavailable", "Cannot reach the API". Nothing else in the footer. |
-| Duplicate row in Params, Headers and form fields | Proposed | Not available for a stored secret. |
-| Line numbers and JSON coloring in the response | Proposed | Built in-house with text only; no new library. |
-| Keyboard-shortcut list in Settings | Proposed | |
-| "Open requests" list on the dashboard | Proposed | Shows the open tabs, including ones reopened after a reload, and which have unsaved changes. |
+| Collection and folder pages | **Approved 2026-11-30** | Contents and empty states. |
+| Account menu | **Approved 2026-11-30** | Settings and Sign out. |
+| Footer connection status | **Approved 2026-11-30** | "Connected to API", "API reachable, database unavailable", "Cannot reach the API". Nothing else in the footer. |
+| Duplicate row in Params, Headers and form fields | **Approved 2026-11-30** | Not available for a stored secret. |
+| Line numbers and JSON coloring in the response | **Approved 2026-11-30** | Built in-house with text only; no new library. |
+| Keyboard-shortcut list in Settings | Not approved (the owner skipped it on 2026-11-30) | It is built and was left as it is; nothing else depends on it. Remove it or approve it when convenient. |
+| "Open requests" list on the dashboard | **Approved 2026-11-30** | Shows the open tabs, including ones reopened after a reload, and which have unsaved changes. |
 | Dashboard recent requests | Required | PRD FR-01. Listed here only to avoid confusion. |
 
-**Removed from the target mockup, not to be built unless approved:** notifications, Upgrade to Pro and any plans or billing, Send split button, HTML Preview, response format dropdown, full-screen response, "Set as Global" and "Add to Collection" actions, Base URL display, theme toggle, "Last updated" and the display icon in the footer, colored method pills (method text is coloured, see section 20.3), solid indigo navigation and gradient backgrounds, an Info tab, and a Params "Type" column.
+**Removed from the target mockup, not to be built unless approved:** notifications, Upgrade to Pro and any plans or billing, Send split button, HTML Preview, response format dropdown, full-screen response, "Set as Global" and "Add to Collection" actions, Base URL display, "Last updated" and the display icon in the footer, colored method pills (method text is coloured, see section 20.3), solid indigo navigation and gradient backgrounds, an Info tab, and a Params "Type" column.
 
 # 26. Functional gaps requiring backend support
 
@@ -793,15 +795,15 @@ Each item needs approval before any backend change.
 | Gap | Effect on the UI |
 | --- | --- |
 | ~~A structured `auth` field on the request~~ | **Done 2026-11-28** (backend and Auth tab). |
-| Moving a folder to another collection | Not offered (section 24). |
-| An atomic "set the order of these siblings" call | Reordering saves one request per changed sibling, so a failure part-way can leave the order briefly inconsistent until the list reloads (section 24). Nothing is lost. |
-| Server-side redaction is by header name only | A credential echoed in an unusual header or in the response body is not detected (section 22.1). |
-| Request parameter types (query, path, and so on) | No Type column. |
-| Response timing breakdown (DNS, connect, TLS, first byte) | Only total duration is shown. |
-| Editable account and workspace settings | Settings is read-only. |
-| Assertions: a backend exists in separate, not yet committed work (list and replace assertions, and a test endpoint that runs the saved request). Missing: the assertion editor and results view in the client, and any assertion result in the plain send result | The Test Results tab appears only once the client can show them (section 22). |
-| Notifications | No notifications control. Not in the PRD. |
-| Server-side storage of open tabs | Tabs are restored only from this browser's saved request ids (section 21.4). |
+| Moving a folder to another collection | **Decided 2026-11-30: not doing it for now.** Not offered (section 24). |
+| ~~An atomic "set the order of these siblings" call~~ | **Done 2026-11-30.** `PUT /folders/order` and `PUT /requests/order` set the order of a whole list in one transaction; a stale list changes nothing (409). Move up and Move down use them (section 24). |
+| Server-side redaction is by header name only | **Decided 2026-11-30: not doing it.** A credential echoed in an unusual header or in the response body is not detected (section 22.1). |
+| Request parameter types (query, path, and so on) | **Decided 2026-11-30: not doing it.** No Type column. |
+| Response timing breakdown (DNS, connect, TLS, first byte) | **Decided 2026-11-30: not doing it.** Only total duration is shown. |
+| ~~Editable account and workspace settings~~ | **Done 2026-11-30** for the workspace name (the owner renames it) and the password (current password asked, other sessions ended). Not built: password reset and email verification (they need an email service), and account deletion (an open product decision about the data). |
+| ~~Assertions~~ | **Done.** The assertion editor and the Test Results tab are built (section 22). |
+| Notifications | **Decided 2026-11-30: not doing it.** No notifications control. Not in the PRD. |
+| Server-side storage of open tabs | **Decided 2026-11-30: not doing it.** Tabs are restored only from this browser's saved request ids (section 21.4). |
 
 # 27. Implementation status
 

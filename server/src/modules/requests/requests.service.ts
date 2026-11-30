@@ -8,6 +8,7 @@ import {
 } from '../../infrastructure/database/prisma.js';
 import { AppError } from '../../shared/errors/app-error.js';
 import { NAME_MAX_LENGTH } from '../../shared/validation/fields.js';
+import { sameIdSet } from '../../shared/validation/ids.js';
 import {
   assertCollectionInWorkspace,
   assertFolderInCollection,
@@ -33,11 +34,17 @@ import {
   createRequestRow,
   deleteRequestRow,
   findRequestInWorkspace,
+  listSiblingRequestIds,
   nextRequestSortOrder,
   updateRequestRow,
+  writeRequestOrder,
   type RequestChanges,
 } from './requests.repository.js';
-import type { CreateRequestInput, UpdateRequestInput } from './requests.schema.js';
+import type {
+  CreateRequestInput,
+  SetRequestOrderInput,
+  UpdateRequestInput,
+} from './requests.schema.js';
 import type { RequestDto } from './requests.types.js';
 
 type RequestRow = NonNullable<Awaited<ReturnType<typeof findRequestInWorkspace>>>;
@@ -266,4 +273,30 @@ export async function resolveExecutionSource(
     },
     savedRequest: { id: row.id, name: row.name },
   };
+}
+
+/**
+ * Sets the order of all the requests in one place at once. The list must be exactly the requests
+ * that are there now: if one was added, removed or moved meanwhile, nothing is changed and the
+ * caller is told to reload. So a failure never leaves the order half-changed.
+ */
+export async function setRequestOrder(
+  workspaceId: string,
+  input: SetRequestOrderInput,
+): Promise<{ ids: string[] }> {
+  return prisma.$transaction(async (tx) => {
+    await assertCollectionInWorkspace(tx, workspaceId, input.collectionId);
+    await lockCollectionRow(tx, input.collectionId);
+    if (input.folderId) await assertFolderInCollection(tx, input.collectionId, input.folderId);
+    const current = await listSiblingRequestIds(tx, input.collectionId, input.folderId);
+    if (!sameIdSet(current, input.ids)) {
+      throw new AppError(
+        409,
+        'CONFLICT',
+        'These requests changed since the list was loaded. Reload and try again.',
+      );
+    }
+    await writeRequestOrder(tx, input.ids);
+    return { ids: input.ids };
+  }, TRANSACTION_OPTIONS);
 }

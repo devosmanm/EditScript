@@ -1,4 +1,6 @@
-import { useSession } from '../features/auth';
+import { ChangePasswordForm, useSession, WorkspaceNameForm } from '../features/auth';
+import { useTheme } from '../lib/useTheme';
+import type { ThemePreference } from '../lib/theme';
 import { useGuardedSignOut } from './useGuardedSignOut';
 
 const SHORTCUTS = [
@@ -8,14 +10,21 @@ const SHORTCUTS = [
   { keys: '← → Home End', does: 'Move between tabs' },
 ];
 
+const THEMES: { value: ThemePreference; label: string }[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'Same as my device' },
+];
+
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
 
-/** Account and workspace details that already exist, plus the keyboard shortcuts. */
+/** Account details with a password change, the workspace name (editable), and the keyboard shortcuts. */
 export function SettingsPage() {
   const { data } = useSession();
   const signOut = useGuardedSignOut();
   const workspace = data?.workspaces[0];
+  const theme = useTheme();
 
   return (
     <main className="flex-1 space-y-6 p-6 lg:p-8">
@@ -41,6 +50,34 @@ export function SettingsPage() {
             Sign out of this device
           </button>
         </div>
+
+        <h3 className="mt-6 border-t border-line pt-4 text-sm font-semibold">Password</h3>
+        <ChangePasswordForm />
+      </section>
+
+      <section aria-labelledby="appearance-heading" className="card max-w-2xl p-5">
+        <h2 id="appearance-heading" className="text-base font-semibold">
+          Appearance
+        </h2>
+        <fieldset className="mt-3">
+          <legend className="field-label">Theme</legend>
+          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            {THEMES.map(({ value, label }) => (
+              <label key={value} className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="radio"
+                  name="theme"
+                  value={value}
+                  checked={theme.preference === value}
+                  onChange={() => theme.setPreference(value)}
+                  className="size-4 accent-brand-600"
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+          <p className="field-hint mt-2">Your choice is remembered in this browser.</p>
+        </fieldset>
       </section>
 
       <section aria-labelledby="workspace-heading" className="card max-w-2xl p-5">
@@ -48,14 +85,16 @@ export function SettingsPage() {
           Workspace
         </h2>
         {workspace ? (
-          <dl className="mt-3 grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
-            <dt className="text-fg-secondary">Name</dt>
-            <dd className="font-medium">{workspace.name}</dd>
-            <dt className="text-fg-secondary">Your role</dt>
-            <dd>{workspace.role.charAt(0) + workspace.role.slice(1).toLowerCase()}</dd>
-            <dt className="text-fg-secondary">Created</dt>
-            <dd>{formatDate(workspace.createdAt)}</dd>
-          </dl>
+          <>
+            {/* The owner can rename it (the only role there is today); the server checks this too. */}
+            <WorkspaceNameForm workspaceId={workspace.id} name={workspace.name} />
+            <dl className="mt-4 grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
+              <dt className="text-fg-secondary">Your role</dt>
+              <dd>{workspace.role.charAt(0) + workspace.role.slice(1).toLowerCase()}</dd>
+              <dt className="text-fg-secondary">Created</dt>
+              <dd>{formatDate(workspace.createdAt)}</dd>
+            </dl>
+          </>
         ) : (
           <p className="mt-2 text-sm text-fg-secondary">No workspace information is available.</p>
         )}

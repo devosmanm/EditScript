@@ -11,7 +11,7 @@ import {
 } from '../../infrastructure/crypto/session-token.js';
 import { AppError } from '../../shared/errors/app-error.js';
 import { listWorkspacesForUser } from '../workspaces/index.js';
-import type { LoginInput, RegisterInput } from './auth.schema.js';
+import type { ChangePasswordInput, LoginInput, RegisterInput } from './auth.schema.js';
 import {
   createAccount,
   createSession,
@@ -21,6 +21,8 @@ import {
   findSessionByTokenHash,
   findUserById,
   findUserWithPasswordByEmail,
+  findUserWithPasswordById,
+  replacePasswordKeepingSession,
   touchSession,
 } from './auth.repository.js';
 import type { IssuedSession, SessionIdentity, UserDto } from './auth.types.js';
@@ -113,6 +115,27 @@ export async function loginUser(
     user: toUserDto(found),
     session: { token: session.token, expiresAt: session.expiresAt },
   };
+}
+
+/**
+ * Changes the password of the signed-in user. The current password must be right (a stolen session
+ * alone cannot take the account over). Every OTHER session of the user is ended, so a session
+ * somewhere else does not survive the change; the one used here stays.
+ */
+export async function changePassword(
+  userId: string,
+  keepSessionId: string,
+  input: ChangePasswordInput,
+): Promise<void> {
+  const user = await findUserWithPasswordById(userId);
+  if (!user) throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required.');
+  if (!(await verifyPassword(user.passwordHash, input.currentPassword))) {
+    // Not a 401: the person is signed in, they just typed the wrong password.
+    throw new AppError(400, 'VALIDATION_ERROR', 'The current password is not correct.', [
+      { field: 'currentPassword', message: 'The current password is not correct.' },
+    ]);
+  }
+  await replacePasswordKeepingSession(userId, await hashPassword(input.newPassword), keepSessionId);
 }
 
 export async function logoutSession(token: string): Promise<void> {

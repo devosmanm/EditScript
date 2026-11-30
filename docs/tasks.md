@@ -717,8 +717,25 @@ Done at the user's request, all in `client/src` with no backend change and no ne
 ### Still open
 
 - Commit and push were approved on 2026-11-30 (this round and the other session's polish in one push).
-- CI results have never been seen (private repo); browser tests are not in CI; the full server suite has not been run recently.
+- CI passed on 2026-11-30 (client 26 files / 449 tests, server 52 files / 1048 tests, 3m20s; one annotation warning not yet read). Browser tests are not in CI.
 - Execution stays off in production until the threat-model checklist passes; key rotation is not automated.
 - Not built: a visual endpoint editor (FR-08), password reset, email verification, account deletion, creating a second workspace (needs a server endpoint and approval).
 - Owner decisions still open: the Proposed items in `design.md` section 25 and the gaps in section 26.
 - Unused code left in place: `filterTree` and the tree's `searching` option.
+
+## 29. Owner decisions on design.md sections 25 and 26 — 2026-11-30
+
+The user approved the built Proposed features (global search, collection and folder pages, account menu, footer status, duplicate row, line numbers and JSON colours, the dashboard's open requests) and skipped the Settings shortcut list (built, left as it is). Of the backend gaps, two were approved and built, the rest were decided against for now.
+
+- **Atomic reorder:** `PUT /folders/order` and `PUT /requests/order` (body: the collection, the folder or parent it sits in, and the full list of IDs). One transaction; the list must be exactly the items there now, otherwise nothing changes (409). Scoped by workspace through the collection. 11 server tests. Move up and Move down on the client use them.
+- **Account and workspace settings:** `PUT /auth/password` (current password required, the new one at least 12 characters and different, every other session of the user ended, rate limited like sign-in) and `PATCH /workspaces/:id` (name, owner only). 15 server tests, 13 client tests and 3 browser tests. The Settings page has both forms.
+- **Not done, decided:** moving folders across collections, request parameter types, timing breakdown, redaction beyond header names, server-side tabs, notifications.
+- **Not done, needs a decision:** password reset and email verification (need an email service), account deletion (what happens to the data), a second workspace.
+- Verified: ESLint, Prettier, type-check, client 459 tests; the related server test files (11 files, 154 tests) and the browser specs for reorder and Settings were run on their own (the full server suite runs in CI).
+
+## 30. JSON colours and light/dark theme — 2026-11-30
+
+- **JSON colouring:** seven colours instead of two (`lib/json-tokens.ts`, `--color-code-*`): keys indigo, strings green, numbers blue, true/false purple, null pink, brackets strong, commas and colons quiet. Used by the response viewer and the documentation examples; each colour has a light and a dark value.
+- **Theme:** light, dark or follow the device (`lib/theme.ts`, `lib/useTheme.ts`, `components/ThemeToggle.tsx`, an Appearance section in Settings). Saved in `localStorage` and applied before the first paint (`client/public/theme-init.js`). Dark only remaps the tokens in `styles/index.css`.
+- Verified: ESLint, Prettier, type-check, production build, client 29 files / 468 tests; 3 new browser tests (`e2e/tests/theme.spec.ts`: persists after reload and in a new tab, applied before the app starts, follows the device); screenshots of the request, settings, dashboard and search in both themes checked by eye. A tokenizer bug (lost escape backslashes) was caught by a new test.
+- Not checked in dark: the documentation viewer and the environments and history pages were not looked at in a browser (they use the same tokens). The server was not touched.

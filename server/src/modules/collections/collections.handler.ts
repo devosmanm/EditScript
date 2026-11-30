@@ -4,6 +4,7 @@ import { requireUuidParam } from '../../shared/validation/ids.js';
 import {
   createCollectionSchema,
   createFolderSchema,
+  setFolderOrderSchema,
   updateCollectionSchema,
   updateFolderSchema,
 } from './collections.schema.js';
@@ -14,7 +15,7 @@ import {
   listCollectionTree,
   updateCollection,
 } from './collections.service.js';
-import { createFolder, deleteFolder, updateFolder } from './folders.service.js';
+import { createFolder, deleteFolder, setFolderOrder, updateFolder } from './folders.service.js';
 
 const collectionId = (req: Parameters<RequestHandler>[0]) =>
   requireUuidParam(req.params['collectionId'], 'Collection');
@@ -56,6 +57,11 @@ export const postFolder: RequestHandler = async (req, res) => {
 export const patchFolder: RequestHandler = async (req, res) => {
   const input = updateFolderSchema.parse(req.body);
   res.status(200).json({ data: await updateFolder(currentWorkspaceId(req), folderId(req), input) });
+};
+
+export const putFolderOrder: RequestHandler = async (req, res) => {
+  const input = setFolderOrderSchema.parse(req.body);
+  res.status(200).json({ data: await setFolderOrder(currentWorkspaceId(req), input) });
 };
 
 export const removeFolder: RequestHandler = async (req, res) => {

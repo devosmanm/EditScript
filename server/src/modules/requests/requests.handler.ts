@@ -1,12 +1,17 @@
 import type { RequestHandler } from 'express';
 import { currentWorkspaceId } from '../../middleware/require-workspace.js';
 import { requireUuidParam } from '../../shared/validation/ids.js';
-import { createRequestSchema, updateRequestSchema } from './requests.schema.js';
+import {
+  createRequestSchema,
+  setRequestOrderSchema,
+  updateRequestSchema,
+} from './requests.schema.js';
 import {
   createRequest,
   deleteRequest,
   duplicateRequest,
   getRequest,
+  setRequestOrder,
   updateRequest,
 } from './requests.service.js';
 
@@ -16,6 +21,11 @@ const requestId = (req: Parameters<RequestHandler>[0]) =>
 export const postRequest: RequestHandler = async (req, res) => {
   const input = createRequestSchema.parse(req.body);
   res.status(201).json({ data: await createRequest(currentWorkspaceId(req), input) });
+};
+
+export const putRequestOrder: RequestHandler = async (req, res) => {
+  const input = setRequestOrderSchema.parse(req.body);
+  res.status(200).json({ data: await setRequestOrder(currentWorkspaceId(req), input) });
 };
 
 export const getRequestById: RequestHandler = async (req, res) => {

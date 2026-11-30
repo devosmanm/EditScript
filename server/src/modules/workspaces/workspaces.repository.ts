@@ -15,6 +15,15 @@ export function findMembershipsByUserId(userId: string) {
   });
 }
 
+/** Renames the workspace. Only called after the caller was checked to be its owner. */
+export function updateWorkspaceName(workspaceId: string, name: string) {
+  return prisma.workspace.update({
+    where: { id: workspaceId },
+    data: { name },
+    select: { id: true },
+  });
+}
+
 /** Returns null when the workspace does not exist OR the user is not a member of it. */
 export function findMembership(userId: string, workspaceId: string) {
   return prisma.workspaceMember.findUnique({

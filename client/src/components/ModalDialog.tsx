@@ -74,7 +74,7 @@ export function ModalDialog({
         // Only a click on the dimmed area itself, not one that started inside the dialog.
         if (role === 'dialog' && event.target === event.currentTarget) dismiss.current();
       }}
-      className={`fixed inset-0 z-50 flex justify-center bg-neutral-950/40 p-4 ${top ? 'items-start pt-[12vh]' : 'items-center'}`}
+      className={`fixed inset-0 z-50 flex justify-center bg-black/40 p-4 ${top ? 'items-start pt-[12vh]' : 'items-center'}`}
     >
       <div
         ref={panel}

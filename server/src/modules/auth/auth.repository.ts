@@ -42,6 +42,25 @@ export function findUserWithPasswordByEmail(email: string) {
   });
 }
 
+export function findUserWithPasswordById(id: string) {
+  return prisma.user.findUnique({ where: { id }, select: { id: true, passwordHash: true } });
+}
+
+/** Saves the new password and ends every session of the user except the one making the change. */
+export function replacePasswordKeepingSession(
+  userId: string,
+  passwordHash: string,
+  keepSessionId: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+    const ended = await tx.session.deleteMany({
+      where: { userId, id: { not: keepSessionId } },
+    });
+    return ended.count;
+  });
+}
+
 export function findUserById(id: string) {
   return prisma.user.findUnique({ where: { id }, select: userSelect });
 }

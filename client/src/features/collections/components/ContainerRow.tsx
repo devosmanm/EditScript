@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { Menu, MenuItem, MenuLink } from '../../../components/Menu';
 import { ApiError } from '../../../lib/api-client';
 import { useCollectionActions, useCollectionTree } from '../hooks/useCollections';
-import { findFolder, folderSiblings, planReorder } from '../tree-utils';
+import { findFolder, folderSiblings, orderAfterMove } from '../tree-utils';
 import { MoveDialog } from './MoveDialog';
 import { InlineNameForm } from './InlineNameForm';
 
@@ -40,8 +40,8 @@ export function ContainerRow({
   const parentFolderId = located?.folderPath[located.folderPath.length - 2]?.id ?? null;
   const busy = actions.reorderFolders.isPending;
   const reorder = (direction: 'up' | 'down') => {
-    const plan = position ? planReorder(position.siblings, id, direction) : [];
-    if (plan.length > 0) actions.reorderFolders.mutate(plan);
+    const ids = position ? orderAfterMove(position.siblings, id, direction) : null;
+    if (ids) actions.reorderFolders.mutate({ collectionId, parentFolderId, ids });
   };
   const [mode, setMode] = useState<Mode>('idle');
   const [collapsed, setCollapsed] = useState(false);

@@ -1,8 +1,14 @@
 import type { RequestHandler } from 'express';
 import { AppError } from '../../shared/errors/app-error.js';
 import { clearSessionCookie, SESSION_COOKIE_NAME, setSessionCookie } from './auth.cookie.js';
-import { loginSchema, registerSchema } from './auth.schema.js';
-import { getCurrentUser, loginUser, logoutSession, registerUser } from './auth.service.js';
+import { changePasswordSchema, loginSchema, registerSchema } from './auth.schema.js';
+import {
+  changePassword,
+  getCurrentUser,
+  loginUser,
+  logoutSession,
+  registerUser,
+} from './auth.service.js';
 
 /** The session cookie the browser sent, if any. Used to end the old session on sign-in. */
 function presentedToken(req: Parameters<RequestHandler>[0]): string | undefined {
@@ -28,6 +34,13 @@ export const logout: RequestHandler = async (req, res) => {
   const token: unknown = req.cookies?.[SESSION_COOKIE_NAME];
   if (typeof token === 'string') await logoutSession(token);
   clearSessionCookie(res);
+  res.status(204).end();
+};
+
+export const putPassword: RequestHandler = async (req, res) => {
+  if (!req.auth) throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required.');
+  const input = changePasswordSchema.parse(req.body);
+  await changePassword(req.auth.userId, req.auth.sessionId, input);
   res.status(204).end();
 };
 

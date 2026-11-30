@@ -5,7 +5,7 @@ import { ApiError } from '../../../lib/api-client';
 import {
   findRequest,
   MoveDialog,
-  planReorder,
+  orderAfterMove,
   requestSiblings,
   useCollectionTree,
   type RequestSummary,
@@ -30,8 +30,10 @@ export function RequestRowMenu({ request }: { request: RequestSummary }) {
   const location = tree ? findRequest(tree, request.id) : undefined;
   const parentFolderId = location?.folderPath[location.folderPath.length - 1]?.id ?? null;
   const step = (direction: 'up' | 'down') => {
-    const plan = position ? planReorder(position.siblings, request.id, direction) : [];
-    if (plan.length > 0) reorder.mutate(plan);
+    const ids = position ? orderAfterMove(position.siblings, request.id, direction) : null;
+    if (ids && location) {
+      reorder.mutate({ collectionId: location.collection.id, folderId: parentFolderId, ids });
+    }
   };
 
   const failure = remove.error ?? duplicate.error ?? reorder.error;

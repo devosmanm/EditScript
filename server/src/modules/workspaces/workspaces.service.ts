@@ -1,5 +1,9 @@
 import { AppError } from '../../shared/errors/app-error.js';
-import { findMembership, findMembershipsByUserId } from './workspaces.repository.js';
+import {
+  findMembership,
+  findMembershipsByUserId,
+  updateWorkspaceName,
+} from './workspaces.repository.js';
 import type { WorkspaceDto } from './workspaces.types.js';
 
 type MembershipRecord = NonNullable<Awaited<ReturnType<typeof findMembership>>>;
@@ -32,4 +36,21 @@ export async function requireWorkspaceMember(
     throw new AppError(404, 'NOT_FOUND', 'Workspace not found.');
   }
   return toWorkspaceDto(membership);
+}
+
+/**
+ * Renames a workspace. The caller must be its owner; a user who is not a member gets the same 404
+ * as for a workspace that does not exist.
+ */
+export async function renameWorkspace(
+  userId: string,
+  workspaceId: string,
+  name: string,
+): Promise<WorkspaceDto> {
+  const workspace = await requireWorkspaceMember(userId, workspaceId);
+  if (workspace.role !== 'OWNER') {
+    throw new AppError(403, 'FORBIDDEN', 'Only the owner can rename the workspace.');
+  }
+  await updateWorkspaceName(workspaceId, name);
+  return requireWorkspaceMember(userId, workspaceId);
 }

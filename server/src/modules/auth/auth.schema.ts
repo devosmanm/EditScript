@@ -15,5 +15,16 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(128),
 });
 
+export const changePasswordSchema = z
+  .strictObject({
+    currentPassword: z.string().min(1, 'Enter your current password.').max(128),
+    newPassword: z.string().min(12, 'Use at least 12 characters.').max(128),
+  })
+  .refine((value) => value.currentPassword !== value.newPassword, {
+    message: 'Choose a password that is different from the current one.',
+    path: ['newPassword'],
+  });
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
