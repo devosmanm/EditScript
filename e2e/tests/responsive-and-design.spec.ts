@@ -97,14 +97,22 @@ test.describe('responsive layout', () => {
     await expect(sidebar).toBeHidden();
   });
 
-  test('desktop: the sidebar can be hidden and shown again', async ({ page }) => {
+  test('desktop: the sidebar folds to a strip of icons and opens again', async ({ page }) => {
     await page.goto('/');
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
+    const tree = page.getByRole('navigation', { name: 'Collections' });
     await expect(sidebar).toBeVisible();
+    await expect(tree).toBeVisible();
+    const open = (await sidebar.boundingBox())?.width ?? 0;
+
     await page.getByRole('button', { name: 'Hide sidebar' }).click();
-    await expect(sidebar).toBeHidden();
+    // Only the icons stay: the strip is narrow, the tree is gone, and the links keep their names.
+    await expect(tree).toHaveCount(0);
+    await expect(sidebar.getByRole('link', { name: 'History' })).toBeVisible();
+    expect((await sidebar.boundingBox())?.width ?? 999).toBeLessThan(open / 2);
+
     await page.getByRole('button', { name: 'Show sidebar' }).click();
-    await expect(sidebar).toBeVisible();
+    await expect(tree).toBeVisible();
   });
 
   test('resizing keeps what the user typed', async ({ page }) => {

@@ -39,16 +39,11 @@ test.describe('navigation', () => {
     await expect(dialog).toHaveCount(0);
   });
 
-  test('the sidebar search filters the tree and offers a way back', async ({ page }) => {
+  test('the sidebar has no search box of its own: the top bar searches', async ({ page }) => {
     const tree = page.getByRole('navigation', { name: 'Collections' });
-    await page.getByLabel('Search collections and requests').fill('borrow');
     await expect(tree.getByRole('link', { name: /Borrow book/ })).toBeVisible();
-    await expect(tree.getByRole('link', { name: /Return book/ })).toHaveCount(0);
-
-    await page.getByLabel('Search collections and requests').fill('nothing like this');
-    await expect(page.getByText(/No matches for/)).toBeVisible();
-    await page.getByRole('button', { name: 'Clear search' }).click();
-    await expect(tree.getByRole('link', { name: /Return book/ })).toBeVisible();
+    await expect(page.getByLabel('Search collections and requests')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Open search' })).toBeVisible();
   });
 
   test('a collection page lists its contents and creates a folder', async ({ page }) => {
