@@ -467,7 +467,7 @@ describe('using an environment in the request editor', () => {
     await waitFor(async () => expect(((await select()) as HTMLSelectElement).value).toBe('e2'));
     cleanup();
 
-    // Staging is deleted: the remembered choice becomes "No environment" instead of failing.
+    // Staging is deleted: the remembered choice becomes "Set environment" (none) instead of failing.
     open([env()]);
     renderApp('/requests/r1');
     const again = await select();

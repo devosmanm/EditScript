@@ -7,6 +7,7 @@ import { Outcome, useHistory } from '../features/history';
 import { useRequestTabs } from '../features/requests';
 import { tabHref } from '../features/requests/tabs/tabs-state';
 import { formatDuration } from '../lib/format';
+import { MethodBadge } from '../components/MethodBadge';
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
@@ -28,7 +29,7 @@ function OpenRequests() {
                 to={tabHref(tab)}
                 className="flex items-center gap-3 p-3 text-sm hover:bg-surface-subtle"
               >
-                {info?.method && <span className="method-badge">{info.method}</span>}
+                {info?.method && <MethodBadge method={info.method} />}
                 <span className="truncate font-medium">{info?.title ?? 'Loading…'}</span>
                 {info?.dirty && (
                   <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs text-warning">
@@ -63,7 +64,7 @@ function RecentActivity() {
       <ul className="card divide-y divide-line">
         {entries.map((entry) => (
           <li key={entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 text-sm">
-            <span className="method-badge">{entry.method}</span>
+            <MethodBadge method={entry.method} />
             <span className="min-w-40 flex-1 truncate font-medium">
               {entry.requestName || entry.url}
             </span>

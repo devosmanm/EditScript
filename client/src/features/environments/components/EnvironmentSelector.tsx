@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useScopedId } from '../../../components/id-scope';
 import type { ActiveEnvironment } from '../hooks/useEnvironments';
 
-/** Shows which environment is active and lets the user switch. "No environment" is a valid choice. */
+/** Shows which environment is active and lets the user switch. The empty choice, shown as "Set environment", means no environment is used. */
 export function EnvironmentSelector({ active }: { active: ActiveEnvironment }) {
   const sid = useScopedId();
   return (
@@ -17,7 +17,7 @@ export function EnvironmentSelector({ active }: { active: ActiveEnvironment }) {
         onChange={(e) => active.choose(e.target.value === '' ? null : e.target.value)}
         className="input input-sm w-auto"
       >
-        <option value="">No environment</option>
+        <option value="">Set environment</option>
         {active.summaries.map((environment) => (
           <option key={environment.id} value={environment.id}>
             {environment.name}

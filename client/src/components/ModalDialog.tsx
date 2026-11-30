@@ -3,9 +3,13 @@ import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select, textarea';
 
 /**
- * A blocking confirmation (role "alertdialog"). It moves focus inside when it opens, keeps Tab
- * inside while open, treats Escape as "dismiss", and puts focus back where it was on close.
- * Mark the safest button with `data-autofocus`.
+ * A modal dialog. It moves focus inside when it opens, keeps Tab inside while open, and puts focus
+ * back where it was on close. Mark the safest button with `data-autofocus`.
+ *
+ * - Escape always dismisses it, wherever focus is (not only while focus is inside the dialog).
+ * - role "dialog" (tools such as search and pickers) also closes when the dimmed area outside it is
+ *   clicked.
+ * - role "alertdialog" asks for a decision, so a stray click outside never answers it.
  */
 export function ModalDialog({
   label,
@@ -25,7 +29,7 @@ export function ModalDialog({
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  // Kept in a ref so a new onDismiss function on each render does not re-run the focus effect.
+  // Kept in a ref so a new onDismiss function on each render does not re-run the effects.
   const dismiss = useRef(onDismiss);
   dismiss.current = onDismiss;
 
@@ -38,12 +42,18 @@ export function ModalDialog({
     return () => before?.focus?.();
   }, []);
 
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
+  // Escape works even when focus has left the dialog (for example after clicking its background).
+  useEffect(() => {
+    const onEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
       event.preventDefault();
       dismiss.current();
-      return;
-    }
+    };
+    document.addEventListener('keydown', onEscape);
+    return () => document.removeEventListener('keydown', onEscape);
+  }, []);
+
+  function onKeyDown(event: KeyboardEvent) {
     if (event.key !== 'Tab') return;
     const items = [...(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
     const first = items[0];
@@ -60,6 +70,10 @@ export function ModalDialog({
 
   return (
     <div
+      onMouseDown={(event) => {
+        // Only a click on the dimmed area itself, not one that started inside the dialog.
+        if (role === 'dialog' && event.target === event.currentTarget) dismiss.current();
+      }}
       className={`fixed inset-0 z-50 flex justify-center bg-neutral-950/40 p-4 ${top ? 'items-start pt-[12vh]' : 'items-center'}`}
     >
       <div

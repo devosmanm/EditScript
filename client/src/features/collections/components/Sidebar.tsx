@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Menu, MenuItem } from '../../../components/Menu';
+import { NEW_BUTTON_CLASS, PlusIcon } from '../../../components/icons';
 import { LoadError } from '../../../components/LoadError';
 import { Skeleton } from '../../../components/Skeleton';
 import { useCollectionActions, useCollectionTree } from '../hooks/useCollections';
 import { newRequestHref, useTreeContext } from '../hooks/useTreeContext';
-import { filterTree } from '../tree-utils';
 import { CollectionTree, type RequestActions } from './CollectionTree';
 import { InlineNameForm } from './InlineNameForm';
 import { CreateCollectionForm } from './NewCollectionControl';
@@ -13,42 +13,52 @@ import { CreateCollectionForm } from './NewCollectionControl';
 type Props = {
   /** Shown above the actions, for example the workspace name. */
   title: string;
-  /** Links to other areas (Environments, History), shown between the search and the tree. */
+  /** Links to other areas (Environments, History), shown between the New menu and the tree. */
   navigation?: ReactNode;
   requestActions?: RequestActions;
+  /** Start with the new-collection form open (the folded strip asks for this when it opens the sidebar). */
+  startCreating?: 'collection' | null;
+  /** Called once that request has been taken, so it is not repeated. */
+  onStartedCreating?: () => void;
 };
 
 type Creating = 'collection' | 'folder' | null;
 
 /**
- * The sidebar content: a "New" menu, a search box and the collection tree. The app shell decides
- * where it sits and whether it is collapsed.
+ * The sidebar content: the workspace name with a + that opens the New menu, the main links and the
+ * collection tree. Searching is done with
+ * the search box in the top bar (Ctrl+K). The app shell decides where this sits and whether it is
+ * folded.
  */
-export function Sidebar({ title, navigation, requestActions }: Props) {
+export function Sidebar({
+  title,
+  navigation,
+  requestActions,
+  startCreating = null,
+  onStartedCreating,
+}: Props) {
   const { data, isPending, isError, error, refetch } = useCollectionTree();
   const context = useTreeContext(data);
   const navigate = useNavigate();
   const { createFolder } = useCollectionActions();
-  const [creating, setCreating] = useState<Creating>(null);
-  const [query, setQuery] = useState('');
-
-  const searching = query.trim() !== '';
-  const visible = data ? filterTree(data, query) : [];
+  const [creating, setCreating] = useState<Creating>(startCreating);
+  useEffect(() => {
+    if (startCreating) onStartedCreating?.();
+  }, [startCreating, onStartedCreating]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
-      <p className="truncate text-sm font-semibold text-fg">{title}</p>
-
-      <div className="flex items-center gap-2">
+      {/* The workspace name, with a + that opens the New menu (it replaces the big New button). */}
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 truncate text-sm font-semibold text-fg" title={title}>
+          {title}
+        </p>
         <Menu
           label="New"
-          align="left"
-          trigger={
-            <>
-              New <span aria-hidden>▾</span>
-            </>
-          }
-          triggerClassName="btn btn-primary btn-sm"
+          title="New collection, request or folder"
+          align="right"
+          trigger={<PlusIcon className="size-3.5" />}
+          triggerClassName={NEW_BUTTON_CLASS}
         >
           <MenuItem onSelect={() => setCreating('collection')}>New collection</MenuItem>
           <MenuItem onSelect={() => void navigate(newRequestHref(context))}>New request</MenuItem>
@@ -58,20 +68,6 @@ export function Sidebar({ title, navigation, requestActions }: Props) {
             </MenuItem>
           )}
         </Menu>
-        <div className="min-w-0 flex-1">
-          <label htmlFor="sidebar-search" className="sr-only">
-            Search collections and requests
-          </label>
-          <input
-            id="sidebar-search"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search…"
-            autoComplete="off"
-            className="input input-sm"
-          />
-        </div>
       </div>
 
       {creating === 'collection' && <CreateCollectionForm onDone={() => setCreating(null)} />}
@@ -120,21 +116,8 @@ export function Sidebar({ title, navigation, requestActions }: Props) {
           </p>
         )}
 
-        {data && data.length > 0 && visible.length === 0 && (
-          <div role="status" className="text-sm text-fg-secondary">
-            <p>No matches for “{query.trim()}”.</p>
-            <button type="button" className="link mt-1" onClick={() => setQuery('')}>
-              Clear search
-            </button>
-          </div>
-        )}
-
-        {visible.length > 0 && (
-          <CollectionTree
-            collections={visible}
-            searching={searching}
-            requestActions={requestActions}
-          />
+        {data && data.length > 0 && (
+          <CollectionTree collections={data} requestActions={requestActions} />
         )}
       </nav>
     </div>

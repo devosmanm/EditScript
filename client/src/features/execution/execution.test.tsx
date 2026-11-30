@@ -107,7 +107,7 @@ describe('sending a request', () => {
     expect((executionBody(calls)['request'] as { urlTemplate: string }).urlTemplate).toBe(
       'https://api.example.com/other',
     );
-    expect(screen.getByText(/unsaved changes: they are what gets sent/)).toBeTruthy();
+    expect(screen.getByText(/Send uses the edits in this tab, saved or not/)).toBeTruthy();
   });
 
   it('can send a request that is not saved yet, without a saved request id', async () => {
@@ -226,6 +226,8 @@ describe('the result', () => {
     openSaved(answer({ bodyTruncated: true, bodyText: 'partial', contentType: 'text/plain' }));
     await send();
     expect(await screen.findByText(/larger than the limit/)).toBeTruthy();
+    // It is also flagged in the summary, whichever tab is open.
+    expect(screen.getByText(/Truncated/)).toBeTruthy();
     cleanup();
 
     openSaved(
@@ -466,6 +468,22 @@ describe('response panel states', () => {
 });
 
 describe('response: cookies, info, line numbers', () => {
+  it('shows the Body, Headers and Cookies tabs, with the cookie count', async () => {
+    openSaved(
+      answer({
+        headers: [{ name: 'Set-Cookie', value: 'session=[REDACTED]; Path=/; HttpOnly' }],
+      }),
+    );
+    await send();
+    await screen.findByText('200 OK');
+    const tabs = within(screen.getByRole('tablist', { name: 'Response details' }));
+    expect(tabs.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Body',
+      'Headers (1)',
+      'Cookies (1)',
+    ]);
+  });
+
   it('lists the cookie names and attributes the server sent, with no way to reveal values', async () => {
     openSaved(
       answer({
@@ -571,5 +589,7 @@ describe('response: cookies, info, line numbers', () => {
     expect(tabs.getByRole('tab', { name: 'Cookies (0)' }).getAttribute('aria-selected')).toBe(
       'true',
     );
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Home' });
+    expect(body.getAttribute('aria-selected')).toBe('true');
   });
 });

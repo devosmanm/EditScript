@@ -30,3 +30,14 @@ export function tokenizeJsonLine(line: string): Token[] {
   if (last < line.length) tokens.push({ text: line.slice(last), kind: 'plain' });
   return tokens;
 }
+
+// Colours for each kind of piece, shared by the response viewer and the documentation viewer.
+// Keys lead (brand indigo), strings are green, numbers blue, true/false/null a lighter indigo, and
+// punctuation stays neutral. Orange is not used: it reads as a warning.
+export const TOKEN_CLASS: Record<TokenKind, string> = {
+  key: 'text-brand-800',
+  string: 'text-success',
+  number: 'text-info',
+  literal: 'font-medium text-brand-600',
+  plain: 'text-fg-secondary',
+};

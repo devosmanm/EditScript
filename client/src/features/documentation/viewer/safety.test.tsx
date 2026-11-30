@@ -273,6 +273,30 @@ describe('hostile specifications: nothing from the text runs, loads or is clicka
     assertNothingActive(container);
   });
 
+  it('the "on this page" list, the property tables and Copy show hostile text only as text', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    try {
+      const { container } = renderAt(url(`view=op&op=${encodeURIComponent(OP_ID)}`), HOSTILE);
+      await screen.findByRole('article');
+      // A response status written as markup is a label in the list, as characters.
+      const list = await screen.findByRole('navigation', { name: 'On this page' });
+      expect(list.textContent).toContain('<img src=x onerror="window.__pwned=1">');
+      expect(list.querySelector('img, script, svg, iframe')).toBeNull();
+      // Copy hands over the example's text and does nothing else with it.
+      const copyButtons = within(screen.getByRole('article')).getAllByRole('button', {
+        name: 'Copy',
+      });
+      expect(copyButtons.length).toBeGreaterThan(0);
+      fireEvent.click(copyButtons[0] as HTMLElement);
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(typeof writeText.mock.calls[0]?.[0]).toBe('string');
+      assertNothingActive(container);
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
   it('a schema', async () => {
     const { container } = renderAt(
       url(`view=schema&schema=${encodeURIComponent(SCHEMA_NAME)}`),

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ModalDialog } from '../../../components/ModalDialog';
 import { useCollectionTree } from '../hooks/useCollections';
 import { searchItems, type SearchItem } from '../tree-utils';
+import { MethodBadge } from '../../../components/MethodBadge';
 
 const KIND_LABEL: Record<SearchItem['kind'], string> = {
   collection: 'Collection',
@@ -96,7 +97,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 }`}
               >
                 {item.method ? (
-                  <span className="method-badge">{item.method}</span>
+                  <MethodBadge method={item.method} />
                 ) : (
                   <span className="min-w-[3.25rem] text-xs text-fg-muted">
                     {KIND_LABEL[item.kind]}

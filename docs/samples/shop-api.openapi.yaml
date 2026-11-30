@@ -1,0 +1,350 @@
+openapi: 3.1.0
+info:
+  title: Shop API
+  version: 1.2.0
+  summary: A small sample API for trying the documentation viewer.
+  description: |
+    A fake online shop. Import this file in Documentation to try the reference viewer.
+    Every HTTP method appears at least once so the method colours can be checked.
+  contact:
+    name: Sample Team
+    url: https://example.com/support
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: https://api.example.com/v1
+    description: Production
+  - url: https://staging.example.com/v1
+    description: Staging
+tags:
+  - name: Products
+    description: Browse and manage the catalogue.
+  - name: Orders
+    description: Place and track orders.
+  - name: Auth
+    description: Sign in and sessions.
+security:
+  - bearerAuth: []
+paths:
+  /products:
+    get:
+      tags: [Products]
+      operationId: listProducts
+      summary: List products
+      description: Returns a page of products. Use the filters to narrow the list.
+      parameters:
+        - name: limit
+          in: query
+          description: How many products to return.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: category
+          in: query
+          schema:
+            type: string
+            enum: [books, games, toys]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        '200':
+          description: A page of products.
+          headers:
+            X-Total-Count:
+              description: How many products exist in total.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+              example:
+                data:
+                  - id: 1
+                    name: Product One
+                    price: 99.99
+                    inStock: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Products]
+      operationId: createProduct
+      summary: Create a product
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewProduct'
+            examples:
+              book:
+                summary: A book
+                value:
+                  name: Moby-Dick
+                  price: 12.5
+                  category: books
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '422':
+          description: The product is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    head:
+      tags: [Products]
+      operationId: headProducts
+      summary: Check the catalogue
+      description: Same as the list, without a body. Reads the X-Total-Count header.
+      responses:
+        '200':
+          description: The catalogue exists.
+    options:
+      tags: [Products]
+      operationId: optionsProducts
+      summary: Allowed methods
+      responses:
+        '204':
+          description: The methods this path accepts.
+  /products/{productId}:
+    parameters:
+      - name: productId
+        in: path
+        required: true
+        description: The product's id.
+        schema:
+          type: integer
+    get:
+      tags: [Products]
+      operationId: getProduct
+      summary: Get one product
+      responses:
+        '200':
+          description: The product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Products]
+      operationId: replaceProduct
+      summary: Replace a product
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewProduct'
+      responses:
+        '200':
+          description: The updated product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+    patch:
+      tags: [Products]
+      operationId: updateProduct
+      summary: Change part of a product
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                price:
+                  type: number
+                inStock:
+                  type: boolean
+      responses:
+        '200':
+          description: The updated product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+    delete:
+      tags: [Products]
+      operationId: deleteProduct
+      summary: Delete a product
+      deprecated: true
+      description: Deprecated. Archive the product instead.
+      responses:
+        '204':
+          description: Deleted.
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /orders:
+    post:
+      tags: [Orders]
+      operationId: placeOrder
+      summary: Place an order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Order'
+      responses:
+        '201':
+          description: The order was placed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Sign in
+      description: Returns a token to use as a bearer token.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+                  minLength: 10
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  expiresIn:
+                    type: integer
+                    description: Seconds until the token expires.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Send the token from the login call.
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  responses:
+    Unauthorized:
+      description: The token is missing or not valid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Nothing exists with that id.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Product:
+      allOf:
+        - $ref: '#/components/schemas/NewProduct'
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: integer
+              readOnly: true
+            inStock:
+              type: boolean
+    NewProduct:
+      type: object
+      required: [name, price]
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          examples: [Moby-Dick]
+        price:
+          type: number
+          minimum: 0
+          description: Price in the shop's currency.
+        category:
+          type: string
+          enum: [books, games, toys]
+        tags:
+          type: array
+          items:
+            type: string
+        note:
+          type: [string, 'null']
+          description: An optional note, or null.
+    Order:
+      type: object
+      required: [items]
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        status:
+          type: string
+          enum: [pending, paid, shipped]
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [productId, quantity]
+            properties:
+              productId:
+                type: integer
+              quantity:
+                type: integer
+                minimum: 1
+        shipping:
+          $ref: '#/components/schemas/Address'
+    Address:
+      type: object
+      properties:
+        street:
+          type: string
+        city:
+          type: string
+        # A schema that refers to itself, to check that a cycle is shown as a link.
+        parent:
+          $ref: '#/components/schemas/Address'
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string

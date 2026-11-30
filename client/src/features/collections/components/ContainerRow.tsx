@@ -64,7 +64,7 @@ export function ContainerRow({
           aria-expanded={expanded}
           aria-label={`${expanded ? 'Collapse' : 'Expand'} ${name}`}
           disabled={forceExpanded}
-          className="w-5 shrink-0 rounded text-xs text-fg-muted hover:bg-surface-muted hover:text-fg disabled:cursor-default disabled:hover:bg-transparent"
+          className="w-5 shrink-0 rounded text-xs text-fg-muted hover:bg-brand-50 hover:text-brand-700 disabled:cursor-default disabled:hover:bg-transparent"
         >
           {expanded ? '▾' : '▸'}
         </button>
@@ -77,7 +77,7 @@ export function ContainerRow({
             } ${
               isActive
                 ? 'bg-brand-50 text-brand-700'
-                : 'text-neutral-800 hover:bg-surface-muted hover:text-fg'
+                : 'font-medium text-neutral-800 hover:bg-brand-50/70 hover:text-brand-700'
             }`
           }
         >
@@ -86,7 +86,7 @@ export function ContainerRow({
         <Menu
           label={`Actions for ${name}`}
           trigger={<span aria-hidden>⋯</span>}
-          triggerClassName="btn btn-ghost btn-sm px-1.5 opacity-70 hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
+          triggerClassName="btn btn-ghost btn-sm px-1.5 opacity-0 hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
         >
           <MenuLink to={newRequestHref}>New request</MenuLink>
           <MenuItem onSelect={() => setMode('new-folder')}>New folder</MenuItem>

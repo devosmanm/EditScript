@@ -12,6 +12,7 @@ import {
   useRevision,
 } from '../hooks/useDocumentation';
 import type { Project } from '../types';
+import { MethodBadge } from '../../../components/MethodBadge';
 
 const Main = ({ children }: { children: React.ReactNode }) => (
   <main className="flex-1 space-y-4 p-6 lg:p-8">{children}</main>
@@ -352,7 +353,7 @@ function ProjectView({ project }: { project: Project }) {
                     key={`${endpoint.method}:${endpoint.path}:${index}`}
                     className="flex flex-wrap items-baseline gap-x-3 py-1.5"
                   >
-                    <span className="method-badge">{endpoint.method}</span>
+                    <MethodBadge method={endpoint.method} />
                     <code className="break-all">{endpoint.path}</code>
                     {endpoint.deprecated && (
                       <span className="rounded bg-warning-soft px-1.5 text-xs text-warning">

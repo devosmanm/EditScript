@@ -41,7 +41,7 @@ export function RequestRowMenu({ request }: { request: RequestSummary }) {
       <Menu
         label={`Actions for ${request.name}`}
         trigger={<span aria-hidden>⋯</span>}
-        triggerClassName="btn btn-ghost btn-sm px-1.5 opacity-70 hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
+        triggerClassName="btn btn-ghost btn-sm px-1.5 opacity-0 hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
       >
         <MenuItem
           onSelect={() =>

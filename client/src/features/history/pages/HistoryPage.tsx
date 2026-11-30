@@ -6,6 +6,7 @@ import { LoadingState } from '../../../components/Skeleton';
 import { formatBytes, formatDuration } from '../../../lib/format';
 import { Outcome } from '../components/Outcome';
 import { useHistory, useHistoryActions } from '../hooks/useHistory';
+import { MethodBadge } from '../../../components/MethodBadge';
 
 type ResultFilter = 'all' | 'response' | 'transport_error';
 
@@ -155,31 +156,47 @@ export function HistoryPage() {
               {shown.map((entry) => {
                 const label = entry.requestName || entry.url;
                 return (
+                  // Wide screens use fixed columns, so the status, time, size and date line up from
+                  // row to row. On narrow screens the parts wrap instead.
                   <li
                     key={entry.id}
-                    className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 text-sm"
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 text-sm md:grid md:grid-cols-[5.5rem_minmax(0,1fr)_15rem_4.5rem_4.5rem_10.5rem_auto]"
                   >
-                    <span className="method-badge">{entry.method}</span>
-                    <span className="min-w-48 flex-1">
+                    <MethodBadge method={entry.method} />
+                    {/* A long name or address is cut with "…" (the full text is the tooltip). */}
+                    <span className="min-w-48 flex-1 md:min-w-0">
                       {entry.savedRequestId ? (
-                        <Link to={`/requests/${entry.savedRequestId}`} className="link font-medium">
+                        <Link
+                          to={`/requests/${entry.savedRequestId}`}
+                          title={label}
+                          className="link block truncate font-medium"
+                        >
                           {label}
                         </Link>
                       ) : (
-                        <span className="font-medium">{label}</span>
+                        <span title={label} className="block truncate font-medium">
+                          {label}
+                        </span>
                       )}
                       {entry.requestName && (
-                        <span className="block break-all font-mono text-xs text-fg-secondary">
+                        <span
+                          title={entry.url}
+                          className="block truncate font-mono text-xs text-fg-secondary"
+                        >
                           {entry.url}
                         </span>
                       )}
                     </span>
-                    <Outcome entry={entry} />
-                    <span className="text-fg-secondary">{formatDuration(entry.durationMs)}</span>
-                    <span className="text-fg-secondary">
+                    <span className="md:min-w-0">
+                      <Outcome entry={entry} />
+                    </span>
+                    <span className="text-fg-secondary md:text-right md:tabular-nums">
+                      {formatDuration(entry.durationMs)}
+                    </span>
+                    <span className="text-fg-secondary md:text-right md:tabular-nums">
                       {entry.responseBytes !== null ? formatBytes(entry.responseBytes) : '–'}
                     </span>
-                    <time dateTime={entry.createdAt} className="text-fg-secondary">
+                    <time dateTime={entry.createdAt} className="text-fg-secondary md:tabular-nums">
                       {new Date(entry.createdAt).toLocaleString()}
                     </time>
                     <button

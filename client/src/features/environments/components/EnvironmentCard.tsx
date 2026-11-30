@@ -1,10 +1,11 @@
-import { Link } from 'react-router-dom';
 import type { ActiveEnvironment } from '../hooks/useEnvironments';
 
 /**
- * A side summary of the active environment for the request being edited: which environment it is
- * and whether each {{variable}} the request uses is defined. Secret values are never
- * available here (the server only sends a mask), and are marked with a lock and the word "Secret".
+ * A side panel for the request being edited: which {{variables}} it uses and whether the selected
+ * environment defines each one. It does not repeat what the request bar already shows (the
+ * environment's name, the selector, the "Manage" link) and it is not shown at all when the request
+ * uses no variables. Secret values are never available here (the server only sends a mask); a
+ * secret is marked with a lock and the word "Secret".
  */
 export function EnvironmentCard({
   active,
@@ -14,72 +15,61 @@ export function EnvironmentCard({
   /** The {{names}} the request uses. */
   usedNames: string[];
 }) {
+  if (usedNames.length === 0) return null;
+
   const environment = active.current;
   const variables = new Map(environment?.variables.map((variable) => [variable.key, variable]));
+  const loading = active.id !== null && !environment;
+  const defined = usedNames.filter((name) => variables.has(name)).length;
 
   return (
-    <aside aria-label="Active environment" className="card space-y-3 p-4 text-sm">
-      <h2 className="text-base font-semibold">Active environment</h2>
+    <aside aria-label="Request variables" className="card space-y-3 p-4 text-sm">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold">Variables in this request</h2>
+        {environment && (
+          <span className="text-xs text-fg-muted">
+            {defined} of {usedNames.length} defined
+          </span>
+        )}
+      </div>
 
-      {active.id === null ? (
-        <p className="text-fg-secondary">
-          No environment selected. Variables such as <code>{'{{baseUrl}}'}</code> stay unresolved
-          until you choose one.
-        </p>
-      ) : !environment ? (
-        <p role="status" className="text-fg-secondary">
+      {loading && (
+        <p role="status" className="text-xs text-fg-secondary">
           Loading environment…
         </p>
-      ) : (
-        <>
-          <p>
-            <span className="font-medium">{environment.name}</span>
-            <span className="text-fg-muted">
-              {' '}
-              · {environment.variables.length}{' '}
-              {environment.variables.length === 1 ? 'variable' : 'variables'}
-            </span>
-          </p>
-
-          {usedNames.length > 0 && (
-            <div>
-              <p className="field-label">Variables this request uses</p>
-              <ul className="mt-1 space-y-1">
-                {usedNames.map((name) => {
-                  const variable = variables.get(name);
-                  return (
-                    <li key={name} className="flex flex-wrap items-center gap-2 text-xs">
-                      <code>{`{{${name}}}`}</code>
-                      {variable ? (
-                        <>
-                          <span className="text-success">
-                            <span aria-hidden>✓ </span>Defined
-                          </span>
-                          {variable.isSecret && (
-                            <span className="text-fg-secondary">
-                              <span aria-hidden>🔒 </span>Secret
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-warning">
-                          <span aria-hidden>⚠ </span>Not defined
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-        </>
       )}
 
-      <p>
-        <Link to="/environments" className="link font-medium">
-          Manage environments
-        </Link>
-      </p>
+      <ul className="space-y-1.5">
+        {usedNames.map((name) => {
+          const variable = variables.get(name);
+          return (
+            <li
+              key={name}
+              className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs"
+            >
+              <code className="break-all">{`{{${name}}}`}</code>
+              {environment ? (
+                variable ? (
+                  <span className="text-success">
+                    <span aria-hidden>✓ </span>Defined
+                    {variable.isSecret && (
+                      <span className="ml-1.5 text-fg-secondary">
+                        <span aria-hidden>🔒 </span>Secret
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  <span className="text-warning">
+                    <span aria-hidden>⚠ </span>Not defined
+                  </span>
+                )
+              ) : (
+                !loading && <span className="text-fg-muted">Unresolved</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </aside>
   );
 }

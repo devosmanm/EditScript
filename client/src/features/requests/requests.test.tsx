@@ -138,7 +138,7 @@ describe('request editor: create, reopen, edit', () => {
     renderApp('/requests/r1');
     const env = (await screen.findByLabelText('Environment')) as HTMLSelectElement;
     expect(env.value).toBe('');
-    expect(within(env).getByRole('option', { name: 'No environment' })).toBeTruthy();
+    expect(within(env).getByRole('option', { name: 'Set environment' })).toBeTruthy();
   });
 });
 
@@ -171,7 +171,13 @@ describe('request editor: params and headers', () => {
     openTab(/Headers/);
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove header 1' }));
-    expect(screen.getByText('No headers yet.')).toBeTruthy();
+    // With none left, one empty row is still shown to type in. It cannot be removed, and it is
+    // not saved: the request is sent with no headers.
+    expect((screen.getByLabelText('Header name 1') as HTMLInputElement).value).toBe('');
+    expect(screen.getByRole('button', { name: 'Remove header 1' })).toHaveProperty(
+      'disabled',
+      true,
+    );
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(patchBody(calls)).toBeDefined());

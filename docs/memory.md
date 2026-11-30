@@ -140,15 +140,16 @@ See `rules.md` for the detailed enforceable conventions and `architecture.md` fo
 
 # 10. Immediate next step
 
-The next step is to review and confirm the requirements and proposed architecture decisions, then start Phase 0:
+**Where the project is (2026-11-30):** backend Phases 0 to 8 and the front end for them are built, tested and pushed, including the own OpenAPI viewer (ADR-007) and a Playwright browser-test workspace in `e2e/`. A UI refinement round followed (`tasks.md` section 28). Read `tasks.md` sections 19 to 28 for real progress; the checklists above them are historical.
 
-1. Create the Git repository.
-2. Create `client/`, `server/` and `docs/`.
-3. Initialize React/Vite/TypeScript and Express/TypeScript.
-4. Add linting, formatting, tests, validated config, centralized logger and error middleware.
-5. Verify both applications run locally before adding database or product features.
+**Open, in order:**
 
-See `tasks.md` for the current task order and definition of done.
+1. Look at GitHub Actions (the repo is private, `gh` is not signed in): no CI result has ever been seen. Browser tests are not in CI.
+2. Deployment checklist: execution stays **off in production** until `docs/threat-model-execution.md` section 7 passes; document key management and rotation.
+3. Features not built: visual endpoint editor (FR-08), password reset, email verification, account deletion. A second workspace needs a server endpoint and approval.
+4. Owner decisions pending: `design.md` sections 25 (Proposed) and 26 (gaps needing backend approval).
+
+**Working rules that still apply:** no Claude co-author line on commits; keep the git identity; hosted PostgreSQL for dev and tests only with unique per-run ids, never wipe data; do not run the full server suite often (about 14 minutes); ask before commit or push; browser tests tag their accounts with a run id and remove them (`e2e/README.md`).
 
 # 11. Memory maintenance rules
 
@@ -164,7 +165,7 @@ Do not copy every chat message here. Keep detailed requirements in PRD, implemen
 
 ## Current state — 2026-11-27 (supersedes sections 3 and 10 where they differ)
 
-- **UI alignment plan (`tasks.md` section 23) implemented and tested, UNCOMMITTED, no real-browser check.** Approved design = `docs/design.md` sections 19–27 (`UIdesign.md` has a superseded banner). Built: server-side redaction of sensitive response headers inside `execute()` (`execution/response-headers.ts`; Set-Cookie keeps name and attributes; header assertions can no longer compare credential values), Move and Move up/down (existing PATCH endpoints, one PATCH per changed sibling), Auth tab as a helper over header and parameter rows (no `auth` field), request tabs (`client/src/features/requests/tabs/`: max 8, all tabs stay mounted, per-tab ids via `IdScope`, browser storage holds ONLY open request ids and the active id, `serializeTabs` is the only writer). Rules: Cookies tab Proposed; no drag and drop; no folder moves across collections; never persist unsaved credentials or responses. Lessons: closing or saving the tab that is showing changes the tab list and the address in two renders, so `settling`/`closingDraft` guards stop a duplicate tab from opening; schema validation errors return 400 (business rules 422); the test helper `renderApp` clears `devapi.openTabs.*` per render. Open: browser check, owner decisions in `design.md` section 25/26, Documentation screens, assertion editor UI. Another session's server work (documentation, assertions) shares the working tree: do not commit it with the UI files.
+- **UI alignment plan (`tasks.md` section 23) implemented and tested, UNCOMMITTED, no real-browser check.** Approved design = `docs/design.md` sections 19–27 (`UIdesign.md` has a superseded banner). Built: server-side redaction of sensitive response headers inside `execute()` (`execution/response-headers.ts`; Set-Cookie keeps name and attributes; header assertions can no longer compare credential values), Move and Move up/down (existing PATCH endpoints, one PATCH per changed sibling), Auth tab as a helper over header and parameter rows (no `auth` field), request tabs (`client/src/features/requests/tabs/`: max 8, all tabs stay mounted, per-tab ids via `IdScope`, browser storage holds ONLY open request ids and the active id, `serializeTabs` is the only writer). Rules: Cookies tab approved 2026-11-28 (names and attributes only); no drag and drop; no folder moves across collections; never persist unsaved credentials or responses. Lessons: closing or saving the tab that is showing changes the tab list and the address in two renders, so `settling`/`closingDraft` guards stop a duplicate tab from opening; schema validation errors return 400 (business rules 422); the test helper `renderApp` clears `devapi.openTabs.*` per render. Open: browser check, owner decisions in `design.md` section 25/26, Documentation screens, assertion editor UI. Another session's server work (documentation, assertions) shares the working tree: do not commit it with the UI files.
 - **UI restyle (2026-11-27):** the client uses the `docs/UIdesign.md` section 19 indigo palette. Tokens are in `client/src/styles/index.css` (`@theme`: `brand-*`, `neutral-*`, `fg*`, `line*`, `surface*`, semantic status colors). Shared classes there: `btn btn-primary|secondary|danger|danger-outline|ghost`, `btn-sm`, `input`, `input-sm`, `input-mono`, `field-label`, `field-hint`, `card`, `notice notice-danger|warning|info`, `link`, `method-badge`. Use these, not raw colors. Inter / JetBrains Mono are named with system fallbacks only (no font package installed). Not yet done: real-browser visual check, dark theme. The response viewer and History page exist (Phase 5).
 - **Reference viewer (own React, ADR-007 accepted 2026-11-28) built and tested, UNCOMMITTED** (`tasks.md` section 27, `architecture.md` 11.5): `client/src/features/documentation/viewer/`. Text only, no Try It, no fetch from the viewer (a source-guard test enforces it), reads the revision via the export endpoint. The user said: do not commit or push without approval. Another session is adding `e2e/` (Playwright) and touched `package.json`, `client/vite.config.ts`, `.gitignore`: not mine, do not stage with the viewer.
 - **Front end for the finished backend** (`tasks.md` section 26): Documentation screens routed and linked; Tests tab (assertion editor + run + results) on saved requests in `client/src/features/assertions`. The structured Auth field and Scalar need the user's decision. Client suite: 313 tests.

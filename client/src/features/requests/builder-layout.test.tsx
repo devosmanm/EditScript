@@ -163,7 +163,7 @@ describe('Params and Headers rows', () => {
       body: { type: 'none' },
     });
     await screen.findByLabelText('Name');
-    for (const title of ['On', 'Name', 'Value', 'Actions']) {
+    for (const title of ['Use', 'Name', 'Value']) {
       expect(screen.getAllByText(title, { selector: 'span' }).length).toBeGreaterThan(0);
     }
 
@@ -259,10 +259,13 @@ describe('environment side card', () => {
 
   afterEach(() => window.localStorage.removeItem('devapi.activeEnvironment.w1'));
 
-  it('shows the environment and which variables are defined, secret or missing', async () => {
+  it('shows which variables the request uses are defined, secret or missing', async () => {
     openWithEnvironment(true);
-    const card = await screen.findByRole('complementary', { name: 'Active environment' });
-    expect(await within(card).findByText('Development')).toBeTruthy();
+    const card = await screen.findByRole('complementary', { name: 'Request variables' });
+    expect(await within(card).findByText('2 of 3 defined')).toBeTruthy();
+    // The environment's name and the Manage link are on the request bar, not repeated here.
+    expect(within(card).queryByText('Development')).toBeNull();
+    expect(within(card).queryByRole('link')).toBeNull();
     // No Base URL row: variable values are not shown on the card at all.
     expect(within(card).queryByText('Base URL')).toBeNull();
     expect(card.textContent).not.toContain('api.dev.example.test');
@@ -275,15 +278,96 @@ describe('environment side card', () => {
     expect(within(item('missing')).getByText(/Not defined/)).toBeTruthy();
     // A secret's value is never available to show: only a mask exists in the browser.
     expect(card.textContent).not.toMatch(/Bearer/);
-    expect(
-      within(card).getByRole('link', { name: 'Manage environments' }).getAttribute('href'),
-    ).toBe('/environments');
+    // The selector and Manage stay next to the URL.
+    const bar = screen.getByRole('region', { name: 'Request bar' });
+    expect(within(bar).getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe(
+      '/environments',
+    );
   });
 
-  it('says that variables stay unresolved when no environment is chosen', async () => {
+  it('lists the variables as unresolved when no environment is chosen', async () => {
     openWithEnvironment(false);
-    const card = await screen.findByRole('complementary', { name: 'Active environment' });
-    expect(within(card).getByText(/No environment selected/)).toBeTruthy();
+    const card = await screen.findByRole('complementary', { name: 'Request variables' });
+    expect(within(card).getAllByText('Unresolved')).toHaveLength(3);
     expect(within(card).queryByText('Base URL')).toBeNull();
+  });
+
+  it('shows no variables panel at all when the request uses none', async () => {
+    open({ ...saved, urlTemplate: 'https://example.test/users' });
+    await screen.findByLabelText('Name');
+    expect(screen.queryByRole('complementary', { name: 'Request variables' })).toBeNull();
+    expect(screen.queryByText(/No environment selected/)).toBeNull();
+  });
+});
+
+describe('empty rows', () => {
+  const withNone = (config: SavedRequest['config']) => open({ ...saved, config });
+  const none = { queryParams: [], headers: [], body: { type: 'none' } } as SavedRequest['config'];
+
+  it('shows one empty row on Params and Headers when there are none, and it is not an unsaved change', async () => {
+    withNone(none);
+    await screen.findByLabelText('Name');
+    expect((screen.getByLabelText('Parameter name 1') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Parameter value 1') as HTMLInputElement).value).toBe('');
+    fireEvent.click(screen.getByRole('tab', { name: /Headers/ }));
+    expect((screen.getByLabelText('Header name 1') as HTMLInputElement).value).toBe('');
+    // Nothing was typed, so nothing is unsaved.
+    expect(screen.queryByText(/Unsaved changes/)).toBeNull();
+  });
+
+  it('does not count empty or switched-off rows in the tab counts', async () => {
+    withNone({
+      queryParams: [
+        { key: 'page', value: '1', enabled: true },
+        { key: 'debug', value: 'true', enabled: false },
+        { key: '', value: '', enabled: true },
+      ],
+      headers: [{ key: '', value: '', enabled: true }],
+      body: { type: 'none' },
+    });
+    await screen.findByLabelText('Name');
+    expect(screen.getByRole('tab', { name: 'Params(1)' })).toBeTruthy();
+    // A list of only an empty row has no count at all.
+    expect(screen.getByRole('tab', { name: 'Headers' })).toBeTruthy();
+  });
+
+  it('says what an empty list is for', async () => {
+    withNone(none);
+    await screen.findByLabelText('Name');
+    expect(screen.getByText(/added to the URL as \?name=value/)).toBeTruthy();
+  });
+
+  it('typing in the empty row makes it a real row, without losing focus', async () => {
+    withNone(none);
+    await screen.findByLabelText('Name');
+    const name = screen.getByLabelText('Parameter name 1') as HTMLInputElement;
+    name.focus();
+    fireEvent.change(name, { target: { value: 'page' } });
+    const again = screen.getByLabelText('Parameter name 1') as HTMLInputElement;
+    // The same input stays in place, so typing carries on uninterrupted.
+    expect(again).toBe(name);
+    expect(again.value).toBe('page');
+    expect(screen.getByText(/Unsaved changes/)).toBeTruthy();
+    expect(screen.queryByLabelText('Parameter name 2')).toBeNull();
+  });
+
+  it('"Add" goes to the empty row instead of adding a second blank one, then adds when there are rows', async () => {
+    withNone(none);
+    await screen.findByLabelText('Name');
+    fireEvent.click(screen.getByRole('button', { name: 'Add parameter' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Parameter name 1'));
+    expect(screen.queryByLabelText('Parameter name 2')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Parameter name 1'), { target: { value: 'a' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add parameter' }));
+    expect(screen.getByLabelText('Parameter name 2')).toBeTruthy();
+  });
+
+  it('shows an empty row for form fields too', async () => {
+    withNone(none);
+    await screen.findByLabelText('Name');
+    fireEvent.click(screen.getByRole('tab', { name: /Body/ }));
+    fireEvent.click(screen.getByLabelText('Form (URL-encoded)'));
+    expect((screen.getByLabelText('Field name 1') as HTMLInputElement).value).toBe('');
   });
 });

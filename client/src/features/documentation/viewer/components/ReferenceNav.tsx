@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { searchNames, searchOperations } from '../model/search';
 import type { OperationSummary, SpecView } from '../model/view-types';
+import { MethodBadge } from '../../../../components/MethodBadge';
 
 export type Selection =
   | { kind: 'overview' }
@@ -16,6 +17,30 @@ type Props = {
   onSelect: (selection: Selection) => void;
 };
 
+/** A path that may break only after a "/", so it never splits in the middle of a name. */
+function BreakablePath({ path }: { path: string }) {
+  return (
+    <>
+      {path.split('/').map((part, index) => (
+        <Fragment key={index}>
+          {index > 0 && (
+            <>
+              /<wbr />
+            </>
+          )}
+          {part}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+// Hover and keyboard focus look alike, and the open item has a bar on its left edge.
+const ITEM =
+  'w-full rounded border-l-2 px-2 py-1.5 text-left text-sm transition-colors hover:bg-brand-50/70 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600';
+const ITEM_ON = 'border-brand-600 bg-brand-50 font-medium text-brand-800';
+const ITEM_OFF = 'border-transparent';
+
 function OperationButton({
   operation,
   selected,
@@ -30,15 +55,19 @@ function OperationButton({
       type="button"
       onClick={onSelect}
       aria-current={selected ? 'page' : undefined}
-      className={`flex w-full items-baseline gap-2 rounded px-2 py-1 text-left text-sm hover:bg-surface-muted ${
-        selected ? 'bg-brand-50 font-medium text-brand-800' : ''
-      } ${operation.deprecated ? 'opacity-70' : ''}`}
+      className={`flex items-baseline gap-2 ${ITEM} ${selected ? ITEM_ON : ITEM_OFF} ${
+        operation.deprecated ? 'opacity-70' : ''
+      }`}
     >
-      <span className="method-badge shrink-0">{operation.method}</span>
+      <MethodBadge method={operation.method} className="w-[4.25rem] shrink-0" />
       <span className="min-w-0">
-        <span className="block break-all font-mono text-xs">{operation.path}</span>
+        <span className="block break-words font-mono text-[0.8125rem]">
+          <BreakablePath path={operation.path} />
+        </span>
         {operation.summary && (
-          <span className="block truncate text-xs text-fg-secondary">{operation.summary}</span>
+          <span className="block truncate text-xs font-normal text-fg-muted">
+            {operation.summary}
+          </span>
         )}
       </span>
     </button>
@@ -126,7 +155,7 @@ export function ReferenceNav({ spec, selection, query, onQuery, onSelect }: Prop
                       aria-current={
                         selection.kind === 'schema' && selection.name === name ? 'page' : undefined
                       }
-                      className="w-full rounded px-2 py-1 text-left font-mono text-xs hover:bg-surface-muted"
+                      className={`${ITEM} ${ITEM_OFF} font-mono text-[0.8125rem]`}
                     >
                       {name}
                     </button>
@@ -144,7 +173,7 @@ export function ReferenceNav({ spec, selection, query, onQuery, onSelect }: Prop
                 type="button"
                 onClick={() => onSelect({ kind: 'overview' })}
                 aria-current={selection.kind === 'overview' ? 'page' : undefined}
-                className={`w-full rounded px-2 py-1 text-left text-sm hover:bg-surface-muted ${selection.kind === 'overview' ? 'bg-brand-50 font-medium text-brand-800' : ''}`}
+                className={`${ITEM} ${selection.kind === 'overview' ? ITEM_ON : ITEM_OFF}`}
               >
                 Overview
               </button>
@@ -154,7 +183,7 @@ export function ReferenceNav({ spec, selection, query, onQuery, onSelect }: Prop
                 type="button"
                 onClick={() => onSelect({ kind: 'auth' })}
                 aria-current={selection.kind === 'auth' ? 'page' : undefined}
-                className={`w-full rounded px-2 py-1 text-left text-sm hover:bg-surface-muted ${selection.kind === 'auth' ? 'bg-brand-50 font-medium text-brand-800' : ''}`}
+                className={`${ITEM} ${selection.kind === 'auth' ? ITEM_ON : ITEM_OFF}`}
               >
                 Authentication
               </button>
@@ -175,7 +204,7 @@ export function ReferenceNav({ spec, selection, query, onQuery, onSelect }: Prop
                       type="button"
                       aria-expanded={open}
                       onClick={() => toggleTag(tag.name)}
-                      className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-sm font-medium hover:bg-surface-muted"
+                      className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-sm font-semibold hover:bg-brand-50/70 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600"
                     >
                       <span>
                         <span aria-hidden className="mr-1 inline-block w-3 text-xs">
@@ -186,7 +215,7 @@ export function ReferenceNav({ spec, selection, query, onQuery, onSelect }: Prop
                       <span className="text-xs text-fg-secondary">{tag.operationIds.length}</span>
                     </button>
                     {open && (
-                      <ul className="ml-2 mt-0.5 space-y-0.5 border-l border-line pl-1">
+                      <ul className="ml-3 mt-0.5 space-y-0.5 border-l border-line pl-1">
                         {tag.operationIds.map((id) => {
                           const operation = byId.get(id);
                           if (!operation) return null;
@@ -214,7 +243,7 @@ export function ReferenceNav({ spec, selection, query, onQuery, onSelect }: Prop
                 type="button"
                 aria-expanded={schemasOpen}
                 onClick={() => setSchemasOpen((value) => !value)}
-                className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-xs font-semibold uppercase tracking-wide text-fg-muted hover:bg-surface-muted"
+                className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-fg-muted hover:bg-brand-50/70 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600"
               >
                 <span>
                   <span aria-hidden className="mr-1 inline-block w-3">
@@ -236,7 +265,11 @@ export function ReferenceNav({ spec, selection, query, onQuery, onSelect }: Prop
                             ? 'page'
                             : undefined
                         }
-                        className={`w-full rounded px-2 py-1 text-left font-mono text-xs hover:bg-surface-muted ${selection.kind === 'schema' && selection.name === name ? 'bg-brand-50 font-medium text-brand-800' : ''}`}
+                        className={`${ITEM} font-mono text-[0.8125rem] ${
+                          selection.kind === 'schema' && selection.name === name
+                            ? ITEM_ON
+                            : ITEM_OFF
+                        }`}
                       >
                         {name}
                       </button>

@@ -87,6 +87,10 @@ function diff(initial: RequestFormValues, current: RequestFormValues): Partial<R
   return changes;
 }
 
+/** Rows that are really in use: an empty placeholder row, or a switched-off one, is not counted. */
+const countUsed = (rows: { key: string; enabled: boolean }[]) =>
+  rows.filter((row) => row.enabled && row.key.trim() !== '').length;
+
 const countProblems = (issues: Issues, prefix: string) =>
   [...Object.keys(issues.errors), ...Object.keys(issues.warnings)].filter((key) =>
     key.startsWith(prefix),
@@ -263,8 +267,8 @@ export function RequestForm({
   }
 
   const tabs: { id: TabId; label: string; count: number }[] = [
-    { id: 'params', label: 'Params', count: values.config.queryParams.length },
-    { id: 'headers', label: 'Headers', count: values.config.headers.length },
+    { id: 'params', label: 'Params', count: countUsed(values.config.queryParams) },
+    { id: 'headers', label: 'Headers', count: countUsed(values.config.headers) },
     {
       id: 'auth',
       label: 'Auth',
@@ -303,7 +307,7 @@ export function RequestForm({
               placeholder="Request name"
               aria-invalid={Boolean(issues.errors['name'])}
               aria-describedby={issues.errors['name'] ? sid('req-name-error') : undefined}
-              className="input mt-0.5 border-transparent bg-transparent px-2 text-xl font-semibold hover:border-line-strong focus:bg-surface"
+              className="input input-title mt-0.5"
             />
             {issues.errors['name'] && (
               <p id={sid('req-name-error')} className="mt-1 px-2 text-sm text-danger">
@@ -362,11 +366,12 @@ export function RequestForm({
             <select
               id={sid('req-method')}
               value={values.method}
+              data-method={values.method}
               onChange={(e) => set('method', e.target.value as HttpMethod)}
-              className="input input-mono w-auto pr-8 font-semibold text-brand-800"
+              className="input input-mono w-auto pr-8 font-semibold"
             >
               {HTTP_METHODS.map((method) => (
-                <option key={method} value={method}>
+                <option key={method} value={method} data-method={method}>
                   {method}
                 </option>
               ))}
@@ -433,17 +438,16 @@ export function RequestForm({
           <EnvironmentSelector active={environment} />
           {send && (
             <p className="field-hint text-xs">
-              Send runs what is in the editor now, saved or not.
               {mode === 'edit' && dirty
-                ? ' You have unsaved changes: they are what gets sent.'
-                : ''}
+                ? 'Send uses the edits in this tab, saved or not.'
+                : 'Send uses what is in this tab.'}
             </p>
           )}
         </div>
       </section>
 
       <details open={initial.description !== ''} className="text-sm">
-        <summary className="w-fit cursor-pointer rounded-md px-1 text-fg-secondary hover:text-fg">
+        <summary className="w-fit cursor-pointer rounded-md px-1 text-fg-secondary hover:text-brand-700">
           Description
           {values.description !== '' && <span className="ml-1 text-fg-muted">(added)</span>}
         </summary>
@@ -463,7 +467,11 @@ export function RequestForm({
         </div>
       </details>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_17rem] xl:items-start">
+      <div
+        className={`grid gap-4 xl:items-start ${
+          usedNames.length > 0 ? 'xl:grid-cols-[minmax(0,1fr)_17rem]' : ''
+        }`}
+      >
         <div className="card px-4 pb-4 pt-2">
           <div
             role="tablist"
@@ -484,7 +492,7 @@ export function RequestForm({
                 className={`-mb-px rounded-t-md border-b-2 px-3 py-2 text-sm transition-colors ${
                   tab === item.id
                     ? 'border-brand-600 font-medium text-brand-700'
-                    : 'border-transparent text-fg-secondary hover:text-fg'
+                    : 'border-transparent text-fg-secondary hover:text-brand-700'
                 }`}
               >
                 {item.label}
@@ -516,6 +524,7 @@ export function RequestForm({
                 rows={values.config.queryParams}
                 onChange={(queryParams) => setConfig({ queryParams })}
                 issues={issues}
+                emptyHint="Query parameters are added to the URL as ?name=value."
               />
             )}
             {tab === 'headers' && (
@@ -525,6 +534,7 @@ export function RequestForm({
                 rows={values.config.headers}
                 onChange={(headers) => setConfig({ headers })}
                 issues={issues}
+                emptyHint="Headers are sent with the request. Use the Auth tab for credentials."
               />
             )}
             {tab === 'auth' && (

@@ -12,8 +12,8 @@ export function OverviewView({
 }) {
   const { info } = spec;
   return (
-    <div className="space-y-6">
-      <header className="space-y-2">
+    <div className="space-y-10">
+      <header className="space-y-3">
         <h1 className="flex flex-wrap items-baseline gap-3 text-2xl font-semibold">
           {info.title}
           {info.version && (
@@ -25,8 +25,8 @@ export function OverviewView({
         {spec.openapiVersion && (
           <p className="text-xs text-fg-secondary">OpenAPI {spec.openapiVersion}</p>
         )}
-        {info.summary && <p className="text-base">{info.summary}</p>}
-        <SafeText text={info.description} />
+        {info.summary && <p className="text-lg">{info.summary}</p>}
+        <SafeText text={info.description} className="max-w-3xl text-[0.9375rem] leading-relaxed" />
       </header>
 
       {spec.notes.length > 0 && (
@@ -44,8 +44,13 @@ export function OverviewView({
       )}
 
       {spec.servers.length > 0 && (
-        <section aria-label="Servers" className="space-y-1">
-          <h2 className="text-base font-semibold">Servers</h2>
+        <section
+          id="overview-servers"
+          data-toc="Servers"
+          aria-label="Servers"
+          className="scroll-mt-4 space-y-3"
+        >
+          <h2 className="border-b border-line pb-2 text-lg font-semibold">Servers</h2>
           <ul className="text-sm">
             {spec.servers.map((server) => (
               <li key={server.url}>
@@ -58,8 +63,13 @@ export function OverviewView({
       )}
 
       {(info.contact || info.license || info.termsOfService || spec.externalDocs) && (
-        <section aria-label="About" className="space-y-1 text-sm">
-          <h2 className="text-base font-semibold">About</h2>
+        <section
+          id="overview-about"
+          data-toc="About"
+          aria-label="About"
+          className="scroll-mt-4 space-y-2 text-sm"
+        >
+          <h2 className="border-b border-line pb-2 text-lg font-semibold">About</h2>
           {info.contact && (
             <p>
               Contact: {info.contact.name ?? ''}{' '}
@@ -90,14 +100,21 @@ export function OverviewView({
         </section>
       )}
 
-      <section aria-label="Endpoints by tag" className="space-y-2">
-        <h2 className="text-base font-semibold">Endpoints ({spec.operations.length})</h2>
+      <section
+        id="overview-endpoints"
+        data-toc="Endpoints"
+        aria-label="Endpoints by tag"
+        className="scroll-mt-4 space-y-3"
+      >
+        <h2 className="border-b border-line pb-2 text-lg font-semibold">
+          Endpoints ({spec.operations.length})
+        </h2>
         {spec.tags.length === 0 ? (
           <p className="field-hint">This document has no endpoints.</p>
         ) : (
-          <ul className="divide-y divide-line rounded-md border border-line">
+          <ul className="divide-y divide-line border-y border-line">
             {spec.tags.map((tag) => (
-              <li key={tag.name} className="space-y-1 p-3 text-sm">
+              <li key={tag.name} className="space-y-1 py-3 text-sm">
                 <button
                   type="button"
                   className="link font-medium"
@@ -123,18 +140,23 @@ export function OverviewView({
 export function AuthView({ schemes }: { schemes: SecuritySchemeView[] }) {
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Authentication</h1>
+      <h1 className="text-2xl font-semibold">Authentication</h1>
       {schemes.length === 0 ? (
         <p className="field-hint">This document defines no security schemes.</p>
       ) : (
-        <ul className="space-y-3">
-          {schemes.map((scheme) => (
-            <li key={scheme.name} className="space-y-1 rounded-md border border-line p-3 text-sm">
+        <ul className="space-y-6">
+          {schemes.map((scheme, index) => (
+            <li
+              key={scheme.name}
+              id={`auth-${index}`}
+              data-toc={scheme.name}
+              className="scroll-mt-4 space-y-1 border-t border-line pt-4 text-sm"
+            >
               <h2 className="font-mono text-base font-semibold">{scheme.name}</h2>
               <p>{scheme.summary}</p>
               <SafeText text={scheme.description} className="text-fg-secondary" />
               {scheme.details.length > 0 && (
-                <ul className="list-disc pl-5 text-xs text-fg-secondary">
+                <ul className="list-disc pl-5 text-sm text-fg-secondary">
                   {scheme.details.map((detail, index) => (
                     <li key={index} className="break-all">
                       {detail}
@@ -162,7 +184,7 @@ export function SchemaDetail({
 }) {
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">
+      <h1 className="text-2xl font-semibold">
         Schema <code className="font-mono">{name}</code>
       </h1>
       <SchemaTree schema={schema} onOpenSchema={onOpenSchema} />

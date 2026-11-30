@@ -184,6 +184,12 @@ function prettyJson(text: string, contentType: string | null): string | null {
 type ResponseTab = 'body' | 'headers' | 'cookies';
 type Response = NonNullable<ExecutionResult['response']>;
 
+/**
+ * The Cookies tab was a Proposed extra (docs/design.md section 25). The product owner approved it
+ * on 2026-11-28. Set to false to hide it again; the panel and its tests stay in place.
+ */
+const COOKIES_TAB_APPROVED = true;
+
 const REDACTED = '[REDACTED]';
 
 /**
@@ -272,15 +278,27 @@ function ResponseView({ result, response }: { result: ExecutionResult; response:
   const tabs: { id: ResponseTab; label: string }[] = [
     { id: 'body', label: 'Body' },
     { id: 'headers', label: `Headers (${response.headers.length})` },
-    { id: 'cookies', label: `Cookies (${cookies.length})` },
+    ...(COOKIES_TAB_APPROVED
+      ? [{ id: 'cookies' as const, label: `Cookies (${cookies.length})` }]
+      : []),
   ];
+  const lineCount = shown === '' ? 0 : shown.split('\n').length;
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
         <StatusBadge statusCode={response.statusCode} statusText={response.statusText} />
-        <span className="text-fg-secondary">Time: {formatDuration(result.durationMs)}</span>
-        <span className="text-fg-secondary">Size: {formatBytes(response.sizeBytes)}</span>
+        <span className="rounded-md bg-surface-muted px-2 py-0.5 text-xs text-fg-secondary">
+          Time: {formatDuration(result.durationMs)}
+        </span>
+        <span className="rounded-md bg-surface-muted px-2 py-0.5 text-xs text-fg-secondary">
+          Size: {formatBytes(response.sizeBytes)}
+        </span>
+        {response.bodyTruncated && (
+          <span className="rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning">
+            <span aria-hidden>⚠ </span>Truncated
+          </span>
+        )}
       </div>
 
       {result.redirects.length > 0 && (
@@ -298,12 +316,6 @@ function ResponseView({ result, response }: { result: ExecutionResult; response:
           </ol>
           <p className="mt-1 font-mono text-xs">Final address: {response.finalUrl}</p>
         </details>
-      )}
-
-      {response.bodyTruncated && (
-        <p role="status" className="notice notice-warning">
-          The response was larger than the limit, so only the first part is shown.
-        </p>
       )}
 
       <div
@@ -335,7 +347,7 @@ function ResponseView({ result, response }: { result: ExecutionResult; response:
             className={`-mb-px rounded-t-md border-b-2 px-3 py-2 text-sm transition-colors ${
               tab === item.id
                 ? 'border-brand-600 font-medium text-brand-700'
-                : 'border-transparent text-fg-secondary hover:text-fg'
+                : 'border-transparent text-fg-secondary hover:text-brand-700'
             }`}
           >
             {item.label}
@@ -357,36 +369,51 @@ function ResponseView({ result, response }: { result: ExecutionResult; response:
             <p className="field-hint">The response has no body.</p>
           ) : (
             <>
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                {pretty !== null && (
-                  <span role="group" aria-label="Body format" className="flex gap-1">
-                    <button
-                      type="button"
-                      aria-pressed={!raw}
-                      onClick={() => setRaw(false)}
-                      className="btn btn-secondary btn-sm aria-pressed:border-brand-600"
+              {response.bodyTruncated && (
+                <p role="status" className="notice notice-warning mb-2">
+                  The response was larger than the limit, so only the first part is shown.
+                </p>
+              )}
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {pretty !== null && (
+                    <span
+                      role="group"
+                      aria-label="Body format"
+                      className="inline-flex overflow-hidden rounded-md border border-line-strong"
                     >
-                      Pretty
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={raw}
-                      onClick={() => setRaw(true)}
-                      className="btn btn-secondary btn-sm aria-pressed:border-brand-600"
-                    >
-                      Raw
-                    </button>
+                      <button
+                        type="button"
+                        aria-pressed={!raw}
+                        onClick={() => setRaw(false)}
+                        className="px-3 py-1 text-xs font-medium text-fg-secondary transition-colors hover:bg-brand-50 hover:text-brand-700 aria-pressed:bg-brand-50 aria-pressed:text-brand-700"
+                      >
+                        Pretty
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={raw}
+                        onClick={() => setRaw(true)}
+                        className="border-l border-line-strong px-3 py-1 text-xs font-medium text-fg-secondary transition-colors hover:bg-brand-50 hover:text-brand-700 aria-pressed:bg-brand-50 aria-pressed:text-brand-700"
+                      >
+                        Raw
+                      </button>
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void copy()}
+                    className="btn btn-secondary btn-sm"
+                  >
+                    Copy
+                  </button>
+                  <span role="status" className="text-xs text-fg-secondary">
+                    {copied === 'done' ? 'Copied' : copied === 'failed' ? 'Could not copy' : ''}
                   </span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void copy()}
-                  className="btn btn-secondary btn-sm"
-                >
-                  Copy
-                </button>
-                <span role="status" className="text-sm text-fg-secondary">
-                  {copied === 'done' ? 'Copied' : copied === 'failed' ? 'Could not copy' : ''}
+                </div>
+                <span className="text-xs text-fg-muted">
+                  {looksJson ? 'JSON' : 'Text'} · {lineCount.toLocaleString()}{' '}
+                  {lineCount === 1 ? 'line' : 'lines'}
                 </span>
               </div>
               <CodeView

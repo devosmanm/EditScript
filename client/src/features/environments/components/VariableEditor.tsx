@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { SECRET_MASK } from '../../../lib/secret-mask';
 import { MAX_VARIABLES, type Variable } from '../types';
 
@@ -11,20 +12,29 @@ type Props = {
 /** A variable the server already holds as a secret, which the browser only has as the mask. */
 const isStoredSecret = (variable: Variable) => variable.isSecret && variable.value === SECRET_MASK;
 
+const BLANK_VARIABLE: Variable = { key: '', value: '', isSecret: false };
+
 /**
  * Editable variables. A secret is typed into a hidden field and, once saved, is shown only as
  * "Stored securely": it cannot be read back, only replaced or removed.
  */
 export function VariableEditor({ variables, onChange, errors }: Props) {
+  // With no variables yet, one empty row is shown so there is always a field to type in. It exists
+  // on screen only: nothing empty is saved or counted as a change until the user types.
+  const empty = variables.length === 0;
+  const firstName = useRef<HTMLInputElement>(null);
+  const shown = empty ? [BLANK_VARIABLE] : variables;
   const update = (index: number, patch: Partial<Variable>) =>
-    onChange(variables.map((variable, i) => (i === index ? { ...variable, ...patch } : variable)));
+    onChange(
+      empty
+        ? [{ ...BLANK_VARIABLE, ...patch }]
+        : variables.map((variable, i) => (i === index ? { ...variable, ...patch } : variable)),
+    );
 
   return (
     <div>
-      {variables.length === 0 && <p className="field-hint mb-2">No variables yet.</p>}
-
       <ul className="space-y-2">
-        {variables.map((variable, index) => {
+        {shown.map((variable, index) => {
           const keyError = errors[`variables.${index}.key`];
           const valueError = errors[`variables.${index}.value`];
           const stored = isStoredSecret(variable);
@@ -36,6 +46,7 @@ export function VariableEditor({ variables, onChange, errors }: Props) {
                 <input
                   value={variable.key}
                   onChange={(e) => update(index, { key: e.target.value })}
+                  ref={index === 0 ? firstName : undefined}
                   placeholder="Name"
                   aria-label={`Variable name ${number}`}
                   aria-invalid={Boolean(keyError)}
@@ -89,6 +100,7 @@ export function VariableEditor({ variables, onChange, errors }: Props) {
                 <button
                   type="button"
                   onClick={() => onChange(variables.filter((_, i) => i !== index))}
+                  disabled={empty}
                   aria-label={`Remove variable ${number}`}
                   className="btn btn-secondary btn-sm"
                 >
@@ -104,7 +116,10 @@ export function VariableEditor({ variables, onChange, errors }: Props) {
 
       <button
         type="button"
-        onClick={() => onChange([...variables, { key: '', value: '', isSecret: false }])}
+        onClick={() =>
+          // The empty row is already there: take the user to it instead of adding a second blank one.
+          empty ? firstName.current?.focus() : onChange([...variables, BLANK_VARIABLE])
+        }
         disabled={variables.length >= MAX_VARIABLES}
         className="btn btn-secondary btn-sm mt-3"
       >

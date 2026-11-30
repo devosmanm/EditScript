@@ -8,6 +8,8 @@ type MenuProps = {
   trigger: ReactNode;
   align?: 'left' | 'right';
   triggerClassName?: string;
+  /** A tooltip for the button (useful when it shows only an icon). */
+  title?: string;
   children: ReactNode;
 };
 
@@ -23,6 +25,7 @@ export function Menu({
   trigger,
   align = 'right',
   triggerClassName = 'btn btn-ghost btn-sm',
+  title,
   children,
 }: MenuProps) {
   const [open, setOpen] = useState(false);
@@ -81,6 +84,7 @@ export function Menu({
         ref={button}
         type="button"
         aria-label={label}
+        title={title}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}

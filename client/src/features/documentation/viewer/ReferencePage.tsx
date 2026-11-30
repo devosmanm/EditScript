@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../../lib/api-client';
+import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { useProject, useRevisionDocument } from '../hooks/useDocumentation';
+import { OnThisPage, useActiveId, useOutline } from './components/OnThisPage';
 import { OperationView } from './components/OperationView';
 import { AuthView, OverviewView, SchemaDetail } from './components/OverviewViews';
 import { ReferenceNav, type Selection } from './components/ReferenceNav';
@@ -62,6 +64,21 @@ export function ReferencePage() {
     content.current?.focus({ preventScroll: true });
     content.current?.scrollIntoView?.({ block: 'start' });
   }, [selectionKey]);
+
+  // Three columns from 1280px (list, content, "on this page"), two from 1024px, one below that.
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const extraWide = useMediaQuery('(min-width: 1280px)');
+  const [navOpen, setNavOpen] = useState(false);
+  const outline = useOutline(
+    content,
+    `${version ?? ''}|${selectionKey}|${spec ? 'ready' : 'wait'}`,
+  );
+  const activeId = useActiveId(outline.map((item) => item.id));
+  const showOutline = outline.length >= 2;
+  const selectAndClose = (next: Selection) => {
+    select(next);
+    setNavOpen(false);
+  };
 
   if (project.isPending) {
     return (
@@ -157,24 +174,73 @@ export function ReferencePage() {
           This document cannot be displayed: it is not an OpenAPI object.
         </p>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
-          <div className="card max-h-[70vh] overflow-y-auto p-3 lg:sticky lg:top-4">
-            <ReferenceNav
-              spec={spec}
-              selection={selection}
-              query={query}
-              onQuery={setQuery}
-              onSelect={select}
-            />
-          </div>
+        <div className="grid gap-5 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start xl:grid-cols-[15rem_minmax(0,1fr)_11rem]">
+          {wide ? (
+            <div className="card max-h-[calc(100vh-7rem)] overflow-y-auto p-3 lg:sticky lg:top-4">
+              <ReferenceNav
+                spec={spec}
+                selection={selection}
+                query={query}
+                onQuery={setQuery}
+                onSelect={select}
+              />
+            </div>
+          ) : (
+            // On a small screen the list folds away so the content comes first.
+            <div>
+              <button
+                type="button"
+                aria-expanded={navOpen}
+                aria-controls="reference-nav-panel"
+                onClick={() => setNavOpen((value) => !value)}
+                className="btn btn-secondary w-full justify-between"
+              >
+                Browse endpoints and schemas
+                <span aria-hidden>{navOpen ? '▾' : '▸'}</span>
+              </button>
+              {navOpen && (
+                <div
+                  id="reference-nav-panel"
+                  className="card mt-2 max-h-[60vh] overflow-y-auto p-3"
+                >
+                  <ReferenceNav
+                    spec={spec}
+                    selection={selection}
+                    query={query}
+                    onQuery={setQuery}
+                    onSelect={selectAndClose}
+                  />
+                </div>
+              )}
+            </div>
+          )}
           <div
             ref={content}
             tabIndex={-1}
             aria-label="Documentation content"
-            className="card min-w-0 p-5 outline-none"
+            className="card min-w-0 p-5 outline-none sm:p-6 lg:p-8"
           >
-            <Content spec={spec} selection={selection} onSelect={select} />
+            {!extraWide && showOutline && (
+              <details className="mb-6 rounded-md bg-surface-subtle px-3 py-2 text-sm">
+                <summary className="cursor-pointer font-medium">On this page</summary>
+                <div className="mt-2">
+                  <OnThisPage items={outline} activeId={activeId} />
+                </div>
+              </details>
+            )}
+            {/* A readable line length: the text stays in a column even on a wide screen. */}
+            <div className="mx-auto max-w-6xl">
+              <Content spec={spec} selection={selection} onSelect={select} />
+            </div>
           </div>
+          {extraWide && showOutline && (
+            <aside
+              aria-label="Contents"
+              className="sticky top-4 max-h-[calc(100vh-7rem)] overflow-y-auto"
+            >
+              <OnThisPage items={outline} activeId={activeId} />
+            </aside>
+          )}
         </div>
       )}
     </main>

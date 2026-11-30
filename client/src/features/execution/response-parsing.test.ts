@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cookiesFromHeaders, parseSetCookie } from './cookies';
-import { tokenizeJsonLine } from './json-tokens';
+import { tokenizeJsonLine } from '../../lib/json-tokens';
 
 describe('parseSetCookie', () => {
   it('reads the name, value and attributes', () => {

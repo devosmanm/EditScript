@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import type { CollectionNode, FolderNode, RequestSummary } from '../types';
 import { ContainerRow } from './ContainerRow';
+import { MethodBadge } from '../../../components/MethodBadge';
 
 /** Supplied by the app: extra controls (a menu) for one request row. Keeps this feature free of imports from `requests`. */
 export type RequestActions = (request: RequestSummary) => ReactNode;
@@ -23,11 +24,11 @@ function RequestItem({
           `flex min-w-0 flex-1 items-center gap-2 rounded-md border-l-2 px-2 py-1 text-sm transition-colors ${
             isActive
               ? 'border-brand-600 bg-brand-50 font-medium text-brand-700'
-              : 'border-transparent text-neutral-700 hover:bg-surface-muted'
+              : 'border-transparent font-medium text-neutral-700 hover:bg-brand-50/70 hover:text-brand-700'
           }`
         }
       >
-        <span className="method-badge">{request.method}</span>
+        <MethodBadge method={request.method} className="method-badge-subtle" />
         <span className="truncate">{request.name}</span>
       </NavLink>
       {requestActions?.(request)}

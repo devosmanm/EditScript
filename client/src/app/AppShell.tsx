@@ -1,46 +1,75 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  DashboardIcon,
+  DocumentationIcon,
+  EnvironmentsIcon,
+  HistoryIcon,
+  NEW_BUTTON_CLASS,
+  PlusIcon,
+  SettingsIcon,
+  SidebarIcon,
+} from '../components/icons';
 import { Menu, MenuItem, MenuLink } from '../components/Menu';
 import { useSession } from '../features/auth';
-import { CommandPalette, Sidebar } from '../features/collections';
+import { CommandPalette, newRequestHref, Sidebar } from '../features/collections';
 import { RequestRowMenu, RequestTabsHost, RequestTabsProvider } from '../features/requests';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { ConnectionStatus } from './ConnectionStatus';
 import { useGuardedSignOut } from './useGuardedSignOut';
 
-const navClass = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center rounded-md border-l-2 px-2 py-1.5 text-sm transition-colors ${
-    isActive
-      ? 'border-brand-600 bg-brand-50 font-medium text-brand-700'
-      : 'border-transparent text-neutral-700 hover:bg-surface-muted'
-  }`;
+const NAV = [
+  { to: '/', label: 'Dashboard', end: true, Icon: DashboardIcon },
+  { to: '/environments', label: 'Environments', end: false, Icon: EnvironmentsIcon },
+  { to: '/documentation', label: 'Documentation', end: false, Icon: DocumentationIcon },
+  { to: '/history', label: 'History', end: false, Icon: HistoryIcon },
+  { to: '/settings', label: 'Settings', end: false, Icon: SettingsIcon },
+];
 
-function MainNavigation() {
+/**
+ * The main areas, each with its own icon. The open page is coloured (icon, word and a bar on the
+ * left). When `collapsed` only the icons show; the word stays as the link's accessible name and
+ * as a tooltip.
+ */
+function MainNavigation({ collapsed = false }: { collapsed?: boolean }) {
   return (
-    <nav aria-label="Main" className="space-y-0.5">
-      <NavLink to="/" end className={navClass}>
-        Dashboard
-      </NavLink>
-      <NavLink to="/environments" className={navClass}>
-        Environments
-      </NavLink>
-      <NavLink to="/documentation" className={navClass}>
-        Documentation
-      </NavLink>
-      <NavLink to="/history" className={navClass}>
-        History
-      </NavLink>
-      <NavLink to="/settings" className={navClass}>
-        Settings
-      </NavLink>
+    <nav aria-label="Main" className={collapsed ? 'space-y-3' : 'space-y-0.5'}>
+      {NAV.map(({ to, label, end, Icon }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={end}
+          title={collapsed ? label : undefined}
+          className={({ isActive }) =>
+            `group flex items-center gap-2.5 rounded-md border-l-2 py-1.5 text-sm font-medium transition-colors ${
+              collapsed ? 'justify-center px-0' : 'px-2'
+            } ${
+              isActive
+                ? 'border-brand-600 bg-brand-50 text-brand-700'
+                : 'border-transparent text-neutral-700 hover:bg-brand-50/70 hover:text-brand-700'
+            }`
+          }
+        >
+          {({ isActive }) => (
+            <>
+              <Icon
+                className={`size-5 shrink-0 transition-colors ${
+                  isActive ? 'text-brand-600' : 'text-fg-muted group-hover:text-brand-600'
+                }`}
+              />
+              <span className={collapsed ? 'sr-only' : 'truncate'}>{label}</span>
+            </>
+          )}
+        </NavLink>
+      ))}
     </nav>
   );
 }
 
 /**
  * The signed-in frame: a compact top bar (search, account), a collapsible sidebar, the page and a
- * status footer. On wide screens the sidebar sits beside the page and can be hidden; below 1024px
- * it is a drawer over the page.
+ * status footer. On wide screens the sidebar sits beside the page and can be folded to a narrow
+ * strip of icons; below 1024px it is a drawer over the page (closed, it is out of the way).
  */
 export function AppShell() {
   return (
@@ -59,7 +88,12 @@ function AppFrame() {
   const [wideOpen, setWideOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searching, setSearching] = useState(false);
+  const navigate = useNavigate();
+  // The folded strip can start a new collection: it opens the sidebar with the form showing.
+  const [startCreating, setStartCreating] = useState<'collection' | null>(null);
   const open = wide ? wideOpen : drawerOpen;
+  // Folded on a wide screen: a narrow strip of icons stays, instead of the sidebar disappearing.
+  const strip = wide && !wideOpen;
   const email = data?.user.email ?? '';
 
   // Going to another page closes the drawer; Escape closes it too.
@@ -103,7 +137,7 @@ function AppFrame() {
             aria-label={open ? 'Hide sidebar' : 'Show sidebar'}
             className="btn btn-ghost btn-sm px-2"
           >
-            <span aria-hidden>☰</span>
+            <SidebarIcon className="size-5" />
           </button>
           <Link to="/" className="flex items-center gap-2 font-semibold text-brand-950">
             <span
@@ -156,30 +190,63 @@ function AppFrame() {
         <aside
           id="app-sidebar"
           aria-label="Sidebar"
-          hidden={!open}
-          className={`flex w-72 shrink-0 flex-col overflow-hidden border-r border-line bg-surface ${
-            wide ? '' : 'fixed inset-y-0 left-0 top-12 z-30 shadow-md'
-          }`}
+          hidden={!open && !wide}
+          className={`flex shrink-0 flex-col border-r border-line bg-surface ${
+            // The strip lets the New menu open over the page; the open sidebar clips its own list.
+            strip ? 'z-20 w-14 overflow-visible' : 'w-56 overflow-hidden'
+          } ${wide ? 'relative' : 'fixed inset-y-0 left-0 top-12 z-30 shadow-md'}`}
         >
-          <Sidebar
-            title={data?.workspaces[0]?.name ?? 'Workspace'}
-            navigation={<MainNavigation />}
-            requestActions={(request) => <RequestRowMenu request={request} />}
-          />
+          {strip ? (
+            <div className="flex flex-col items-center gap-4 px-2 py-3">
+              <Menu
+                label="New"
+                title="New collection or request"
+                align="left"
+                trigger={<PlusIcon className="size-3.5" />}
+                triggerClassName={NEW_BUTTON_CLASS}
+              >
+                <MenuItem
+                  onSelect={() => {
+                    setStartCreating('collection');
+                    setWideOpen(true);
+                  }}
+                >
+                  New collection
+                </MenuItem>
+                <MenuItem onSelect={() => void navigate(newRequestHref(null))}>
+                  New request
+                </MenuItem>
+              </Menu>
+              <div className="w-full">
+                <MainNavigation collapsed />
+              </div>
+            </div>
+          ) : (
+            <Sidebar
+              title={data?.workspaces[0]?.name ?? 'Workspace'}
+              navigation={<MainNavigation />}
+              requestActions={(request) => <RequestRowMenu request={request} />}
+              startCreating={startCreating}
+              onStartedCreating={() => setStartCreating(null)}
+            />
+          )}
         </aside>
         <div
           id="main-content"
           tabIndex={-1}
-          className="flex min-w-0 flex-1 flex-col overflow-y-auto focus:outline-none"
+          // "relative" keeps screen-reader-only text (position: absolute) inside this scrolling area. Without it
+          // such text is placed against the whole document and makes the page scroll past the footer.
+          className="relative flex min-w-0 flex-1 flex-col overflow-y-auto focus:outline-none"
         >
           <RequestTabsHost />
           <Outlet />
         </div>
       </div>
 
-      <footer className="flex h-8 shrink-0 items-center justify-between gap-3 border-t border-line bg-surface px-3 text-xs">
+      {/* Connection status only (docs/design.md section 25). Shortcuts are shown where they apply:
+          Ctrl+K in the search box, Ctrl+Enter on the Send button. */}
+      <footer className="flex h-8 shrink-0 items-center gap-3 border-t border-line bg-surface px-3 text-xs">
         <ConnectionStatus />
-        <span className="hidden text-fg-muted sm:inline">Ctrl+K search · Ctrl+Enter send</span>
       </footer>
 
       {searching && <CommandPalette onClose={() => setSearching(false)} />}

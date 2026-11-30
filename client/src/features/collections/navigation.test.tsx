@@ -107,26 +107,15 @@ describe('collection and folder pages', () => {
   });
 });
 
-describe('sidebar: New menu, search and drawer', () => {
-  it('searches requests and folders, and offers a way back from no results', async () => {
+describe('sidebar: New menu, icons and drawer', () => {
+  it('has no search box of its own: searching is done from the top bar', async () => {
     withTree();
     renderApp('/');
     const list = await sidebarTree();
     expect(within(list).getByText('List users')).toBeTruthy();
-
-    fireEvent.change(screen.getByLabelText('Search collections and requests'), {
-      target: { value: 'refresh' },
-    });
-    const filtered = await sidebarTree();
-    expect(within(filtered).getByText('Refresh token')).toBeTruthy();
-    expect(within(filtered).queryByText('List users')).toBeNull();
-
-    fireEvent.change(screen.getByLabelText('Search collections and requests'), {
-      target: { value: 'zzz' },
-    });
-    expect(await screen.findByText(/No matches for/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
-    expect(within(await sidebarTree()).getByText('List users')).toBeTruthy();
+    expect(screen.queryByLabelText('Search collections and requests')).toBeNull();
+    // The one search box is in the top bar.
+    expect(screen.getByRole('button', { name: 'Open search' })).toBeTruthy();
   });
 
   it('offers New folder only where there is a place for it', async () => {
@@ -166,14 +155,94 @@ describe('sidebar: New menu, search and drawer', () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it('hides and shows the sidebar', async () => {
+  it('gives each main link its own icon, and marks the open page', async () => {
+    withTree();
+    renderApp('/');
+    await sidebarTree();
+    const main = within(screen.getByRole('navigation', { name: 'Main' }));
+    for (const name of ['Dashboard', 'Environments', 'Documentation', 'History', 'Settings']) {
+      expect(main.getByRole('link', { name }).querySelector('svg')).toBeTruthy();
+    }
+    // The open page is coloured (icon and word), the others are not.
+    const open = main.getByRole('link', { name: 'Dashboard' });
+    expect(open.getAttribute('aria-current')).toBe('page');
+    expect(open.className).toContain('text-brand-700');
+    expect(open.querySelector('svg')?.getAttribute('class')).toContain('text-brand-600');
+    const other = main.getByRole('link', { name: 'History' });
+    expect(other.getAttribute('aria-current')).toBeNull();
+    expect(other.querySelector('svg')?.getAttribute('class')).toContain('text-fg-muted');
+  });
+
+  it('has a + beside the workspace name that opens the New menu, and no big New button', async () => {
+    withTree();
+    renderApp('/');
+    await sidebarTree();
+    const plus = screen.getByRole('button', { name: 'New' });
+    // An icon-only button (no "New" word, no filled button) on the same row as the workspace name.
+    expect(plus.textContent).toBe('');
+    expect(plus.querySelector('svg')).toBeTruthy();
+    expect(plus.className).not.toContain('btn-primary');
+    expect(plus.parentElement?.parentElement?.textContent).toContain('Personal workspace');
+    expect(plus.getAttribute('title')).toBe('New collection, request or folder');
+    fireEvent.click(plus);
+    expect(
+      within(screen.getByRole('menu', { name: 'New' })).getByRole('menuitem', {
+        name: 'New collection',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('starts a new collection from the folded strip by opening the sidebar with the form', async () => {
     withTree();
     renderApp('/');
     await sidebarTree();
     fireEvent.click(screen.getByRole('button', { name: 'Hide sidebar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New' }));
+    const menu = within(screen.getByRole('menu', { name: 'New' }));
+    // The strip has no folder context, so it offers the two things that need none.
+    expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'New collection',
+      'New request',
+    ]);
+    fireEvent.click(menu.getByRole('menuitem', { name: 'New collection' }));
+    // The sidebar is open again, with the name field already showing.
+    expect(await sidebarTree()).toBeTruthy();
+    expect(await screen.findByLabelText(/collection name/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hide sidebar' })).toBeTruthy();
+  });
+
+  it('shows the sidebar toggle as a frame with a divider, not as three lines', async () => {
+    withTree();
+    renderApp('/');
+    await sidebarTree();
+    const toggle = screen.getByRole('button', { name: 'Hide sidebar' });
+    expect(toggle.textContent).toBe('');
+    expect(toggle.querySelector('svg rect')).toBeTruthy();
+  });
+
+  it('folds to a narrow strip of icons and opens again', async () => {
+    withTree();
+    renderApp('/');
+    await sidebarTree();
+    const toggle = screen.getByRole('button', { name: 'Hide sidebar' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(toggle);
+
+    // The collections are gone, but the round + and the icon links stay, named and with a tooltip.
     expect(screen.queryByRole('list', { name: 'Collections' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'New' }).querySelector('svg')).toBeTruthy();
+    const main = within(screen.getByRole('navigation', { name: 'Main' }));
+    const history = main.getByRole('link', { name: 'History' });
+    expect(history.getAttribute('title')).toBe('History');
+    expect(history.querySelector('svg')).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'Sidebar' }).className).toContain('w-14');
+    expect(screen.getByRole('button', { name: 'Show sidebar' }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+
     fireEvent.click(screen.getByRole('button', { name: 'Show sidebar' }));
     expect(await sidebarTree()).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'Sidebar' }).className).toContain('w-56');
   });
 });
 

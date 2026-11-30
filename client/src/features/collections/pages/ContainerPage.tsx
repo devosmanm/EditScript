@@ -8,6 +8,7 @@ import { InlineNameForm } from '../components/InlineNameForm';
 import { useCollectionActions, useCollectionTree } from '../hooks/useCollections';
 import { countRequests, findCollection, findFolder } from '../tree-utils';
 import type { CollectionNode, FolderNode, RequestSummary } from '../types';
+import { MethodBadge } from '../../../components/MethodBadge';
 
 type View = {
   title: string;
@@ -131,7 +132,7 @@ function ContainerPage({ view }: { view: View }) {
                       to={`/requests/${request.id}`}
                       className="flex items-center gap-3 p-3 text-sm hover:bg-surface-subtle"
                     >
-                      <span className="method-badge">{request.method}</span>
+                      <MethodBadge method={request.method} />
                       <span className="truncate font-medium">{request.name}</span>
                     </Link>
                   </li>

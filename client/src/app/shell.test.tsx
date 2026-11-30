@@ -111,11 +111,34 @@ describe('global search (Ctrl+K)', () => {
   });
 });
 
+describe('scrolling', () => {
+  // Screen-reader-only text is position: absolute. If the scrolling area is not positioned, that text
+  // is placed against the whole document and the page scrolls far past the footer (found in Chrome:
+  // 2360px of document in an 860px window). jsdom has no layout, so this guards the rule itself.
+  it('keeps the scrolling content area and the sidebar as the place absolute text sits in', async () => {
+    setup();
+    renderApp('/');
+    await screen.findByRole('list', { name: 'Collections' });
+    expect(document.getElementById('main-content')?.className).toMatch(/\brelative\b/);
+    // On a wide screen the sidebar is in the page flow and is positioned too.
+    expect(document.getElementById('app-sidebar')?.className).toMatch(/\brelative\b/);
+  });
+});
+
 describe('footer connection status', () => {
   it('shows that the API is reachable', async () => {
     setup();
     renderApp('/');
     expect(await screen.findByText('Connected to API')).toBeTruthy();
+  });
+
+  it('holds the connection status and nothing else (docs/design.md section 25)', async () => {
+    setup();
+    renderApp('/');
+    await screen.findByText('Connected to API');
+    const footer = screen.getByRole('contentinfo');
+    expect(footer.textContent).toBe('Connected to API');
+    expect(screen.queryByText(/Ctrl+Enter send/)).toBeNull();
   });
 
   it('says in words when the database is down, and offers a way to check again', async () => {
@@ -161,5 +184,33 @@ describe('account menu and settings', () => {
     await waitFor(() =>
       expect(calls.some((c) => c.method === 'POST' && c.path === '/api/v1/auth/logout')).toBe(true),
     );
+  });
+});
+
+describe('search dialog', () => {
+  it('closes with Escape even when focus is not inside it', async () => {
+    setup();
+    renderApp('/');
+    await screen.findByRole('list', { name: 'Collections' });
+    pressCtrlK();
+    await screen.findByRole('dialog', { name: 'Search' });
+    // Focus has left the dialog (as after clicking its background or a result's text).
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('closes when the area outside it is clicked, but not when the dialog itself is clicked', async () => {
+    setup();
+    renderApp('/');
+    await screen.findByRole('list', { name: 'Collections' });
+    pressCtrlK();
+    const dialog = await screen.findByRole('dialog', { name: 'Search' });
+
+    fireEvent.mouseDown(dialog);
+    expect(screen.getByRole('dialog', { name: 'Search' })).toBeTruthy();
+
+    fireEvent.mouseDown(dialog.parentElement as HTMLElement);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useScopedId } from '../../../components/id-scope';
 import { MAX_ROWS } from '../limits';
 import type { Issues } from '../validation';
@@ -14,6 +15,8 @@ type Props = {
   issues: Issues;
   keyPlaceholder?: string;
   valuePlaceholder?: string;
+  /** One line shown while the list is empty, saying what these rows are for. */
+  emptyHint?: string;
 };
 
 /** The row with its stored credential let go: the user is about to type a new value. */
@@ -35,6 +38,8 @@ function duplicateRow(rows: KeyValueRow[], index: number): KeyValueRow[] {
   ];
 }
 
+const BLANK_ROW: KeyValueRow = { key: '', value: '', enabled: true };
+
 /** Editable rows with an enable checkbox, so a value can be switched off without losing it. */
 export function KeyValueEditor({
   label,
@@ -44,30 +49,39 @@ export function KeyValueEditor({
   issues,
   keyPlaceholder = 'Name',
   valuePlaceholder = 'Value',
+  emptyHint,
 }: Props) {
   const sid = useScopedId();
+  // With no rows yet, one empty row is shown so there is always a field to type in. It exists on
+  // screen only: nothing empty is saved or counted as an unsaved change until the user types.
+  const empty = rows.length === 0;
+  const firstName = useRef<HTMLInputElement>(null);
+  const shown = empty ? [BLANK_ROW] : rows;
   const update = (index: number, patch: Partial<KeyValueRow>) =>
-    onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+    onChange(
+      empty
+        ? [{ ...BLANK_ROW, ...patch }]
+        : rows.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+    );
 
   return (
     <div>
-      {rows.length === 0 && <p className="field-hint mb-2">No {label.toLowerCase()}s yet.</p>}
-
-      {rows.length > 0 && (
+      {empty && emptyHint && <p className="field-hint mb-3 text-xs">{emptyHint}</p>}
+      {shown.length > 0 && (
         // Visual column titles only: every field below already has its own accessible name.
         <div
           aria-hidden
-          className="mb-1 flex items-center gap-2 text-xs font-medium text-fg-secondary"
+          className="mb-1.5 flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wide text-fg-muted"
         >
-          <span className="w-4 shrink-0 text-center">On</span>
-          <span className="w-1/3">Name</span>
-          <span className="flex-1">Value</span>
-          <span className="w-[4.75rem] shrink-0 text-right">Actions</span>
+          <span className="w-4 shrink-0 text-center">Use</span>
+          <span className="w-1/3 px-1">Name</span>
+          <span className="flex-1 px-1">Value</span>
+          <span className="w-[4.75rem] shrink-0" />
         </div>
       )}
 
       <ul className="space-y-2">
-        {rows.map((row, index) => {
+        {shown.map((row, index) => {
           const keyPath = `${basePath}.${index}.key`;
           const valuePath = `${basePath}.${index}.value`;
           const messages = [
@@ -82,78 +96,93 @@ export function KeyValueEditor({
           return (
             <li key={index}>
               <div
-                className={`flex items-center gap-2 transition-opacity ${row.enabled ? '' : 'opacity-60'}`}
+                className={`flex items-center gap-2 rounded-md px-1 py-0.5 transition-colors ${
+                  row.enabled ? '' : 'bg-surface-muted/70'
+                }`}
               >
                 <input
                   type="checkbox"
                   checked={row.enabled}
                   onChange={(e) => update(index, { enabled: e.target.checked })}
                   aria-label={`Enable ${label.toLowerCase()} ${index + 1}`}
+                  title={row.enabled ? 'Sent with the request' : 'Switched off: not sent'}
                   className="size-4 shrink-0 accent-brand-600"
                 />
+                {/* A switched-off row is muted and struck through, and still fully editable. */}
                 <input
                   value={row.key}
                   onChange={(e) => update(index, { key: e.target.value })}
+                  ref={index === 0 ? firstName : undefined}
                   placeholder={keyPlaceholder}
                   aria-label={`${label} name ${index + 1}`}
                   aria-invalid={hasError}
                   aria-describedby={describedBy}
                   spellCheck={false}
-                  className="input input-mono input-sm w-1/3"
+                  className={`input input-mono input-sm w-1/3 ${
+                    row.enabled ? '' : 'text-fg-muted line-through'
+                  }`}
                 />
-                {row.value === SECRET_MASK ? (
-                  // A stored credential: the browser never has the real text. It is kept as it is
-                  // (mask and secretId go back to the server unchanged) unless the user replaces it.
-                  <>
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  {row.value === SECRET_MASK ? (
+                    // A stored credential: the browser never has the real text. It is kept as it is
+                    // (mask and secretId go back to the server unchanged) unless the user replaces it.
+                    <>
+                      <input
+                        type="password"
+                        readOnly
+                        value={SECRET_MASK}
+                        aria-label={`${label} value ${index + 1} (stored securely)`}
+                        className="input input-mono input-sm min-w-0 flex-1"
+                      />
+                      <span className="field-hint shrink-0 text-xs">Stored securely</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChange(rows.map((r, i) => (i === index ? replaced(r) : r)))
+                        }
+                        aria-label={`Replace ${label.toLowerCase()} value ${index + 1}`}
+                        className="btn btn-secondary btn-sm"
+                      >
+                        Replace
+                      </button>
+                    </>
+                  ) : (
                     <input
-                      type="password"
-                      readOnly
-                      value={SECRET_MASK}
-                      aria-label={`${label} value ${index + 1} (stored securely)`}
-                      className="input input-mono input-sm flex-1"
+                      value={row.value}
+                      onChange={(e) => update(index, { value: e.target.value })}
+                      placeholder={valuePlaceholder}
+                      aria-label={`${label} value ${index + 1}`}
+                      aria-invalid={hasError}
+                      aria-describedby={describedBy}
+                      spellCheck={false}
+                      className={`input input-mono input-sm min-w-0 flex-1 ${
+                        row.enabled ? '' : 'text-fg-muted line-through'
+                      }`}
                     />
-                    <span className="field-hint shrink-0 text-xs">Stored securely</span>
-                    <button
-                      type="button"
-                      onClick={() => onChange(rows.map((r, i) => (i === index ? replaced(r) : r)))}
-                      aria-label={`Replace ${label.toLowerCase()} value ${index + 1}`}
-                      className="btn btn-secondary btn-sm"
-                    >
-                      Replace
-                    </button>
-                  </>
-                ) : (
-                  <input
-                    value={row.value}
-                    onChange={(e) => update(index, { value: e.target.value })}
-                    placeholder={valuePlaceholder}
-                    aria-label={`${label} value ${index + 1}`}
-                    aria-invalid={hasError}
-                    aria-describedby={describedBy}
-                    spellCheck={false}
-                    className="input input-mono input-sm flex-1"
-                  />
-                )}
+                  )}
+                </div>
                 <span className="flex w-[4.75rem] shrink-0 justify-end gap-1">
                   <button
                     type="button"
                     onClick={() => onChange(duplicateRow(rows, index))}
-                    disabled={rows.length >= MAX_ROWS || isStored(row)}
+                    disabled={empty || rows.length >= MAX_ROWS || isStored(row)}
                     aria-label={`Duplicate ${label.toLowerCase()} ${index + 1}`}
                     title={
                       isStored(row)
                         ? 'A stored secret cannot be duplicated. Replace it first.'
                         : 'Duplicate this row'
                     }
-                    className="btn btn-secondary btn-sm px-2"
+                    className="btn btn-ghost btn-sm px-2 hover:bg-brand-50 hover:text-brand-700"
                   >
                     <span aria-hidden>⧉</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => onChange(rows.filter((_, i) => i !== index))}
+                    disabled={empty}
                     aria-label={`Remove ${label.toLowerCase()} ${index + 1}`}
-                    className="btn btn-secondary btn-sm px-2"
+                    title="Remove this row"
+                    className="btn btn-ghost btn-sm px-2 hover:bg-danger-soft hover:text-danger"
                   >
                     <span aria-hidden>✕</span>
                   </button>
@@ -176,7 +205,8 @@ export function KeyValueEditor({
 
       <button
         type="button"
-        onClick={() => onChange([...rows, { key: '', value: '', enabled: true }])}
+        // The empty row is already there: take the user to it instead of adding a second blank one.
+        onClick={() => (empty ? firstName.current?.focus() : onChange([...rows, BLANK_ROW]))}
         disabled={rows.length >= MAX_ROWS}
         className="btn btn-secondary btn-sm mt-3"
       >

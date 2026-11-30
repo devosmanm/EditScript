@@ -7,6 +7,7 @@ import { DraftRequestTab } from './DraftRequestTab';
 import { useRequestTabs } from './RequestTabsContext';
 import { SavedRequestTab } from './SavedRequestTab';
 import { MAX_TABS, tabHref } from './tabs-state';
+import { MethodBadge } from '../../../components/MethodBadge';
 
 /** The strip of open tabs. Arrow keys, Home and End move between tabs; each has a close button. */
 function TabStrip() {
@@ -16,7 +17,7 @@ function TabStrip() {
   const keys = tabs.map((tab) => tab.key);
 
   return (
-    <div className="sticky top-0 z-10 flex items-end gap-1 overflow-x-auto border-b border-line bg-surface px-3 pt-2">
+    <div className="sticky top-0 z-10 flex items-stretch gap-1 overflow-x-auto border-b border-line bg-surface px-3">
       <div
         role="tablist"
         aria-label="Open requests"
@@ -39,10 +40,10 @@ function TabStrip() {
           return (
             <div
               key={tab.key}
-              className={`group flex max-w-56 items-center rounded-t-md border border-b-0 ${
+              className={`group flex max-w-56 items-center rounded-b-md border-t-2 ${
                 active
-                  ? 'border-line bg-surface-subtle'
-                  : 'border-transparent hover:bg-surface-muted'
+                  ? 'border-brand-600 bg-surface-subtle'
+                  : 'border-transparent hover:bg-brand-50'
               }`}
             >
               <button
@@ -53,15 +54,13 @@ function TabStrip() {
                 aria-controls={`tab-panel-${tab.key}`}
                 tabIndex={active || (activeKey === null && tab.key === keys[0]) ? 0 : -1}
                 onClick={() => void navigate(tabHref(tab))}
-                className={`flex min-w-0 items-center gap-2 rounded-tl-md border-t-2 px-3 py-1.5 text-sm ${
+                className={`flex min-w-0 items-center gap-2 px-3 py-2 text-sm transition-colors ${
                   active
-                    ? 'border-brand-600 font-medium text-brand-700'
-                    : 'border-transparent text-neutral-700'
+                    ? 'font-medium text-brand-700'
+                    : 'font-medium text-neutral-700 group-hover:text-brand-700'
                 }`}
               >
-                {info?.method && (
-                  <span className="method-badge min-w-0 text-xs">{info.method}</span>
-                )}
+                {info?.method && <MethodBadge method={info.method} className="min-w-0 text-xs" />}
                 <span className="truncate">{title}</span>
                 {info?.dirty && (
                   <>
@@ -76,7 +75,7 @@ function TabStrip() {
                 type="button"
                 onClick={() => requestClose(tab.key)}
                 aria-label={`Close ${title}`}
-                className="mr-1 rounded px-1.5 py-0.5 text-fg-muted hover:bg-surface-muted hover:text-fg"
+                className="mr-1 rounded px-1.5 py-0.5 text-fg-muted hover:bg-brand-100 hover:text-brand-700"
               >
                 <span aria-hidden>×</span>
               </button>
@@ -90,7 +89,7 @@ function TabStrip() {
         disabled={full}
         aria-label="New request tab"
         title={full ? `${MAX_TABS} tabs are open. Close one first.` : 'New request tab'}
-        className="btn btn-ghost btn-sm mb-0.5 px-2"
+        className="btn btn-ghost btn-sm my-1 self-center px-2 hover:bg-brand-50 hover:text-brand-700"
       >
         <span aria-hidden>+</span>
       </button>

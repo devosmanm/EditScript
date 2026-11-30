@@ -155,7 +155,7 @@ Provide tabs:
 - Headers
 - Test Results (when assertions exist)
 
-Cookies is a Proposed extra tab (section 25). The structure, redaction of sensitive response headers and collapse behavior are specified in section 22.
+Cookies is an approved tab (2026-11-28): names and attributes only, values are removed by the server. The structure, redaction of sensitive response headers and collapse behavior are specified in section 22.
 
 Body modes:
 
@@ -444,7 +444,7 @@ Use a consistent 4px base with an 8px primary rhythm.
 
 Recommended desktop shell:
 
-- Sidebar: approximately 240–280px, collapsible.
+- Sidebar: 196px open and a 49px strip of icons when folded on a wide screen (changed 2026-11-28 from 240–280px).
 - Main content: flexible, with a sensible minimum width.
 - Request/response split: adjustable; do not force a narrow response editor.
 - Page content: use available width for developer workflows, but keep forms and settings at readable line lengths.
@@ -556,7 +556,7 @@ These are starting values, not hard constraints. Validate them against real cont
 - Identify export format explicitly.
 - Make private/public visibility status unmistakable.
 
-**Reference viewer (2026-11-28).** Two columns on a wide screen: a side list (search box; Overview; Authentication; endpoints grouped by tag, collapsed except the tag of the endpoint on show; schemas) and the content. Method and path lead each endpoint, then summary, tags and description, then Authentication, Parameters, Request body and Responses, with previous and next endpoint at the end. Status codes and "required", "deprecated", "nullable" are words, never colour alone. Generated examples carry the label "generated, not from the document". Brand colour #6767F3 is used for the selected item, links and the primary button, as in the rest of the app. There is no Try It and no sending from this page.
+**Reference viewer (2026-11-28, reading layout updated the same day).** Three columns from 1280px: a sticky side list (search box; Overview; Authentication; endpoints grouped by tag, collapsed except the tag of the endpoint on show; schemas), the content filling the middle (text up to about 72rem wide, long paragraphs about 48rem), and a sticky "On this page" list that follows the page and jumps to each part (and each response). From 1024px the "On this page" list folds into the top of the content; below 1024px the side list folds into a "Browse endpoints and schemas" button and closes after a choice. In the list a path breaks only after a "/", the open endpoint has a bar on its left edge, and hover and keyboard focus look alike. Schemas and parameters are tables (Property or Parameter, Type, Description): the name with "required" or "optional" in words, nullable and read only as words under the type, and a button on every property that has parts of its own (first level open, deeper levels closed, "Expand all" and "Collapse all"; closed parts stay in the page, hidden). The schema and the examples of a content type are separate. An example says whether it comes from the document or was generated, is coloured when it is JSON, has a Copy button that confirms or says it could not copy, and a long one is shortened with "Show all N lines". On a phone the tables stack. Method and path lead each endpoint, then summary, tags and description, then Authentication, Parameters, Request body and Responses, with previous and next endpoint at the end. Status codes and "required", "deprecated", "nullable" are words, never colour alone. Generated examples carry the label "generated, not from the document". Brand colour #6767F3 is used for the selected item, links and the primary button, as in the rest of the app. There is no Try It and no sending from this page.
 
 ### History
 
@@ -645,21 +645,21 @@ Sidebar             | Request tabs:  [● Get Products ×] [Login ×] [+]
 ```
 
 - The request editor is the main priority. The response sits below it and can be collapsed or resized without losing the response.
-- The environment selector stays next to the request bar (section 6.1). The environment card beside the configuration tabs shows the active environment, whether each `{{variable}}` the request uses is defined, and which are secret. It never shows a secret value and has no Base URL row.
+- The environment selector stays next to the request bar (section 6.1). The card beside the configuration tabs is titled "Variables in this request". It lists each `{{variable}}` the request uses and whether the selected environment defines it, and which are secret. It does not repeat the environment name, the selector or the Manage link, it is not shown when the request uses no variables, and it never shows a secret value or a Base URL row.
 - There is no notifications control, plan or upgrade card, Send split button, HTML Preview, format dropdown, full-screen response button or theme toggle. See section 25.
 
 ## 20.2 Top bar
 
-Sidebar toggle, product name, and an account menu (Settings, Sign out). The sidebar becomes a drawer below 1024px (sections 5.2 and 19.10).
+Sidebar toggle (a rounded frame with a divider on its left, like the panel button of a chat app), product name, and an account menu (Settings, Sign out). The sidebar becomes a drawer below 1024px (sections 5.2 and 19.10).
 
 ## 20.3 Sidebar and navigation
 
 1. Workspace name.
-2. **New** menu: New collection, New request, and New folder when a collection or folder is selected.
+2. **+ beside the workspace name** (replaced the big New button, 2026-11-28): opens the New menu with New collection, New request, and New folder when a collection or folder is selected. The folded icon strip has the same round + at its top, with New collection (opens the sidebar with the name field showing) and New request; it has no New folder because the strip does not know the current place.
 3. Main navigation: Dashboard, Environments, History, Settings, and Documentation once its screens work.
 4. The collections tree with expand and collapse, the active row highlighted, and a menu on every row (section 20.5).
 
-Active navigation and selected rows use Indigo 50 background, Indigo 700 text and a narrow Indigo 600 edge. HTTP methods are shown as small neutral monospace text with the full method written out: no fill, no bright pill, no per-method color. Do not use gradients or large indigo areas (section 19.5).
+Each main link has its own icon (Dashboard, Environments, Documentation, History, Settings), drawn in the app with no icon library. On a wide screen the sidebar folds to a strip that shows only the icons (the word stays as the accessible name and a tooltip); below 1024px it is a drawer and is hidden when closed. The sidebar has no search box: the top bar search (Ctrl+K) is the one place to search. Active navigation (icon and word) and selected rows use Indigo 50 background, Indigo 700 text and a narrow Indigo 600 edge. HTTP methods are shown as small monospace text with the full method written out, **coloured by method as in Postman** (approved by the product owner 2026-11-28): GET green, POST orange, PUT blue, PATCH purple, DELETE red, HEAD teal, OPTIONS pink. The colour is text only, with no fill and no pill, every colour reaches 4.5:1 on white, and the word is always written out so colour is never the only signal. The tokens are `--color-method-*` and the one component is `MethodBadge`. Do not use gradients or large indigo areas (section 19.5).
 
 ## 20.4 Creating things
 
@@ -718,7 +718,7 @@ Only the ids of the open saved requests, their order and the active tab, per wor
 # 22. Response viewer structure
 
 - **Summary:** HTTP status as a number with its category in words, duration and size.
-- **Tabs:** Body, Headers and Test Results. Test Results appears only when assertions exist (sections 7 and 10). Cookies is a Proposed extra (section 25).
+- **Tabs:** Body, Headers, Cookies and Test Results. Test Results appears only when assertions exist (sections 7 and 10). Cookies was approved on 2026-11-28 and shows names and attributes only (section 22.1).
 - **Body:** Pretty or Raw, Copy with confirmation, a notice when truncated, and binary content named but not shown. Text is always rendered as plain text, never as HTML.
 - **HTTP response versus transport failure** are labeled and styled differently. A transport failure never looks like a status code.
 - The panel can be collapsed and resized; the response is kept while collapsed.
@@ -772,9 +772,9 @@ These exist or were suggested but are **not approved requirements**. Each can be
 
 | Feature | Status | Notes |
 | --- | --- | --- |
-| Cookies tab in the response | Proposed | Shows cookie names and attributes. Values are redacted by the server (section 22.1). |
+| Cookies tab in the response | **Approved 2026-11-28** | Shows cookie names and attributes. Values are redacted by the server (section 22.1). One switch in the response panel code can hide it again. |
 | Global search (Ctrl+K) | Proposed | Searches the loaded collections, folders and requests. |
-| Search box for the collections tree | Proposed | Filters by name or method. |
+| Search box for the collections tree | **Removed 2026-11-28** | The top bar search covers it. |
 | Collection and folder pages | Proposed | Contents and empty states. |
 | Account menu | Proposed | Settings and Sign out. |
 | Footer connection status | Proposed | "Connected to API", "API reachable, database unavailable", "Cannot reach the API". Nothing else in the footer. |
@@ -784,7 +784,7 @@ These exist or were suggested but are **not approved requirements**. Each can be
 | "Open requests" list on the dashboard | Proposed | Shows the open tabs, including ones reopened after a reload, and which have unsaved changes. |
 | Dashboard recent requests | Required | PRD FR-01. Listed here only to avoid confusion. |
 
-**Removed from the target mockup, not to be built unless approved:** notifications, Upgrade to Pro and any plans or billing, Send split button, HTML Preview, response format dropdown, full-screen response, "Set as Global" and "Add to Collection" actions, Base URL display, theme toggle, "Last updated" and the display icon in the footer, colored method pills, solid indigo navigation and gradient backgrounds, an Info tab, and a Params "Type" column.
+**Removed from the target mockup, not to be built unless approved:** notifications, Upgrade to Pro and any plans or billing, Send split button, HTML Preview, response format dropdown, full-screen response, "Set as Global" and "Add to Collection" actions, Base URL display, theme toggle, "Last updated" and the display icon in the footer, colored method pills (method text is coloured, see section 20.3), solid indigo navigation and gradient backgrounds, an Info tab, and a Params "Type" column.
 
 # 26. Functional gaps requiring backend support
 
@@ -812,7 +812,7 @@ Updated 2026-11-27. "Built" means implemented and covered by automated tests. **
 | Palette and design tokens (section 19) | Built |
 | Sidebar, New menu, tree menus, collection and folder pages, request chooser | Built |
 | Request builder, environment selector and card, Saved or Unsaved indicator | Built |
-| Response viewer: summary, Body, Headers, Cookies (Proposed), collapse, resize | Built |
+| Response viewer: summary, Body, Headers, Cookies (approved 2026-11-28), collapse, resize | Built |
 | Server-side redaction of sensitive response headers (section 22.1) | Built, with regression tests through the real endpoints (direct send, saved request, redirect hop, assertions test endpoint, history, logs) |
 | Move and Move up / Move down for requests and folders (section 24) | Built, using the existing PATCH endpoints |
 | Auth tab (section 23) | Built on the structured `auth` field (2026-11-28); stored credentials show only as "Stored securely" with Replace |

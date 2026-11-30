@@ -1,8 +1,8 @@
 **File:** `tasks.md`
 **Document type:** Project backlog and progress tracker
 **Version:** 1.0
-**Status:** Phases 0 to 4 implemented and verified locally. Execution is **not approved for public exposure** (see docs/threat-model-execution.md section 7). No user interface for sending requests yet.
-**Last updated:** 2026-11-26
+**Status:** Backend Phases 0 to 8 and the front end for them are built and verified. Execution is **not approved for public exposure** (see docs/threat-model-execution.md section 7). The checklists in sections 1 to 3 below are historical and were not ticked as work was done: sections 19 to 28 hold the real progress.
+**Last updated:** 2026-11-30
 
 # 1. Current project status
 
@@ -561,7 +561,7 @@ The owner approved this plan after a review of the target mockup against `docs/p
 | 5 | Request tabs: maximum 8, in-memory state, browser storage of open request ids and the active tab only | Done and tested |
 | 6 | Final requirement, security and regression verification | Done for automated checks; **no real-browser check** |
 
-Fixed rules for this work: Cookies tab stays **Proposed**; drag and drop is a future enhancement; folders are **not** moved across collections; unsaved credentials and response data are **never** written to browser storage; no backend contract is changed without approval; nothing is committed or pushed without approval.
+Fixed rules for this work: Cookies tab was **Proposed** (approved 2026-11-28); drag and drop is a future enhancement; folders are **not** moved across collections; unsaved credentials and response data are **never** written to browser storage; no backend contract is changed without approval; nothing is committed or pushed without approval.
 
 ### Progress (what was verified, and how)
 
@@ -693,6 +693,32 @@ The user approved an own React viewer instead of Scalar (ADR-007 in `docs/archit
 
 Client: 410 tests pass in 24 files (116 in the documentation folder, 97 of them new for the viewer). ESLint on the client, Prettier, TypeScript and the production build pass. Not checked in a real browser (layout, focus order and small screens are unverified).
 
+### Reading layout (2026-11-28, second pass, approved by the user)
+
+Property and parameter tables with expandable rows, a three-column layout with a sticky "On this page" list, a folding list on small screens, paths that break only after a slash, schema and examples kept apart, example labels (document or generated), JSON colouring shared with the response viewer (`lib/json-tokens.ts`), Copy, and "Show all N lines". New tests in `viewer/reading.test.tsx` (18) and one in `safety.test.tsx`. Client suite 444 passing; ESLint, Prettier, type-check and production build pass. Checked in real Chrome at 1920, 1440, 1100 and 390 pixels wide.
+
 ### Not done
 
 - A visual endpoint editor (FR-08 manual definitions) is not built. Markdown in descriptions is shown as written, not formatted (a deliberate safety choice; a safe subset could be added later). Webhooks, callbacks and links are listed as not shown. No dark theme. The user is not yet asked to approve a commit.
+
+## 28. UI refinement round — 2026-11-28 to 2026-11-30
+
+Done at the user's request, all in `client/src` with no backend change and no new dependency. Verified: ESLint, Prettier, type-check, production build, client suite (26 files, 449 tests) and real Chrome at several sizes.
+
+- **Environment and rows:** the environment card is "Variables in this request" and is hidden when no variables are used; Params and Headers rows are aligned, a switched-off row is muted and struck through, tab counts ignore blank and switched-off rows; the selector's empty choice reads "Set environment".
+- **Response viewer:** summary chips, a Truncated badge, segmented Pretty and Raw, Copy, a taller body with a sticky line-number gutter, calmer JSON colours (shared tokenizer in `lib/json-tokens.ts`). The Cookies tab was approved on 2026-11-28 (names and attributes only).
+- **Method colours** as in Postman (`MethodBadge`, `--color-method-*`), approved by the user.
+- **History:** fixed columns and ellipsis for long addresses.
+- **Documentation viewer, second pass:** property and parameter tables with expandable rows, three columns with "On this page", folding list on small screens, examples with Copy, "Show all" and origin labels (section 27). Sample file: `docs/samples/shop-api.openapi.yaml`.
+- **Sidebar:** the search box was removed (the top bar searches); 196px wide; own icons for the main links with the open page coloured; folds to a 49px icon strip on wide screens; a round + beside the workspace name opens the New menu (also in the strip); the toggle icon is a framed panel like a chat app.
+- **Fixes:** the page no longer scrolls past the footer (screen-reader-only text now sits inside the scrolling area), slim 6px brand-coloured scrollbars, the footer shows only the connection status.
+- **Browser tests:** two specs were updated for the new sidebar.
+
+### Still open
+
+- Commit and push were approved on 2026-11-30 (this round and the other session's polish in one push).
+- CI results have never been seen (private repo); browser tests are not in CI; the full server suite has not been run recently.
+- Execution stays off in production until the threat-model checklist passes; key rotation is not automated.
+- Not built: a visual endpoint editor (FR-08), password reset, email verification, account deletion, creating a second workspace (needs a server endpoint and approval).
+- Owner decisions still open: the Proposed items in `design.md` section 25 and the gaps in section 26.
+- Unused code left in place: `filterTree` and the tree's `searching` option.

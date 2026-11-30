@@ -10,7 +10,7 @@ export function Outcome({ entry }: { entry: HistoryEntry }) {
     return <StatusBadge statusCode={entry.statusCode} />;
   }
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex items-center gap-2 whitespace-nowrap">
       <span className="rounded-md border border-dashed border-warning bg-warning-soft px-2 py-0.5 text-sm font-semibold text-warning">
         No response
       </span>
