@@ -111,7 +111,7 @@ describe('importing a Postman collection', () => {
     const res = await send(alice, { collection: { openapi: '3.1.0' } });
     expect(res.status).toBe(422);
     expect(res.body.error).toMatchObject({ code: 'VALIDATION_ERROR' });
-    expect(res.body.error.message).toMatch(/Documentation page/);
+    expect(res.body.error.message).toMatch(/OpenAPI document, not a Postman/);
     expect(await collectionsOf(alice)).toHaveLength(before);
   });
 

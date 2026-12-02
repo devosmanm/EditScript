@@ -66,13 +66,6 @@ export const EnvironmentsIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
-export const DocumentationIcon = ({ className }: IconProps) => (
-  <Icon {...(className ? { className } : {})}>
-    <path d="M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2Z" />
-    <path d="M12 6.5v13" />
-  </Icon>
-);
-
 export const HistoryIcon = ({ className }: IconProps) => (
   <Icon {...(className ? { className } : {})}>
     <circle cx="12" cy="12" r="8.5" />

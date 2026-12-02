@@ -1,7 +1,6 @@
 import type { RouteObject } from 'react-router-dom';
 import { AuthForm, RedirectIfSignedIn, RequireAuth } from '../features/auth';
 import { CollectionPage, FolderPage } from '../features/collections';
-import { documentationRoutes } from '../features/documentation';
 import { EnvironmentEditorPage, EnvironmentsPage } from '../features/environments';
 import { HistoryPage } from '../features/history';
 import { NewRequestRoute } from '../features/requests';
@@ -38,7 +37,6 @@ export const appRoutes: RouteObject[] = [
           { path: 'requests/:requestId', element: null },
           { path: 'history', element: <HistoryPage /> },
           { path: 'settings', element: <SettingsPage /> },
-          ...documentationRoutes,
           ...runnerRoutes,
           { path: 'environments', element: <EnvironmentsPage /> },
           { path: 'environments/:environmentId', element: <EnvironmentEditorPage /> },

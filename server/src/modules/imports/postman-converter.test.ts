@@ -51,7 +51,7 @@ describe('which files are accepted', () => {
     ['nothing', null, /not a Postman collection/],
     ['a list', [], /not a Postman collection/],
     ['other JSON', { hello: 1 }, /not a Postman collection/],
-    ['OpenAPI', { openapi: '3.1.0', info: {}, paths: {} }, /Documentation page/],
+    ['OpenAPI', { openapi: '3.1.0', info: {}, paths: {} }, /OpenAPI document, not a Postman/],
     ['an environment', { name: 'Prod', values: [] }, /environment, not a collection/],
     ['a v1 export', { id: 'x', name: 'Old', requests: [] }, /v1 export/],
     [

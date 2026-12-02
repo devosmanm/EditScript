@@ -529,7 +529,7 @@ const refuse = (message: string): ConvertResult => ({
 
 function wrongFile(file: Json): string {
   if ('openapi' in file || 'swagger' in file) {
-    return 'This is an OpenAPI document. Import it on the Documentation page instead.';
+    return 'This is an OpenAPI document, not a Postman collection.';
   }
   if (Array.isArray(file['values'])) {
     return 'This looks like a Postman environment, not a collection. Export the collection instead.';

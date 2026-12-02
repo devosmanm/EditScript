@@ -97,7 +97,7 @@ test.describe('import from Postman', () => {
       .getByLabel('Collection file')
       .setInputFiles(upload('openapi.json', { openapi: '3.1.0' }));
     await dialog.getByRole('button', { name: 'Import', exact: true }).click();
-    await expect(dialog.getByRole('alert')).toContainText('Documentation page');
+    await expect(dialog.getByRole('alert')).toContainText('not a Postman collection');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('link', { name: 'openapi' })).toHaveCount(0);
   });

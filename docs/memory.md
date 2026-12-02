@@ -233,3 +233,9 @@ Backend features are organized as separate modules. Each module owns its routes,
 - Open: no `trust proxy` setting, so behind a host all users share the sign-in rate limit; no real Postman export has been tried.
 - Python is not installed. For multi-file edits, write a Node script with the Write tool; shell heredocs lose backslashes.
 - Decided 2026-12-02 (owner): no support for `localhost` or private-network APIs. The destination rules stay as they are; do not propose local mode, browser sending or a helper program again unless asked.
+
+## The `live` branch (this branch)
+
+- The owner deploys from `live`. It is `main` without the Documentation feature, which will be published later: the client pages and viewer, the server module and its three dependencies are removed.
+- The database schema and migrations are unchanged (the documentation tables stay, unused), so publishing later needs no data change.
+- To update `live`: merge `main` into it and keep the documentation files deleted. To publish documentation: revert the commit that removed it.

@@ -23,7 +23,6 @@ import { createExecutionService } from './modules/execution/execution.service.js
 import { createExecutionRouter } from './modules/execution/execution.routes.js';
 import { perInstanceShare } from './modules/execution/instance-share.js';
 import { recordRun } from './modules/history/history.service.js';
-import { createDocumentationRouter } from './modules/documentation/index.js';
 import { environmentsRouter } from './modules/environments/environments.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { historyRouter } from './modules/history/history.routes.js';
@@ -34,7 +33,6 @@ import {
   IMPORTS_PER_MINUTE,
   JSON_LIMIT_AUTH,
   JSON_LIMIT_DEFAULT,
-  JSON_LIMIT_DOCUMENTATION,
   JSON_LIMIT_ENVIRONMENTS,
   JSON_LIMIT_IMPORT,
   JSON_LIMIT_REQUESTS,
@@ -152,12 +150,6 @@ export function createApp(options: AppOptions = {}): express.Express {
     '/imports',
     express.json({ limit: JSON_LIMIT_IMPORT }),
     createImportsRouter({ importsPerMinute: share(IMPORTS_PER_MINUTE) }),
-  );
-  workspaceScoped.use(
-    '/documentation',
-    express.json({ limit: JSON_LIMIT_DOCUMENTATION }),
-    // Reading a large document costs CPU: 30 imports or checks per user per minute.
-    createDocumentationRouter({ importsPerMinute: share(30) }),
   );
   workspaceScoped.use(
     '/environments',

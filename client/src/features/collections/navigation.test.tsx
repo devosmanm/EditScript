@@ -160,7 +160,9 @@ describe('sidebar: New menu, icons and drawer', () => {
     renderApp('/');
     await sidebarTree();
     const main = within(screen.getByRole('navigation', { name: 'Main' }));
-    for (const name of ['Dashboard', 'Environments', 'Documentation', 'History', 'Settings']) {
+    // Documentation is not published yet on this branch.
+    expect(main.queryByRole('link', { name: 'Documentation' })).toBeNull();
+    for (const name of ['Dashboard', 'Environments', 'History', 'Settings']) {
       expect(main.getByRole('link', { name }).querySelector('svg')).toBeTruthy();
     }
     // The open page is coloured (icon and word), the others are not.

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   DashboardIcon,
-  DocumentationIcon,
   EnvironmentsIcon,
   HistoryIcon,
   NEW_BUTTON_CLASS,
@@ -33,7 +32,6 @@ import { useGuardedSignOut } from './useGuardedSignOut';
 const NAV = [
   { to: '/', label: 'Dashboard', end: true, Icon: DashboardIcon },
   { to: '/environments', label: 'Environments', end: false, Icon: EnvironmentsIcon },
-  { to: '/documentation', label: 'Documentation', end: false, Icon: DocumentationIcon },
   { to: '/history', label: 'History', end: false, Icon: HistoryIcon },
   { to: '/settings', label: 'Settings', end: false, Icon: SettingsIcon },
 ];
