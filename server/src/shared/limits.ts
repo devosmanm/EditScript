@@ -50,5 +50,10 @@ export const JSON_LIMIT_DOCUMENTATION = '3mb';
 export const MAX_ASSERTIONS_PER_REQUEST = 50;
 export const MAX_ASSERTION_TEXT_LENGTH = 1000; // an expected text
 
+// Importing a Postman collection. PROPOSED defaults. The file may be up to 5 MB.
+export const JSON_LIMIT_IMPORT = '6mb';
+export const IMPORTS_PER_MINUTE = 10; // per user
+export const MAX_REPORTED_VARIABLES = 100;
+
 // Values saved from a response into an environment variable (declarative; no scripts).
 export const MAX_EXTRACTIONS_PER_REQUEST = 20;

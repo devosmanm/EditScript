@@ -27,13 +27,16 @@ import { createDocumentationRouter } from './modules/documentation/index.js';
 import { environmentsRouter } from './modules/environments/environments.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { historyRouter } from './modules/history/history.routes.js';
+import { createImportsRouter } from './modules/imports/index.js';
 import { requestsRouter } from './modules/requests/requests.routes.js';
 import { workspacesRouter } from './modules/workspaces/workspaces.routes.js';
 import {
+  IMPORTS_PER_MINUTE,
   JSON_LIMIT_AUTH,
   JSON_LIMIT_DEFAULT,
   JSON_LIMIT_DOCUMENTATION,
   JSON_LIMIT_ENVIRONMENTS,
+  JSON_LIMIT_IMPORT,
   JSON_LIMIT_REQUESTS,
 } from './shared/limits.js';
 
@@ -145,6 +148,11 @@ export function createApp(options: AppOptions = {}): express.Express {
     createExecutionRouter(executionService, { rateLimitPerMinute: share(exec.rateLimitPerMinute) }),
   );
   workspaceScoped.use('/history', historyRouter);
+  workspaceScoped.use(
+    '/imports',
+    express.json({ limit: JSON_LIMIT_IMPORT }),
+    createImportsRouter({ importsPerMinute: share(IMPORTS_PER_MINUTE) }),
+  );
   workspaceScoped.use(
     '/documentation',
     express.json({ limit: JSON_LIMIT_DOCUMENTATION }),
