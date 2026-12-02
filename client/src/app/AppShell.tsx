@@ -12,7 +12,7 @@ import {
 } from '../components/icons';
 import { Menu, MenuItem, MenuLink } from '../components/Menu';
 import { ThemeToggle } from '../components/ThemeToggle';
-import { useSession } from '../features/auth';
+import { EmailConfirmationBanner, useSession } from '../features/auth';
 import {
   CommandPalette,
   ImportPostmanDialog,
@@ -193,6 +193,8 @@ function AppFrame() {
           </Menu>
         </div>
       </header>
+
+      <EmailConfirmationBanner />
 
       <div className="relative flex min-h-0 flex-1">
         {!wide && drawerOpen && (

@@ -31,6 +31,23 @@ export function renameWorkspaceName(workspaceId: string, name: string): Promise<
   return apiPatch<Workspace>(`/api/v1/workspaces/${workspaceId}`, { name });
 }
 
+/** Answers the same whether or not an account exists for the address. */
+export const requestPasswordReset = (email: string): Promise<void> =>
+  apiPost('/api/v1/auth/password-reset/request', { email });
+
+export const resetPassword = (input: { token: string; password: string }): Promise<void> =>
+  apiPost('/api/v1/auth/password-reset/confirm', input);
+
+export const requestEmailConfirmation = (): Promise<void> =>
+  apiPost('/api/v1/auth/email-confirmation/request');
+
+export const confirmEmail = (token: string): Promise<void> =>
+  apiPost('/api/v1/auth/email-confirmation/confirm', { token });
+
+/** Permanent: the server asks for the password and the word DELETE. */
+export const deleteAccount = (input: { password: string; confirmation: string }): Promise<void> =>
+  apiPost('/api/v1/auth/account/delete', input);
+
 export function logoutAccount(): Promise<void> {
   return apiPost('/api/v1/auth/logout');
 }

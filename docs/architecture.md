@@ -663,6 +663,9 @@ All routes are versioned under `/api/v1` to allow future evolution.
 | POST | /api/v1/imports/postman | Create a new collection from a Postman collection file (all or nothing; scripts are never run) |
 | GET | /api/v1/history | List sanitized request history |
 | DELETE | /api/v1/history | Clear current workspace history |
+| POST | /api/v1/auth/password-reset/request, /confirm | Ask for and use a one-time password link (the request answers the same for every address) |
+| POST | /api/v1/auth/email-confirmation/request, /confirm | Send and use a one-time link that confirms the address |
+| POST | /api/v1/auth/account/delete | Permanently delete the signed-in account (password and the word DELETE) |
 | GET/POST | /api/v1/environments | List/create environments |
 | GET/PATCH/DELETE | /api/v1/environments/:id | Read/update/delete environment |
 | POST | /api/v1/documentation | Create documentation project |

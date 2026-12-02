@@ -122,6 +122,14 @@ export function AuthForm({ mode }: Props) {
           )}
         </div>
 
+        {mode === 'login' && (
+          <p className="text-right text-sm">
+            <Link to="/forgot-password" className="link">
+              Forgot your password?
+            </Link>
+          </p>
+        )}
+
         <button type="submit" disabled={signIn.isPending} className="btn btn-primary w-full">
           {signIn.isPending ? 'Please wait…' : copy.submit}
         </button>

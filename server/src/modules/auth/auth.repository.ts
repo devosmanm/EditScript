@@ -1,6 +1,6 @@
 import { prisma } from '../../infrastructure/database/prisma.js';
 
-const userSelect = { id: true, email: true, createdAt: true } as const;
+const userSelect = { id: true, email: true, emailVerifiedAt: true, createdAt: true } as const;
 
 type NewAccount = {
   email: string;

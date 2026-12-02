@@ -38,6 +38,46 @@ describe('parseEnv', () => {
     );
   });
 
+  it('sends mail to a folder in development, and nowhere elsewhere, unless told otherwise', () => {
+    expect(parseEnv({ ...VALID, NODE_ENV: 'development' }).EMAIL_PROVIDER).toBe('file');
+    expect(parseEnv({ ...VALID, NODE_ENV: 'test' }).EMAIL_PROVIDER).toBe('none');
+    const production = parseEnv({ ...VALID, NODE_ENV: 'production' });
+    expect(production.EMAIL_PROVIDER).toBe('none');
+    expect(production.REQUIRE_VERIFIED_EMAIL).toBe(false);
+  });
+
+  it('requires a confirmed address by default once real mail is configured', () => {
+    const resend = {
+      ...VALID,
+      NODE_ENV: 'production',
+      EMAIL_PROVIDER: 'resend',
+      RESEND_API_KEY: 're_test',
+      EMAIL_FROM: 'App <no-reply@example.com>',
+    };
+    expect(parseEnv(resend).REQUIRE_VERIFIED_EMAIL).toBe(true);
+    expect(parseEnv({ ...resend, REQUIRE_VERIFIED_EMAIL: 'false' }).REQUIRE_VERIFIED_EMAIL).toBe(
+      false,
+    );
+  });
+
+  it('refuses email settings that cannot work, without repeating the key', () => {
+    expect(() =>
+      parseEnv({ ...VALID, NODE_ENV: 'production', EMAIL_PROVIDER: 'file' }),
+    ).toThrowError(/development only/);
+    expect(() => parseEnv({ ...VALID, EMAIL_PROVIDER: 'resend' })).toThrowError(
+      /RESEND_API_KEY[\s\S]*EMAIL_FROM/,
+    );
+    expect(() =>
+      parseEnv({ ...VALID, EMAIL_PROVIDER: 'none', REQUIRE_VERIFIED_EMAIL: 'true' }),
+    ).toThrowError(/cannot be confirmed/);
+    try {
+      parseEnv({ ...VALID, EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 're_VERY-SECRET' });
+      throw new Error('expected a refusal');
+    } catch (error) {
+      expect((error as Error).message).not.toContain('re_VERY-SECRET');
+    }
+  });
+
   it('fails fast, listing every problem', () => {
     expect(() => parseEnv({ PORT: 'abc', LOG_LEVEL: 'loud' })).toThrowError(
       /APP_ORIGIN[\s\S]*DATABASE_URL[\s\S]*PORT|PORT[\s\S]*APP_ORIGIN/,

@@ -897,3 +897,17 @@ The layout follows the width of the page area, so an open sidebar counts too.
 - **Details popup:** method, name, full address, result (with the error code when there was no response), time taken, size (and whether it was cut short), redirects, when it was sent, and "Open request" for a saved one. Escape or Close dismisses it and focus returns to the button.
 
 The owner asked for this under 700px. It applies up to 900px because the one-line layout does not fit between 700 and 900px.
+
+# 33. Password reset, email confirmation and account deletion (owner-approved 2026-12-02)
+
+**Email.** One small piece sends mail (`server/src/infrastructure/email/`). `EMAIL_PROVIDER` is `resend` (the Resend service, over HTTPS, no new package), `file` (development: each message becomes a file in `server/.outbox/`) or `none`. Unset means `file` in development and `none` elsewhere; `file` is refused in production.
+
+**Links.** A link carries a random token after `#`, so it never reaches server logs or Referer headers; the app reads it and removes it from the address bar. The database keeps only its SHA-256. A link works once; a newer one of the same kind replaces it; at most 3 of a kind per account per hour. Reset links last 30 minutes, confirmation links 24 hours.
+
+**Forgot password.** "Forgot your password?" on the sign-in page. The answer is the same, and immediate, whether or not the account exists. Choosing a new password ends every session, confirms the address and sends a notice. The reset and confirmation endpoints have their own per-IP limit.
+
+**Confirming the address.** A link is sent on registration. Until it is used, a bar under the top bar says so and can send it again; confirming takes a button press, so a program that only opens links changes nothing. With `REQUIRE_VERIFIED_EMAIL` (default: on with `resend`) an unconfirmed account can do everything except send requests (Send, Run tests, the collection runner). Accounts created before this existed are unconfirmed.
+
+**Deleting an account.** Settings, "Delete account": the password and the word DELETE. It permanently removes the user and every workspace they created with everything inside, in one transaction. There is no grace period and no restore in the app (database backups are the operator's). It is refused if anyone else belongs to one of those workspaces (not possible today).
+
+**Not included.** Changing the email address; sign-in with another provider; two-step sign-in.

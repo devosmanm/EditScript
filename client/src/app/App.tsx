@@ -1,5 +1,5 @@
 import type { RouteObject } from 'react-router-dom';
-import { AuthForm, RedirectIfSignedIn, RequireAuth } from '../features/auth';
+import { accountRoutes, AuthForm, RedirectIfSignedIn, RequireAuth } from '../features/auth';
 import { CollectionPage, FolderPage } from '../features/collections';
 import { documentationRoutes } from '../features/documentation';
 import { EnvironmentEditorPage, EnvironmentsPage } from '../features/environments';
@@ -46,5 +46,7 @@ export const appRoutes: RouteObject[] = [
       },
     ],
   },
+  // Reached from emailed links, signed in or not.
+  ...accountRoutes,
   { path: '*', element: <NotFoundPage /> },
 ];

@@ -12,6 +12,11 @@ import {
 } from '../shared/limits.js';
 import { DEFAULT_ALLOWED_PORTS, parsePortList } from '../shared/ports.js';
 
+const emailProvider = (values: {
+  EMAIL_PROVIDER?: 'none' | 'file' | 'resend' | undefined;
+  NODE_ENV: string;
+}) => values.EMAIL_PROVIDER ?? (values.NODE_ENV === 'development' ? 'file' : 'none');
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -33,6 +38,25 @@ export const envSchema = z
     SESSION_IDLE_MINUTES: z.coerce.number().int().min(1).max(1440).default(30),
     /** Max login/register attempts per IP per 15 minutes. */
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
+
+    // ---- Email (password reset and address confirmation) ----------------------------------
+    /**
+     * How mail is sent. "resend" uses the Resend service. "file" writes each message to a local
+     * folder, for development only. "none" turns the features that need mail off. If unset:
+     * "file" in development, "none" otherwise.
+     */
+    EMAIL_PROVIDER: z.enum(['none', 'file', 'resend']).optional(),
+    /** The sender, such as "DevAPI Studio <no-reply@example.com>". Required for "resend". */
+    EMAIL_FROM: z.string().trim().min(3).max(200).optional(),
+    /** Required for "resend". A secret: keep it out of Git and logs. */
+    RESEND_API_KEY: z.string().trim().min(1).optional(),
+    /** Where "file" writes messages. */
+    EMAIL_OUTBOX_DIR: z.string().min(1).default('.outbox'),
+    /**
+     * Must an address be confirmed before requests can be sent? If unset: yes with "resend",
+     * no otherwise.
+     */
+    REQUIRE_VERIFIED_EMAIL: z.enum(['true', 'false']).optional(),
 
     // ---- Secrets (see docs/secrets-management.md) -----------------------------------------
     /**
@@ -122,6 +146,33 @@ export const envSchema = z
       }
     }
 
+    const provider = emailProvider(values);
+    if (provider === 'file' && values.NODE_ENV === 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EMAIL_PROVIDER'],
+        message: 'EMAIL_PROVIDER "file" is for development only.',
+      });
+    }
+    if (provider === 'resend') {
+      for (const name of ['RESEND_API_KEY', 'EMAIL_FROM'] as const) {
+        if (!values[name]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [name],
+            message: `${name} is required when EMAIL_PROVIDER is "resend".`,
+          });
+        }
+      }
+    }
+    if (provider === 'none' && values.REQUIRE_VERIFIED_EMAIL === 'true') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['REQUIRE_VERIFIED_EMAIL'],
+        message: 'Addresses cannot be confirmed without an EMAIL_PROVIDER.',
+      });
+    }
+
     const ports = parsePortList(values.EXECUTION_ALLOWED_PORTS);
     if (!ports.ok) {
       for (const problem of ports.problems) {
@@ -141,6 +192,11 @@ export const envSchema = z
     const ports = parsePortList(values.EXECUTION_ALLOWED_PORTS);
     return {
       ...values,
+      EMAIL_PROVIDER: emailProvider(values),
+      REQUIRE_VERIFIED_EMAIL:
+        values.REQUIRE_VERIFIED_EMAIL === undefined
+          ? emailProvider(values) === 'resend'
+          : values.REQUIRE_VERIFIED_EMAIL === 'true',
       EXECUTION_ENABLED:
         values.EXECUTION_ENABLED === undefined
           ? values.NODE_ENV !== 'production'

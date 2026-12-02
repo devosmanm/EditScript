@@ -43,8 +43,18 @@ function newSession(now: Date) {
   };
 }
 
-function toUserDto(user: { id: string; email: string; createdAt: Date }): UserDto {
-  return { id: user.id, email: user.email, createdAt: user.createdAt.toISOString() };
+function toUserDto(user: {
+  id: string;
+  email: string;
+  emailVerifiedAt: Date | null;
+  createdAt: Date;
+}): UserDto {
+  return {
+    id: user.id,
+    email: user.email,
+    emailVerified: user.emailVerifiedAt !== null,
+    createdAt: user.createdAt.toISOString(),
+  };
 }
 
 function isUniqueViolation(error: unknown): boolean {

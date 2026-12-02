@@ -2,6 +2,8 @@
 export type UserDto = {
   id: string;
   email: string;
+  /** True once the address was confirmed with a link sent to it. */
+  emailVerified: boolean;
   createdAt: string;
 };
 

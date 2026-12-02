@@ -1,4 +1,10 @@
-import { ChangePasswordForm, useSession, WorkspaceNameForm } from '../features/auth';
+import {
+  ChangePasswordForm,
+  DeleteAccountSection,
+  ResendConfirmation,
+  useSession,
+  WorkspaceNameForm,
+} from '../features/auth';
 import { useTheme } from '../lib/useTheme';
 import type { ThemePreference } from '../lib/theme';
 import { useGuardedSignOut } from './useGuardedSignOut';
@@ -40,6 +46,23 @@ export function SettingsPage() {
           <dt className="text-fg-secondary">Member since</dt>
           <dd>{data ? formatDate(data.user.createdAt) : ''}</dd>
         </dl>
+        {data?.email?.enabled && (
+          <div className="mt-3 text-sm">
+            {data.user.emailVerified ? (
+              <p>
+                <span aria-hidden className="text-success">
+                  ✓{' '}
+                </span>
+                Email address confirmed.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                <p>Your email address is not confirmed yet.</p>
+                <ResendConfirmation />
+              </div>
+            )}
+          </div>
+        )}
         <div className="mt-4">
           <button
             type="button"
@@ -129,6 +152,7 @@ export function SettingsPage() {
           </tbody>
         </table>
       </section>
+      <DeleteAccountSection />
       {signOut.dialog}
     </main>
   );

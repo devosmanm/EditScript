@@ -777,3 +777,15 @@ The owner approved building the three additions in this order: (1) passing value
 - Client only: `features/runner/` (`run-sequence.ts` holds the rules; `pages/RunPage.tsx`), a "Run" button on collection and folder pages, `sendSavedRequest` (execution) and a cancellable `runTest` (assertions). No server or database change. Design in `design.md` section 31.
 - Not verified: a passing run in a real browser. The test addresses do not exist and the safety rules refuse addresses on this machine, so passing runs and value passing are covered by the client tests (with a faked server) and the existing server tests.
 - Seen, not changed: "Send" and "Run tests" each have their own per-minute counter of the same size, so together they allow twice the documented per-user rate. Review this under the release gate (`threat-model-execution.md` section 7).
+
+## 32. Account features — 2026-12-02
+
+**Built, committed and pushed to `main` (2026-12-02).** The full server and browser suites were stopped at the owner's request before the push; GitHub runs the server suite. Password reset, email confirmation and account deletion (`design.md` section 33).
+
+- Database: migration `20261202120000_account_recovery` (a nullable `User.emailVerifiedAt` and the `AccountToken` table), **applied to the hosted development database**; no drift. A deployment applies it with `npm run db:migrate`.
+- Server: `infrastructure/email/`, `modules/auth/account.*`, new settings in `.env.example`. Client: `features/auth/pages/AccountPages.tsx`, the confirmation bar, Settings sections.
+- Also fixed two browser tests that were failing for their own reasons (an outdated method-colour expectation, and a timing race on a new tab).
+- Not verified: real delivery through Resend (needs the owner's account, key and verified sender domain).
+- Still open for launch: `TRUST_PROXY` (all users share one sign-in limit behind a proxy), and the release gate for sending (`threat-model-execution.md` section 7); this adds the email confirmation that item "abuse controls for new accounts" can rely on, but quotas are still undecided.
+
+(Phase 3 of section 31, the collection runner, was committed and pushed on 2026-12-02: `6b251d7`.)

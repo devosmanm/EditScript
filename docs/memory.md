@@ -233,3 +233,4 @@ Backend features are organized as separate modules. Each module owns its routes,
 - Open: no `trust proxy` setting, so behind a host all users share the sign-in rate limit; no real Postman export has been tried.
 - Python is not installed. For multi-file edits, write a Node script with the Write tool; shell heredocs lose backslashes.
 - Decided 2026-12-02 (owner): no support for `localhost` or private-network APIs. The destination rules stay as they are; do not propose local mode, browser sending or a helper program again unless asked.
+- Account features (password reset, email confirmation, deletion) were built on 2026-12-02: `tasks.md` section 32. In development, mail lands in `server/.outbox/`. The `live` branch must get them by merging `main` (keep documentation removed there; its delete-account text mentions documents).

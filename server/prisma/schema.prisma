@@ -15,18 +15,43 @@ enum WorkspaceRole {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
+  id              String    @id @default(uuid()) @db.Uuid
   // Always stored lowercase. A CHECK constraint in the init migration enforces this.
-  email        String   @unique
-  passwordHash String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  email           String    @unique
+  passwordHash    String
+  // Null until the person has shown they can read mail sent to this address.
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   sessions          Session[]
   requestRuns       RequestRun[]
   specRevisions     SpecRevision[]
   memberships       WorkspaceMember[]
   createdWorkspaces Workspace[]
+  accountTokens     AccountToken[]
+}
+
+enum AccountTokenPurpose {
+  PASSWORD_RESET
+  EMAIL_VERIFICATION
+}
+
+// A one-time link sent by email. Only the SHA-256 of its token is stored, so reading the database
+// does not give anyone a working link.
+model AccountToken {
+  id        String              @id @default(uuid()) @db.Uuid
+  userId    String              @db.Uuid
+  purpose   AccountTokenPurpose
+  tokenHash String              @unique
+  expiresAt DateTime
+  // Set when the link is used, or when a newer link replaces it.
+  usedAt    DateTime?
+  createdAt DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
 }
 
 model Session {

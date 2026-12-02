@@ -9,6 +9,26 @@ export const registerSchema = z.object({
   password: z.string().min(12, 'Use at least 12 characters.').max(128),
 });
 
+// A token from an emailed link. Its exact shape is not promised, only a sane size.
+const linkToken = z.string().min(20).max(200);
+
+export const passwordResetRequestSchema = z.strictObject({ email: emailSchema });
+
+export const passwordResetSchema = z.strictObject({
+  token: linkToken,
+  password: z.string().min(12, 'Use at least 12 characters.').max(128),
+});
+
+export const emailConfirmationSchema = z.strictObject({ token: linkToken });
+
+// Deleting cannot be undone, so it takes the password AND the word, typed on purpose.
+export const deleteAccountSchema = z.strictObject({
+  password: z.string().min(1, 'Enter your password.').max(128),
+  confirmation: z.literal('DELETE', 'Type DELETE to confirm.'),
+});
+
+export type PasswordResetInput = z.infer<typeof passwordResetSchema>;
+
 export const loginSchema = z.object({
   email: emailSchema,
   // No minimum here: a login attempt is just checked against the stored hash.
