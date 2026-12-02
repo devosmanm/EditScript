@@ -871,3 +871,29 @@ The second half of the import step (sections 28 and 29, `docs/tasks.md` section 
 - **Known limit:** as with a request typed by hand, a secret written inside a request **body** is stored as written.
 
 **Not included.** Creating an environment from the file; importing a Postman environment file; adding into an existing collection.
+
+# 31. Collection runner (owner-approved 2026-12-02)
+
+The third of the three planned additions (section 28, `docs/tasks.md` section 31).
+
+- **Where:** a "Run" button on a collection or folder page, opening `/collections/:id/run` or `/folders/:id/run`.
+- **What it does:** sends the saved requests one after another and shows, for each, passed or failed, the status, the time, how many tests passed and which values were saved. A summary line says how the run ended.
+- **Order:** as in the sidebar (folders first, then requests, in each place). For one run the user can leave requests out or move them up and down; this is not saved.
+- **Pass or fail:** with switched-on tests, all of them must pass. Without tests, a status below 400 passes. A request that should save a value but could not is a failure. No response is a failure.
+- **Options:** the environment (the same choice as in the editor) and "Stop at the first failure". A Stop button cancels the request in progress; the rest are marked "Not run".
+- **Where it runs:** in the browser (`client/src/features/runner/`). Each request is sent by its id through the same endpoints as Send and "Run tests", so destination rules, limits, secrets, history and saved values apply unchanged, and no new server code or table was needed. Response bodies are not shown or kept.
+- **Limits:** when the server answers "too many requests", the runner waits 10 seconds and tries the same request again, up to 10 tries. The run ends if sending is switched off, the session has ended or the server cannot be reached.
+- **Consequences of running in the browser:** the page must stay open (leaving it stops the run); results are not saved; there is no scheduled or command-line run; unsaved changes in an open tab are not used (the page says so).
+
+**Not included.** Saved run reports, data files (many runs with different values), delays or conditions between requests, scripts.
+
+# 32. History list on narrow screens (owner request 2026-12-02)
+
+The layout follows the width of the page area, so an open sidebar counts too.
+
+- **Under 900px:** each row shows the method, the address, the status, an information button ("i") and a delete button. Name, category word, time taken, size and date move into the details popup.
+- **Under 480px (phones):** the address moves to its own full-width line (up to two lines), so it stays readable.
+- **900px and up:** unchanged, one line of fixed columns; no information button.
+- **Details popup:** method, name, full address, result (with the error code when there was no response), time taken, size (and whether it was cut short), redirects, when it was sent, and "Open request" for a saved one. Escape or Close dismisses it and focus returns to the button.
+
+The owner asked for this under 700px. It applies up to 900px because the one-line layout does not fit between 700 and 900px.

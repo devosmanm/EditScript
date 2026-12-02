@@ -422,7 +422,7 @@ export function RequestForm({
                 aria-keyshortcuts="Control+Enter"
                 aria-describedby={sendBlockedReason ? sid('req-url-message') : undefined}
                 title="Send (Ctrl+Enter)"
-                className="btn btn-primary min-w-20"
+                className="btn btn-primary min-w-20 max-sm:w-full"
               >
                 Send
               </button>
@@ -485,12 +485,14 @@ export function RequestForm({
           usedNames.length > 0 ? 'xl:grid-cols-[minmax(0,1fr)_17rem]' : ''
         }`}
       >
-        <div className="card px-4 pb-4 pt-2">
+        {/* min-w-0: a grid item would otherwise grow to fit the unwrapped tabs. */}
+        <div className="card min-w-0 px-4 pb-4 pt-2">
           <div
             role="tablist"
             aria-label="Request configuration"
             onKeyDown={onTabKeyDown}
-            className="flex gap-1 border-b border-line"
+            // On a phone the tabs scroll sideways instead of spilling out of the card.
+            className="flex gap-1 border-b border-line max-sm:overflow-x-auto"
           >
             {tabs.map((item) => (
               <button
@@ -502,7 +504,7 @@ export function RequestForm({
                 aria-controls={sid(`panel-${item.id}`)}
                 tabIndex={tab === item.id ? 0 : -1}
                 onClick={() => setTab(item.id)}
-                className={`-mb-px rounded-t-md border-b-2 px-3 py-2 text-sm transition-colors ${
+                className={`shrink-0 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm transition-colors max-sm:px-2.5 sm:-mb-px ${
                   tab === item.id
                     ? 'border-brand-600 font-medium text-brand-700'
                     : 'border-transparent text-fg-secondary hover:text-brand-700'

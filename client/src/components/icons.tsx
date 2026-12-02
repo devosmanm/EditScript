@@ -35,6 +35,14 @@ export const SidebarIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** A circled "i": more information about this item. */
+export const InfoIcon = ({ className }: IconProps) => (
+  <Icon {...(className ? { className } : {})}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 11v5M12 8h.01" />
+  </Icon>
+);
+
 export const PlusIcon = ({ className }: IconProps) => (
   <Icon {...(className ? { className } : {})}>
     <path d="M12 5v14M5 12h14" />

@@ -239,14 +239,15 @@ function ProjectView({ project }: { project: Project }) {
         )}
       </form>
 
-      <section className="card p-4" aria-label="Revisions">
+      <section className="card @container p-4" aria-label="Revisions">
         <h2 className="mb-3 text-base font-semibold">Revisions</h2>
         {project.revisions.length === 0 ? (
           <p className="field-hint">No document yet. Import one below.</p>
         ) : (
-          <table className="w-full text-left text-sm">
+          // In a narrow area each revision is a small block instead of seven squeezed columns.
+          <table className="w-full text-left text-sm @max-[560px]:block">
             <caption className="sr-only">Revisions, newest first</caption>
-            <thead>
+            <thead className="@max-[560px]:sr-only">
               <tr className="text-fg-secondary">
                 <th scope="col" className="py-1 font-medium">
                   Revision
@@ -271,10 +272,13 @@ function ProjectView({ project }: { project: Project }) {
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="@max-[560px]:block">
               {project.revisions.map((item) => (
-                <tr key={item.id} className="border-t border-line align-top">
-                  <td className="py-2">
+                <tr
+                  key={item.id}
+                  className="border-t border-line align-top @max-[560px]:grid @max-[560px]:grid-cols-[auto_auto_minmax(0,1fr)] @max-[560px]:items-baseline @max-[560px]:gap-x-3 @max-[560px]:gap-y-1 @max-[560px]:py-3"
+                >
+                  <td className="py-2 @max-[560px]:py-0">
                     <button
                       type="button"
                       aria-pressed={selected === item.version}
@@ -284,11 +288,19 @@ function ProjectView({ project }: { project: Project }) {
                       v{item.version}
                     </button>
                   </td>
-                  <td className="py-2">{item.title || '(no title)'}</td>
-                  <td className="py-2 uppercase">{item.sourceFormat}</td>
-                  <td className="py-2">{formatBytes(item.sizeBytes)}</td>
-                  <td className="py-2">{when(item.createdAt)}</td>
-                  <td className="py-2">
+                  <td className="py-2 @max-[560px]:col-span-2 @max-[560px]:py-0 @max-[560px]:font-medium">
+                    {item.title || '(no title)'}
+                  </td>
+                  <td className="py-2 uppercase @max-[560px]:py-0 @max-[560px]:text-xs @max-[560px]:text-fg-secondary">
+                    {item.sourceFormat}
+                  </td>
+                  <td className="py-2 @max-[560px]:py-0 @max-[560px]:text-xs @max-[560px]:text-fg-secondary">
+                    {formatBytes(item.sizeBytes)}
+                  </td>
+                  <td className="py-2 @max-[560px]:py-0 @max-[560px]:text-xs @max-[560px]:text-fg-secondary">
+                    {when(item.createdAt)}
+                  </td>
+                  <td className="py-2 @max-[560px]:py-0">
                     <Link
                       className="link"
                       to={`/documentation/${project.id}/reference?version=${item.version}`}
@@ -297,8 +309,11 @@ function ProjectView({ project }: { project: Project }) {
                       Read
                     </Link>
                   </td>
-                  <td className="py-2">
+                  <td className="py-2 @max-[560px]:col-span-2 @max-[560px]:py-0">
                     <span className="flex gap-3">
+                      <span aria-hidden className="hidden text-fg-muted @max-[560px]:inline">
+                        Export:
+                      </span>
                       <a
                         className="link"
                         download

@@ -34,9 +34,9 @@ export function SettingsPage() {
         <h2 id="account-heading" className="text-base font-semibold">
           Account
         </h2>
-        <dl className="mt-3 grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
+        <dl className="mt-3 grid text-sm sm:grid-cols-[8rem_1fr] sm:gap-y-2">
           <dt className="text-fg-secondary">Email</dt>
-          <dd className="break-all font-medium">{data?.user.email}</dd>
+          <dd className="mb-2 break-all font-medium sm:mb-0">{data?.user.email}</dd>
           <dt className="text-fg-secondary">Member since</dt>
           <dd>{data ? formatDate(data.user.createdAt) : ''}</dd>
         </dl>
@@ -114,13 +114,16 @@ export function SettingsPage() {
           </thead>
           <tbody>
             {SHORTCUTS.map((shortcut) => (
-              <tr key={shortcut.keys} className="border-t border-line first:border-t-0">
-                <td className="w-1/2 py-2 pr-3">
+              <tr
+                key={shortcut.keys}
+                className="border-t border-line first:border-t-0 max-sm:flex max-sm:flex-col max-sm:items-start max-sm:gap-1 max-sm:py-2"
+              >
+                <td className="sm:w-1/2 sm:py-2 sm:pr-3">
                   <kbd className="rounded border border-line bg-surface-subtle px-1.5 py-0.5 font-mono text-xs">
                     {shortcut.keys}
                   </kbd>
                 </td>
-                <td className="py-2 text-fg-secondary">{shortcut.does}</td>
+                <td className="text-fg-secondary sm:py-2">{shortcut.does}</td>
               </tr>
             ))}
           </tbody>

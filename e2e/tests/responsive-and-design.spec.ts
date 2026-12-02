@@ -9,6 +9,7 @@ const SIZES = [
   { name: 'laptop', width: 1280, height: 800 },
   { name: 'tablet', width: 800, height: 1000 },
   { name: 'phone', width: 390, height: 844 },
+  { name: 'small phone', width: 360, height: 780 },
 ] as const;
 
 async function horizontalOverflow(page: Page) {

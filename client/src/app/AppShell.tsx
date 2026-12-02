@@ -171,7 +171,10 @@ function AppFrame() {
           aria-keyshortcuts="Control+K"
           className="input input-sm flex max-w-md flex-1 items-center justify-between gap-2 text-left text-fg-muted"
         >
-          <span className="truncate">Search requests, collections…</span>
+          <span className="truncate">
+            <span className="min-[480px]:hidden">Search…</span>
+            <span className="hidden min-[480px]:inline">Search requests, collections…</span>
+          </span>
           <kbd className="hidden shrink-0 rounded border border-line px-1.5 font-mono text-xs sm:inline">
             Ctrl+K
           </kbd>

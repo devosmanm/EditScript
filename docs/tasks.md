@@ -771,3 +771,9 @@ The owner approved building the three additions in this order: (1) passing value
 - Possible follow-up (not approved): create an environment from the file's variables.
 
 **Next:** phase 3, the collection runner (must respect the execution rate limits).
+
+**Phase 3 — collection runner, done in the working tree, not committed (2026-12-02).**
+
+- Client only: `features/runner/` (`run-sequence.ts` holds the rules; `pages/RunPage.tsx`), a "Run" button on collection and folder pages, `sendSavedRequest` (execution) and a cancellable `runTest` (assertions). No server or database change. Design in `design.md` section 31.
+- Not verified: a passing run in a real browser. The test addresses do not exist and the safety rules refuse addresses on this machine, so passing runs and value passing are covered by the client tests (with a faked server) and the existing server tests.
+- Seen, not changed: "Send" and "Run tests" each have their own per-minute counter of the same size, so together they allow twice the documented per-user rate. Review this under the release gate (`threat-model-execution.md` section 7).
