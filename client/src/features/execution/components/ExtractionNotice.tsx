@@ -1,14 +1,5 @@
+import { EXTRACTION_PROBLEM } from '../extraction-text';
 import type { Extraction, ExtractionStatus } from '../types';
-
-const PROBLEM: Record<Exclude<ExtractionStatus, 'saved'>, string> = {
-  not_found: 'was not found in this response.',
-  not_simple:
-    'points at an object, a list or null. Only a text, number or true/false can be saved.',
-  too_long: 'is too long to save (the limit is 4096 characters).',
-  no_environment: 'was not saved: choose an environment first.',
-  limit: 'was not saved: the environment already has the most variables it can hold.',
-  failed: 'could not be saved. Try again.',
-};
 
 /**
  * What the request's "Save values" rows did with this response. It names variables and what
@@ -46,7 +37,8 @@ export function ExtractionNotice({ items }: { items: Extraction[] }) {
       )}
       {problems.map((item) => (
         <p key={item.variable}>
-          <code>{name(item)}</code> {PROBLEM[item.status as Exclude<ExtractionStatus, 'saved'>]}
+          <code>{name(item)}</code>{' '}
+          {EXTRACTION_PROBLEM[item.status as Exclude<ExtractionStatus, 'saved'>]}
         </p>
       ))}
     </div>

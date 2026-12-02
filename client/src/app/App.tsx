@@ -5,6 +5,7 @@ import { documentationRoutes } from '../features/documentation';
 import { EnvironmentEditorPage, EnvironmentsPage } from '../features/environments';
 import { HistoryPage } from '../features/history';
 import { NewRequestRoute } from '../features/requests';
+import { runnerRoutes } from '../features/runner';
 import { AppShell } from './AppShell';
 import { DashboardPage } from './DashboardPage';
 import { NotFoundPage } from './NotFoundPage';
@@ -38,6 +39,7 @@ export const appRoutes: RouteObject[] = [
           { path: 'history', element: <HistoryPage /> },
           { path: 'settings', element: <SettingsPage /> },
           ...documentationRoutes,
+          ...runnerRoutes,
           { path: 'environments', element: <EnvironmentsPage /> },
           { path: 'environments/:environmentId', element: <EnvironmentEditorPage /> },
         ],
