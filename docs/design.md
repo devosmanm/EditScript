@@ -821,3 +821,27 @@ Updated 2026-11-27. "Built" means implemented and covered by automated tests. **
 | Request tabs (section 21): 8-tab limit, in-memory state, ids-only browser storage | Built |
 | Test Results tab and assertion editor | Not built. The assertions backend is separate work (section 26). |
 | Documentation screens | Not started in the client |
+
+# 28. Passing values between requests (owner-approved 2026-12-01)
+
+First of three planned additions so the tool works as a daily API client; the others are importing from cURL and Postman, and a collection runner. See `docs/tasks.md` section 31.
+
+**Purpose.** A login request returns a token; the next request needs it. Without this, the user copies the token by hand every time.
+
+**How it works.**
+
+- A request has an optional list of **"Save values"** rows (tab "Save values", between Body and Settings). Each row names one place in the response (a JSON field, such as `$.data.token`, or a header) and a variable name.
+- When the request is sent with an environment selected, the server copies each value into that environment's variable. Other requests use it as `{{name}}`.
+- A row can be marked **Secret** (the default). A secret is encrypted like any secret environment variable and is shown masked.
+- The response panel lists what was saved (names only, never values) and says why a row could not be saved.
+
+**Decisions.**
+
+- Declarative only. A path names exactly one value (no wildcards, filters or `..`); nothing is computed or run. It uses the same small JSON path as assertions (`server/src/shared/json-path.ts`).
+- Only a text, number or true/false can be saved, up to 4096 characters. An object, a list, `null` or a longer value is refused, never cut.
+- The values are written to the environment the user selected, inside the caller's workspace. An environment of another workspace gives 404 and nothing is sent or saved.
+- A problem while saving never turns a good response into an error: each row reports its own status (`saved`, `not_found`, `not_simple`, `too_long`, `no_environment`, `limit`, `failed`).
+- At most 20 rows per request. A new variable is not added to an environment that already has 100 variables.
+- The rows are stored in the request's `config.extract`, so they are copied when a request is duplicated and need no database migration.
+
+**Not included.** Reading a value from a cookie or from XML; saving into a variable of a different environment than the selected one; scripts.

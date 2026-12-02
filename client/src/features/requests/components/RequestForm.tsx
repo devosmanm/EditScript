@@ -22,14 +22,15 @@ import {
 import { HTTP_METHODS, type HttpMethod } from '../../collections';
 import { DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS } from '../limits';
 import { stableJson } from '../stable-json';
-import type { RequestAuth, RequestConfig, RequestFormValues } from '../types';
+import type { ExtractRow, RequestAuth, RequestConfig, RequestFormValues } from '../types';
 import { validateRequestValues, type Issues } from '../validation';
 import { hasAuthorizationHeader } from '../auth-helper';
 import { AuthEditor } from './AuthEditor';
 import { BodyEditor } from './BodyEditor';
+import { ExtractEditor } from './ExtractEditor';
 import { KeyValueEditor } from './KeyValueEditor';
 
-export type TabId = 'params' | 'headers' | 'auth' | 'body' | 'settings' | 'tests';
+export type TabId = 'params' | 'headers' | 'auth' | 'body' | 'extract' | 'settings' | 'tests';
 
 /** What a tab needs from the form when it is saved from outside (the close dialog). */
 export type FormControl = {
@@ -207,6 +208,16 @@ export function RequestForm({
     });
   }
 
+  /** Sets the rows that save response values, or removes them all (no rows means none). */
+  function setExtract(rows: ExtractRow[]) {
+    setValues((previous) => {
+      const config: RequestConfig = { ...previous.config };
+      if (rows.length === 0) delete config.extract;
+      else config.extract = rows;
+      return { ...previous, config };
+    });
+  }
+
   function changeTimeout(text: string) {
     setValues((previous) => {
       const config: RequestConfig = { ...previous.config };
@@ -275,6 +286,7 @@ export function RequestForm({
       count: values.config.auth || hasAuthorizationHeader(values.config.headers) ? 1 : 0,
     },
     { id: 'body', label: 'Body', count: values.config.body.type === 'none' ? 0 : 1 },
+    { id: 'extract', label: 'Save values', count: values.config.extract?.length ?? 0 },
     { id: 'settings', label: 'Settings', count: values.config.timeoutMs === undefined ? 0 : 1 },
     ...(testsPanel ? [{ id: 'tests' as const, label: 'Tests', count: 0 }] : []),
   ];
@@ -283,6 +295,7 @@ export function RequestForm({
     headers: countProblems(issues, 'config.headers'),
     auth: countProblems(issues, 'config.auth'),
     body: countProblems(issues, 'config.body'),
+    extract: countProblems(issues, 'config.extract'),
     settings: countProblems(issues, 'config.timeoutMs'),
     tests: 0,
   };
@@ -552,6 +565,14 @@ export function RequestForm({
                 body={values.config.body}
                 onChange={(body) => setConfig({ body })}
                 issues={issues}
+              />
+            )}
+            {tab === 'extract' && (
+              <ExtractEditor
+                rows={values.config.extract ?? []}
+                onChange={setExtract}
+                issues={issues}
+                hasEnvironment={environment.id !== null}
               />
             )}
             {tab === 'tests' && testsPanel?.({ dirty })}

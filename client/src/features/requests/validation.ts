@@ -11,6 +11,9 @@ import type { RequestFormValues } from './types';
  */
 export type Issues = { errors: Record<string, string>; warnings: Record<string, string> };
 
+// Same rule as the server and the environments: what a variable may be called.
+const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_.-]{0,99}$/;
+
 // RFC 9110 "token" characters: what an HTTP header name may contain.
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
@@ -82,6 +85,31 @@ export function validateRequestValues(values: RequestFormValues): Issues {
         `Use a whole number of milliseconds from ${MIN_TIMEOUT_MS} to ${MAX_TIMEOUT_MS}.`;
     }
   }
+
+  const seenVariables = new Set<string>();
+  (config.extract ?? []).forEach((row, index) => {
+    const path = `config.extract.${index}`;
+    const variable = row.variable.trim();
+    if (variable === '') errors[`${path}.variable`] = 'Enter a variable name.';
+    else if (!VARIABLE_NAME.test(variable)) {
+      errors[`${path}.variable`] =
+        'Use letters, digits, _ . and -, starting with a letter or _ (at most 100 characters).';
+    } else if (seenVariables.has(variable)) {
+      errors[`${path}.variable`] = 'Two rows save to the same variable.';
+    }
+    seenVariables.add(variable);
+    if (row.from === 'jsonPath') {
+      const text = row.path.trim();
+      if (!text.startsWith('$') || text === '$.' || text.length > 200) {
+        errors[`${path}.path`] = 'Enter a path starting with $, for example $.data.token';
+      } else if (/[*?()@]|\.\.|\[\s*:/.test(text)) {
+        errors[`${path}.path`] =
+          'Wildcards, filters and ".." are not supported. Name one value, such as $.items[0].id';
+      }
+    } else if (!HEADER_NAME.test(row.name.trim())) {
+      errors[`${path}.name`] = 'Enter a header name, for example X-Session-Id.';
+    }
+  });
 
   return { errors, warnings };
 }

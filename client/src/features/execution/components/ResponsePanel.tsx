@@ -9,6 +9,7 @@ import { cookiesFromHeaders, type ParsedCookie } from '../cookies';
 import { isCancelled } from '../hooks/useSendRequest';
 import type { ExecutionResult } from '../types';
 import { CodeView } from './CodeView';
+import { ExtractionNotice } from './ExtractionNotice';
 
 type Props = {
   sending: boolean;
@@ -286,6 +287,7 @@ function ResponseView({ result, response }: { result: ExecutionResult; response:
 
   return (
     <div className="space-y-3">
+      {result.extractions && <ExtractionNotice items={result.extractions} />}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
         <StatusBadge statusCode={response.statusCode} statusText={response.statusText} />
         <span className="rounded-md bg-surface-muted px-2 py-0.5 text-xs text-fg-secondary">

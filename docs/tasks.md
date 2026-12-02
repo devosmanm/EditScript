@@ -739,3 +739,17 @@ The user approved the built Proposed features (global search, collection and fol
 - **Theme:** light, dark or follow the device (`lib/theme.ts`, `lib/useTheme.ts`, `components/ThemeToggle.tsx`, an Appearance section in Settings). Saved in `localStorage` and applied before the first paint (`client/public/theme-init.js`). Dark only remaps the tokens in `styles/index.css`.
 - Verified: ESLint, Prettier, type-check, production build, client 29 files / 468 tests; 3 new browser tests (`e2e/tests/theme.spec.ts`: persists after reload and in a new tab, applied before the app starts, follows the device); screenshots of the request, settings, dashboard and search in both themes checked by eye. A tokenizer bug (lost escape backslashes) was caught by a new test.
 - Not checked in dark: the documentation viewer and the environments and history pages were not looked at in a browser (they use the same tokens). The server was not touched.
+
+## 31. Roadmap to a daily-use tool: phase 1, passing values between requests — 2026-12-01
+
+The owner approved building the three additions in this order: (1) passing values between requests, (2) import from cURL and Postman, (3) a collection runner. Design in `design.md` section 28.
+
+**Phase 1 — done in the working tree, not committed.**
+
+- Server: `config.extract` rows on a request (`requests/request-config.schema.ts`); `execution/extract-values.ts` reads the values; `environments.setVariableValues` saves them in one locked transaction and keeps every other variable (secrets untouched); the execution result carries `extractions`. The JSON path code moved to `shared/json-path.ts`.
+- Client: a "Save values" tab, a notice in the response panel, and the environments are read again after a send.
+- Verified: ESLint, Prettier, type-check; 28 new server tests (reading values, saving, secrets, limits, another workspace, validation); 11 new client tests (checked with a deliberate break); 1 new browser test (the row survives a reload).
+- Not verified: a real send that saves a value in the browser. The safety rules refuse addresses on this machine, so that path is covered by the server tests only.
+- Stray file: an unrelated `script.js` (411 KB, "cms-editor") appeared in the repo root on 2026-12-01 at 16:55; it is not part of this work, was not touched and must not be committed.
+
+**Next:** phase 2, import from cURL and Postman.

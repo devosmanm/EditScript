@@ -1,11 +1,12 @@
 import type { SafeHttpClient } from '../../infrastructure/http/safe-http-client.js';
 import { logger } from '../../infrastructure/logging/logger.js';
 import { AppError } from '../../shared/errors/app-error.js';
-import { resolveEnvironmentVariables } from '../environments/index.js';
+import { resolveEnvironmentVariables, setVariableValues } from '../environments/index.js';
 import type { HistoryRecorder } from '../history/index.js';
-import { resolveExecutionSource } from '../requests/index.js';
+import { resolveExecutionSource, type ExtractRule } from '../requests/index.js';
 import type { ConcurrencyLimiter } from './concurrency-limiter.js';
 import type { ExecutionRequestInput } from './execution.schema.js';
+import { pullValues, type ExtractionDto, type ResponseForExtraction } from './extract-values.js';
 import type { ExecutionResultDto } from './execution.types.js';
 import { prepareRequest } from './prepare-request.js';
 import { describeBody } from './response-body.js';
@@ -40,6 +41,47 @@ type ExecuteArgs = {
 // Only the kind of error is logged: its message could echo values from the query that failed.
 function errorName(err: unknown): string {
   return err instanceof Error ? err.name : 'UnknownError';
+}
+
+/**
+ * Copies the values the request's "save from response" rows point at into the selected
+ * environment. Best effort, like history: the user already has the response, so a problem here is
+ * reported per row and never turns a good response into an error.
+ */
+async function saveExtractions(
+  args: { workspaceId: string; userId: string; environmentId: string | undefined },
+  rules: readonly ExtractRule[],
+  response: ResponseForExtraction,
+): Promise<ExtractionDto[]> {
+  const pulled = pullValues(rules, response);
+  const entries = pulled.flatMap((item) =>
+    item.ok ? [{ key: item.rule.variable, value: item.value, isSecret: item.rule.secret }] : [],
+  );
+  let saved = new Map<string, 'saved' | 'limit' | 'failed'>();
+  let failed = false;
+  if (args.environmentId !== undefined && entries.length > 0) {
+    try {
+      saved = await setVariableValues(args.workspaceId, args.environmentId, entries);
+    } catch (err) {
+      failed = true;
+      // Only the kind of error: its message could echo a value.
+      logger.error(
+        {
+          event: 'extraction_save_failed',
+          userId: args.userId,
+          workspaceId: args.workspaceId,
+          errorName: errorName(err),
+        },
+        'Could not save values from a response',
+      );
+    }
+  }
+  return pulled.map((item): ExtractionDto => {
+    const base = { variable: item.rule.variable, secret: item.rule.secret };
+    if (!item.ok) return { ...base, status: item.status };
+    if (args.environmentId === undefined) return { ...base, status: 'no_environment' };
+    return { ...base, status: failed ? 'failed' : (saved.get(item.rule.variable) ?? 'failed') };
+  });
 }
 
 export function createExecutionService(deps: ExecutionDeps) {
@@ -163,6 +205,20 @@ export function createExecutionService(deps: ExecutionDeps) {
 
     const { response } = result;
     const contentType = response.headers.find((h) => h.name.toLowerCase() === 'content-type');
+    const rules = source.config.extract ?? [];
+    const extractions =
+      rules.length > 0
+        ? await saveExtractions(
+            { workspaceId, userId, environmentId: input.environmentId },
+            rules,
+            {
+              headers: response.headers,
+              body: response.body,
+              bodyTruncated: response.bodyTruncated,
+              contentType: contentType?.value ?? null,
+            },
+          )
+        : undefined;
     const body = describeBody(response.body, contentType?.value ?? null);
     return {
       outcome: 'response',
@@ -180,6 +236,7 @@ export function createExecutionService(deps: ExecutionDeps) {
         sizeBytes: response.sizeBytes,
         finalUrl: response.finalUrl,
       },
+      ...(extractions ? { extractions } : {}),
     };
   }
 

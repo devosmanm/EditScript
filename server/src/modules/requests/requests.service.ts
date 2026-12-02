@@ -270,6 +270,7 @@ export async function resolveExecutionSource(
       body: stored.body,
       ...optionalAuth(resolveStoredAuth(stored.auth, secrets)),
       ...(stored.timeoutMs !== undefined ? { timeoutMs: stored.timeoutMs } : {}),
+      ...(stored.extract !== undefined ? { extract: stored.extract } : {}),
     },
     savedRequest: { id: row.id, name: row.name },
   };
