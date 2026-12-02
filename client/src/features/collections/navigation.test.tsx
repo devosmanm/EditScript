@@ -199,10 +199,12 @@ describe('sidebar: New menu, icons and drawer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hide sidebar' }));
     fireEvent.click(screen.getByRole('button', { name: 'New' }));
     const menu = within(screen.getByRole('menu', { name: 'New' }));
-    // The strip has no folder context, so it offers the two things that need none.
+    // The strip has no folder context, so it offers only what needs none.
     expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'New collection',
       'New request',
+      'Import from cURL…',
+      'Import from Postman…',
     ]);
     fireEvent.click(menu.getByRole('menuitem', { name: 'New collection' }));
     // The sidebar is open again, with the name field already showing.

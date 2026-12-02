@@ -13,8 +13,19 @@ import {
 import { Menu, MenuItem, MenuLink } from '../components/Menu';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useSession } from '../features/auth';
-import { CommandPalette, newRequestHref, Sidebar } from '../features/collections';
-import { RequestRowMenu, RequestTabsHost, RequestTabsProvider } from '../features/requests';
+import {
+  CommandPalette,
+  ImportPostmanDialog,
+  newRequestHref,
+  Sidebar,
+  type ImportSource,
+} from '../features/collections';
+import {
+  ImportCurlDialog,
+  RequestRowMenu,
+  RequestTabsHost,
+  RequestTabsProvider,
+} from '../features/requests';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { ConnectionStatus } from './ConnectionStatus';
 import { useGuardedSignOut } from './useGuardedSignOut';
@@ -89,6 +100,7 @@ function AppFrame() {
   const [wideOpen, setWideOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [importing, setImporting] = useState<ImportSource | null>(null);
   const navigate = useNavigate();
   // The folded strip can start a new collection: it opens the sidebar with the form showing.
   const [startCreating, setStartCreating] = useState<'collection' | null>(null);
@@ -218,6 +230,8 @@ function AppFrame() {
                 <MenuItem onSelect={() => void navigate(newRequestHref(null))}>
                   New request
                 </MenuItem>
+                <MenuItem onSelect={() => setImporting('curl')}>Import from cURL…</MenuItem>
+                <MenuItem onSelect={() => setImporting('postman')}>Import from Postman…</MenuItem>
               </Menu>
               <div className="w-full">
                 <MainNavigation collapsed />
@@ -230,6 +244,7 @@ function AppFrame() {
               requestActions={(request) => <RequestRowMenu request={request} />}
               startCreating={startCreating}
               onStartedCreating={() => setStartCreating(null)}
+              onImport={setImporting}
             />
           )}
         </aside>
@@ -252,6 +267,8 @@ function AppFrame() {
       </footer>
 
       {searching && <CommandPalette onClose={() => setSearching(false)} />}
+      {importing === 'curl' && <ImportCurlDialog onClose={() => setImporting(null)} />}
+      {importing === 'postman' && <ImportPostmanDialog onClose={() => setImporting(null)} />}
       {signOut.dialog}
     </div>
   );

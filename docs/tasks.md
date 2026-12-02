@@ -744,7 +744,7 @@ The user approved the built Proposed features (global search, collection and fol
 
 The owner approved building the three additions in this order: (1) passing values between requests, (2) import from cURL and Postman, (3) a collection runner. Design in `design.md` section 28.
 
-**Phase 1 — done in the working tree, not committed.**
+**Phase 1 — done, committed and pushed (2026-12-02).**
 
 - Server: `config.extract` rows on a request (`requests/request-config.schema.ts`); `execution/extract-values.ts` reads the values; `environments.setVariableValues` saves them in one locked transaction and keeps every other variable (secrets untouched); the execution result carries `extractions`. The JSON path code moved to `shared/json-path.ts`.
 - Client: a "Save values" tab, a notice in the response panel, and the environments are read again after a send.
@@ -753,3 +753,21 @@ The owner approved building the three additions in this order: (1) passing value
 - Stray file: an unrelated `script.js` (411 KB, "cms-editor") appeared in the repo root on 2026-12-01 at 16:55; it is not part of this work, was not touched and must not be committed.
 
 **Next:** phase 2, import from cURL and Postman.
+
+**Phase 2a — import from cURL, done (2026-12-02).**
+
+- Client only: `requests/import/curl.ts` (the reader), `components/ImportCurlDialog.tsx`, a menu item in both New menus, and `newDraft(target, seed)` so a draft can start with content. Design in `design.md` section 29.
+- Verified: ESLint, Prettier, type-check, production build; reader tests (including hostile input and shell escapes that really reach the parser) and dialog tests; 2 browser tests in real Chrome (paste, import, the token is a hidden field, save, reload, "Stored securely"; a `file://` address is refused).
+- Phase 1 was committed and pushed on 2026-12-02 (`6012778`, `461d2ef`). The related server tests then passed except one setup failure (a 500 while registering a test user) that passed on its own rerun.
+
+**Next:** phase 2b, import a Postman collection (needs a server endpoint that creates the collection, folders and requests in one transaction).
+
+**Phase 2b — import a Postman collection, done (2026-12-02).**
+
+- Server: new module `modules/imports/` (`postman-converter.ts` reads the file; one transaction creates the collection, folders and requests with bulk inserts); `insertCollection` / `insertImportedFolders` (collections) and `insertImportedRequests` (requests) are the public entry points. No database migration.
+- Client: `collections/components/ImportPostmanDialog.tsx` and a menu item in both + menus. Design in `design.md` section 30.
+- Verified: ESLint, type-check and production build; Prettier (only the unrelated `script.js` is flagged); client 33 files / 541 tests; server tests for imports, collections and requests, 14 files / 268 tests (58 of them new); 13 browser tests across both imports and navigation, 2 of them new for Postman; both dialog screens looked at in Chrome. The full server suite was not run.
+- Not verified: no file exported by a real Postman installation has been tried; the tests use files written to the published v2.0/v2.1 format.
+- Possible follow-up (not approved): create an environment from the file's variables.
+
+**Next:** phase 3, the collection runner (must respect the execution rate limits).

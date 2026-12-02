@@ -245,6 +245,7 @@ Return sanitized Request DTO
 | documentation | OpenAPI document lifecycle, validation, import/export and publishing |
 | tests | Assertion definitions and assertion evaluation |
 | history | Sanitized execution metadata and history queries |
+| imports | Reading files from other tools (Postman) and creating collections from them through the collections and requests modules |
 
 ### 5.3 Dependency direction
 
@@ -659,6 +660,7 @@ All routes are versioned under `/api/v1` to allow future evolution.
 | GET/POST | /api/v1/requests | List/create saved requests |
 | GET/PATCH/DELETE | /api/v1/requests/:id | Read/update/delete saved request |
 | POST | /api/v1/executions | Execute a configured request. If the request has `config.extract` rows and an environment is selected, the values they name are saved into that environment and the result lists a status per row (never a value) |
+| POST | /api/v1/imports/postman | Create a new collection from a Postman collection file (all or nothing; scripts are never run) |
 | GET | /api/v1/history | List sanitized request history |
 | DELETE | /api/v1/history | Clear current workspace history |
 | GET/POST | /api/v1/environments | List/create environments |

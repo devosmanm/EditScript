@@ -20,9 +20,12 @@ type Props = {
   startCreating?: 'collection' | null;
   /** Called once that request has been taken, so it is not repeated. */
   onStartedCreating?: () => void;
+  /** When given, the New menu offers to import from cURL or Postman. */
+  onImport?: (source: ImportSource) => void;
 };
 
 type Creating = 'collection' | 'folder' | null;
+export type ImportSource = 'curl' | 'postman';
 
 /**
  * The sidebar content: the workspace name with a + that opens the New menu, the main links and the
@@ -36,6 +39,7 @@ export function Sidebar({
   requestActions,
   startCreating = null,
   onStartedCreating,
+  onImport,
 }: Props) {
   const { data, isPending, isError, error, refetch } = useCollectionTree();
   const context = useTreeContext(data);
@@ -62,6 +66,10 @@ export function Sidebar({
         >
           <MenuItem onSelect={() => setCreating('collection')}>New collection</MenuItem>
           <MenuItem onSelect={() => void navigate(newRequestHref(context))}>New request</MenuItem>
+          {onImport && <MenuItem onSelect={() => onImport('curl')}>Import from cURL…</MenuItem>}
+          {onImport && (
+            <MenuItem onSelect={() => onImport('postman')}>Import from Postman…</MenuItem>
+          )}
           {context && (
             <MenuItem onSelect={() => setCreating('folder')}>
               New folder in {context.label}

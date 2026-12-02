@@ -225,3 +225,10 @@ Backend features are organized as separate modules. Each module owns its routes,
 - Covers project source of truth, efficient task workflow, token discipline, modular architecture, security, database rules, testing, official documentation, session memory, Git safety, and Definition of Done.
 - The file is generated as a downloadable artifact in the ChatGPT conversation. It has not yet been placed or committed in the local project repository.
 - Next step: place `AGENTS.md` in the repository root so coding agents can discover it before working.
+## Handover — 2026-12-02
+
+- Built and pushed to the `editscript` remote: saving response values into variables, import from cURL, import from Postman (`tasks.md` section 31). Next: phase 3, the collection runner (must respect the execution rate limits).
+- `origin`, the `client`/`server` branches and the separate `devapi-client`/`devapi-server` repositories do not have this work.
+- Never commit `image.png` or `script.js` (unrelated files in the repo root); run ESLint with `--ignore-pattern script.js`.
+- Open: no `trust proxy` setting, so behind a host all users share the sign-in rate limit; no real Postman export has been tried.
+- Python is not installed. For multi-file edits, write a Node script with the Write tool; shell heredocs lose backslashes.

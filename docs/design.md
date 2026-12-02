@@ -845,3 +845,29 @@ First of three planned additions so the tool works as a daily API client; the ot
 - The rows are stored in the request's `config.extract`, so they are copied when a request is duplicated and need no database migration.
 
 **Not included.** Reading a value from a cookie or from XML; saving into a variable of a different environment than the selected one; scripts.
+
+# 29. Import from cURL (owner-approved 2026-12-01)
+
+Second of the three planned additions (see section 28 and `docs/tasks.md` section 31).
+
+- **Where:** the sidebar's + menu, "Import from cURL…". A dialog takes a pasted command (for example from a browser's "Copy as cURL (bash)").
+- **What it does:** reads the command into a new **unsaved draft**. Nothing is sent and nothing is saved by importing. The user checks the request, then saves it (the normal flow asks where). A credential in the command is encrypted by the server when the request is saved, like any other.
+- **Where it runs:** in the browser (`client/src/features/requests/import/curl.ts`). It only reads text: it never runs a command, reads a file or contacts an address, and `$(...)`, `$VAR` and backticks stay as typed. The server validates the saved request as always.
+- **Carried over:** method (`-X`, `-I`, or POST when there is a body), address and query parameters, headers, `Authorization: Bearer` and `-u` (as the Auth setting), cookies, user agent, referer, JSON / form / text bodies (`-d`, `--data-*`, `--data-urlencode`, `--json`, `-G`), and `-m` as the timeout.
+- **Not carried over, and said so in a list before the request opens:** multipart forms (`-F`), files read with `@file`, proxies, client certificates, `-k`, uploads, a pipe or a second command, a method the app does not have.
+- **Refused:** text that does not start with `curl`, an address that is not http or https (so `file://` and `ftp://` are refused), an unclosed quote, a Windows cmd command (the message asks for the bash copy), and a command over 1 million characters.
+
+# 30. Import from Postman (owner-approved 2026-12-01)
+
+The second half of the import step (sections 28 and 29, `docs/tasks.md` section 31).
+
+- **Where:** the sidebar's + menu, "Import from Postman…". The user chooses a collection file exported from Postman (Collection v2.1; v2.0 also works), up to 5 MB.
+- **What it does:** the server reads the file and creates **one new collection** with its folders and saved requests, in a single transaction: all of it or nothing. Nothing is sent to any address. The dialog then shows the counts, the variable names the requests use, and what could not be carried over.
+- **Where it runs:** on the server (`server/src/modules/imports/`), `POST /api/v1/workspaces/:workspaceId/imports/postman`. The file is untrusted: it is only read, every request is checked with the same rules as one saved by hand, and credentials are encrypted as usual. 10 imports per user per minute.
+- **Carried over:** names, descriptions, folder tree and order; method, address, query parameters (switched-off ones too), `:path` variables, headers; raw (JSON or text), urlencoded and GraphQL bodies; Bearer, Basic and API-key logins, including the ones inherited from a folder or the collection; an OAuth 2.0 current access token (as Bearer).
+- **Changed on the way in, and said so:** `user:password@` in an address moves to the Auth setting; a secret typed into a query parameter such as `api_key` is **not stored**, it becomes `{{api_key}}`; folders deeper than 5 levels are merged into their parent, with the path in the request name.
+- **Not carried over, and said so:** pre-request and test scripts (never run), saved example responses, collection variable values (only the names in use are listed), multipart and file bodies, other login types, non-http addresses, and a request over a limit of this app.
+- **Refused:** a file that is not a Postman collection (with a hint for an OpenAPI document, a Postman environment or a v1 export), more than 500 requests or 200 folders, or a workspace that already has 50 collections.
+- **Known limit:** as with a request typed by hand, a secret written inside a request **body** is stored as written.
+
+**Not included.** Creating an environment from the file; importing a Postman environment file; adding into an existing collection.
