@@ -181,6 +181,9 @@ test.describe('request tabs', () => {
     await open(page, 'Alpha');
     await page.getByRole('button', { name: 'New request tab' }).click();
     await expect(strip(page).getByRole('tab')).toHaveCount(2);
+    // The new tab's panel replaces the old one a moment after the tab appears: wait for it, or
+    // typing can aim at the panel that is about to be hidden.
+    await expect(nameField(page)).toHaveValue('');
     await nameField(page).fill('Drafted');
     await panel(page).getByLabel('URL', { exact: true }).fill('https://example.test/drafted');
     await panel(page).getByRole('button', { name: 'Create request' }).click();
