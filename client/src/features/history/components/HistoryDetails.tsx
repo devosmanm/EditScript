@@ -46,11 +46,8 @@ export function HistoryDetails({ entry, onClose }: { entry: HistoryEntry; onClos
         </dl>
         <p className="field-hint text-xs">History never keeps headers, bodies or query strings.</p>
       </div>
-      <div className="mt-4 flex justify-end gap-2">
-        <button type="button" data-autofocus onClick={onClose} className="btn btn-secondary">
-          Close
-        </button>
-        {entry.savedRequestId && (
+      {entry.savedRequestId && (
+        <div className="mt-4 flex justify-end">
           <Link
             to={`/requests/${entry.savedRequestId}`}
             onClick={onClose}
@@ -58,8 +55,8 @@ export function HistoryDetails({ entry, onClose }: { entry: HistoryEntry; onClos
           >
             Open request
           </Link>
-        )}
-      </div>
+        </div>
+      )}
     </ModalDialog>
   );
 }

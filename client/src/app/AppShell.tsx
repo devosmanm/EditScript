@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   DashboardIcon,
   EnvironmentsIcon,
+  HelpIcon,
   HistoryIcon,
   NEW_BUTTON_CLASS,
   PlusIcon,
@@ -11,7 +12,7 @@ import {
 } from '../components/icons';
 import { Menu, MenuItem, MenuLink } from '../components/Menu';
 import { ThemeToggle } from '../components/ThemeToggle';
-import { useSession } from '../features/auth';
+import { EmailConfirmationBanner, useSession } from '../features/auth';
 import {
   CommandPalette,
   ImportPostmanDialog,
@@ -34,6 +35,7 @@ const NAV = [
   { to: '/environments', label: 'Environments', end: false, Icon: EnvironmentsIcon },
   { to: '/history', label: 'History', end: false, Icon: HistoryIcon },
   { to: '/settings', label: 'Settings', end: false, Icon: SettingsIcon },
+  { to: '/help', label: 'Help', end: false, Icon: HelpIcon },
 ];
 
 /**
@@ -148,7 +150,7 @@ function AppFrame() {
             aria-label={open ? 'Hide sidebar' : 'Show sidebar'}
             className="btn btn-ghost btn-sm px-2"
           >
-            <SidebarIcon className="size-5" />
+            <SidebarIcon className="size-5" open={open} />
           </button>
           <Link to="/" className="flex items-center gap-2 font-semibold text-brand-950">
             <span
@@ -191,6 +193,8 @@ function AppFrame() {
           </Menu>
         </div>
       </header>
+
+      <EmailConfirmationBanner />
 
       <div className="relative flex min-h-0 flex-1">
         {!wide && drawerOpen && (

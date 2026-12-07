@@ -9,6 +9,7 @@ import { newRequestHref, useTreeContext } from '../hooks/useTreeContext';
 import { CollectionTree, type RequestActions } from './CollectionTree';
 import { InlineNameForm } from './InlineNameForm';
 import { CreateCollectionForm } from './NewCollectionControl';
+import { HelpTip } from '../../help';
 
 type Props = {
   /** Shown above the actions, for example the workspace name. */
@@ -101,9 +102,12 @@ export function Sidebar({
         aria-label="Collections"
         className="-mx-1 min-h-0 flex-1 overflow-y-auto border-t border-line px-1 pt-3"
       >
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-fg-muted">
-          Collections
-        </h3>
+        <div className="mb-2 flex items-center gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
+            Collections
+          </h3>
+          <HelpTip topic="collections" />
+        </div>
 
         {isPending && (
           <div role="status" aria-busy="true" className="space-y-2">

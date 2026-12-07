@@ -7,6 +7,7 @@ import {
   type Response,
 } from '@playwright/test';
 import { PASSWORD, WEB_URL } from './constants';
+import { confirmationToken } from './mail';
 
 export { expect, PASSWORD };
 
@@ -88,7 +89,7 @@ export class Api {
 }
 
 type Fixtures = {
-  /** A freshly registered account, already signed in in this browser. */
+  /** A freshly registered account with a confirmed address, signed in in this browser. */
   account: { api: Api; email: string };
   /** Collects the text of every API response, to check that a secret never comes back. */
   apiBodies: { all: () => string[]; clear: () => void };
@@ -103,6 +104,14 @@ export const test = base.extend<Fixtures>({
     });
     if (registered.status() !== 201) {
       throw new Error(`Setup: register failed with ${registered.status()}`);
+    }
+    // Confirm the address with the emailed link, as a person would.
+    const confirmed = await page.request.post('/api/v1/auth/email-confirmation/confirm', {
+      headers: { Origin: WEB_URL },
+      data: { token: await confirmationToken(email) },
+    });
+    if (confirmed.status() !== 204) {
+      throw new Error(`Setup: confirming the address failed with ${confirmed.status()}`);
     }
     const workspaces = await page.request.get('/api/v1/workspaces');
     const workspaceId = ((await workspaces.json()) as { data: { id: string }[] }).data[0]?.id;

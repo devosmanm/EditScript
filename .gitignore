@@ -33,3 +33,6 @@ server/src/generated/
 # Browser test output (Playwright)
 e2e/test-results/
 e2e/playwright-report/
+
+# Mail written by EMAIL_PROVIDER=file (it holds working one-time links)
+.outbox/

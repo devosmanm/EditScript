@@ -29,6 +29,7 @@ import { AuthEditor } from './AuthEditor';
 import { BodyEditor } from './BodyEditor';
 import { ExtractEditor } from './ExtractEditor';
 import { KeyValueEditor } from './KeyValueEditor';
+import { HelpTip } from '../../help';
 
 export type TabId = 'params' | 'headers' | 'auth' | 'body' | 'extract' | 'settings' | 'tests';
 
@@ -87,6 +88,17 @@ function diff(initial: RequestFormValues, current: RequestFormValues): Partial<R
   if (stableJson(current.config) !== stableJson(initial.config)) changes.config = current.config;
   return changes;
 }
+
+/** The help topic that explains each tab. */
+const TAB_HELP: Record<TabId, string> = {
+  params: 'params',
+  headers: 'headers',
+  auth: 'auth',
+  body: 'body',
+  extract: 'save-values',
+  settings: 'request-settings',
+  tests: 'tests',
+};
 
 /** Rows that are really in use: an empty placeholder row, or a switched-off one, is not counted. */
 const countUsed = (rows: { key: string; enabled: boolean }[]) =>
@@ -487,43 +499,48 @@ export function RequestForm({
       >
         {/* min-w-0: a grid item would otherwise grow to fit the unwrapped tabs. */}
         <div className="card min-w-0 px-4 pb-4 pt-2">
-          <div
-            role="tablist"
-            aria-label="Request configuration"
-            onKeyDown={onTabKeyDown}
-            // On a phone the tabs scroll sideways instead of spilling out of the card.
-            className="flex gap-1 border-b border-line max-sm:overflow-x-auto"
-          >
-            {tabs.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                id={sid(`tab-${item.id}`)}
-                aria-selected={tab === item.id}
-                aria-controls={sid(`panel-${item.id}`)}
-                tabIndex={tab === item.id ? 0 : -1}
-                onClick={() => setTab(item.id)}
-                className={`shrink-0 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm transition-colors max-sm:px-2.5 sm:-mb-px ${
-                  tab === item.id
-                    ? 'border-brand-600 font-medium text-brand-700'
-                    : 'border-transparent text-fg-secondary hover:text-brand-700'
-                }`}
-              >
-                {item.label}
-                {item.count > 0 && (
-                  <span className="ml-1 text-xs text-fg-muted">({item.count})</span>
-                )}
-                {tabProblems[item.id] > 0 && (
-                  <>
-                    <span aria-hidden className="ml-1 text-warning">
-                      ●
-                    </span>
-                    <span className="sr-only"> has problems</span>
-                  </>
-                )}
-              </button>
-            ))}
+          <div className="flex items-end gap-2">
+            <div
+              role="tablist"
+              aria-label="Request configuration"
+              onKeyDown={onTabKeyDown}
+              // On a phone the tabs scroll sideways instead of spilling out of the card.
+              className="flex min-w-0 flex-1 gap-1 border-b border-line max-sm:overflow-x-auto"
+            >
+              {tabs.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  id={sid(`tab-${item.id}`)}
+                  aria-selected={tab === item.id}
+                  aria-controls={sid(`panel-${item.id}`)}
+                  tabIndex={tab === item.id ? 0 : -1}
+                  onClick={() => setTab(item.id)}
+                  className={`shrink-0 whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm transition-colors max-sm:px-2.5 sm:-mb-px ${
+                    tab === item.id
+                      ? 'border-brand-600 font-medium text-brand-700'
+                      : 'border-transparent text-fg-secondary hover:text-brand-700'
+                  }`}
+                >
+                  {item.label}
+                  {item.count > 0 && (
+                    <span className="ml-1 text-xs text-fg-muted">({item.count})</span>
+                  )}
+                  {tabProblems[item.id] > 0 && (
+                    <>
+                      <span aria-hidden className="ml-1 text-warning">
+                        ●
+                      </span>
+                      <span className="sr-only"> has problems</span>
+                    </>
+                  )}
+                </button>
+              ))}
+            </div>
+            <span className="pb-2">
+              <HelpTip key={tab} topic={TAB_HELP[tab]} />
+            </span>
           </div>
 
           <div

@@ -218,6 +218,7 @@ describe('running in order', () => {
   it.each([
     ['sending is switched off', new ApiError(503, 'EXECUTION_DISABLED', 'Sending is off.')],
     ['the session ended', new ApiError(401, 'UNAUTHENTICATED', 'Sign in again.')],
+    ['the address is not confirmed', new ApiError(403, 'EMAIL_NOT_VERIFIED', 'Confirm it.')],
     ['the server cannot be reached', new TypeError('Failed to fetch')],
   ])('ends the whole run when %s', async (_label, error) => {
     const api = fakeApi({ send: vi.fn(() => Promise.reject(error)) });

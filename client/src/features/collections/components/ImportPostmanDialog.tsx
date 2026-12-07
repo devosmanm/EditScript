@@ -106,10 +106,7 @@ export function ImportPostmanDialog({ onClose }: { onClose: () => void }) {
               </div>
             )}
           </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={onClose} className="btn btn-secondary">
-              Close
-            </button>
+          <div className="flex justify-end">
             <button
               type="button"
               onClick={() => {

@@ -1,6 +1,7 @@
 import { useScopedId } from '../../../components/id-scope';
 import type { ExtractRow } from '../types';
 import type { Issues } from '../validation';
+import { HEADER_NAME_MAX, JSON_PATH_MAX, VARIABLE_NAME_MAX } from '../../../lib/limits';
 
 type Props = {
   rows: ExtractRow[];
@@ -76,6 +77,7 @@ export function ExtractEditor({ rows, onChange, issues, hasEnvironment }: Props)
                   <div>
                     <input
                       aria-label={label(row.from === 'jsonPath' ? 'JSON path' : 'Header name')}
+                      maxLength={row.from === 'jsonPath' ? JSON_PATH_MAX : HEADER_NAME_MAX}
                       aria-invalid={Boolean(place)}
                       value={row.from === 'jsonPath' ? row.path : row.name}
                       onChange={(e) =>
@@ -95,6 +97,7 @@ export function ExtractEditor({ rows, onChange, issues, hasEnvironment }: Props)
                   <div>
                     <input
                       aria-label={label('Variable name')}
+                      maxLength={VARIABLE_NAME_MAX}
                       aria-invalid={Boolean(variable)}
                       value={row.variable}
                       onChange={(e) => update(index, { ...row, variable: e.target.value })}

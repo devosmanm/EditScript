@@ -1,6 +1,7 @@
 import { MAX_BODY_CHARS, MAX_TIMEOUT_MS, MAX_URL_LENGTH, MIN_TIMEOUT_MS } from './limits';
-import { validateAuth } from './auth-helper';
 import type { RequestFormValues } from './types';
+import { JSON_PATH_MAX, VALUE_MAX } from '../../lib/limits';
+import { validateAuth, VALUE_TOO_LONG } from './auth-helper';
 
 /**
  * Problems found before saving. Keys match the paths the server uses in its error details
@@ -58,6 +59,18 @@ export function validateRequestValues(values: RequestFormValues): Issues {
     }
   });
 
+  // A value that is too long is reported, never cut: it may be a token.
+  const valueLists = [
+    ['config.headers', config.headers],
+    ['config.queryParams', config.queryParams],
+    ['config.body.fields', config.body.type === 'form' ? config.body.fields : []],
+  ] as const;
+  for (const [base, rows] of valueLists) {
+    rows.forEach((row, index) => {
+      if (row.value.length > VALUE_MAX) errors[`${base}.${index}.value`] = VALUE_TOO_LONG;
+    });
+  }
+
   const { body } = config;
   if (body.type === 'json') {
     const problem = jsonProblem(body.content);
@@ -100,7 +113,7 @@ export function validateRequestValues(values: RequestFormValues): Issues {
     seenVariables.add(variable);
     if (row.from === 'jsonPath') {
       const text = row.path.trim();
-      if (!text.startsWith('$') || text === '$.' || text.length > 200) {
+      if (!text.startsWith('$') || text === '$.' || text.length > JSON_PATH_MAX) {
         errors[`${path}.path`] = 'Enter a path starting with $, for example $.data.token';
       } else if (/[*?()@]|\.\.|\[\s*:/.test(text)) {
         errors[`${path}.path`] =

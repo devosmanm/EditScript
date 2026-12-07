@@ -15,6 +15,7 @@
     "prebuild": "npm run db:generate",
     "pretypecheck": "npm run db:generate",
     "pretest": "npm run db:generate",
+    "email:test": "tsx --env-file-if-exists=.env scripts/send-test-email.ts",
     "secrets:migrate": "tsx --env-file-if-exists=.env scripts/migrate-secrets.ts"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
+    "nodemailer": "^10.6.1",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",

@@ -15,6 +15,7 @@ import { useRequestTabs } from '../../requests';
 import { RunRow } from '../components/RunRow';
 import { useRunner, type Run } from '../hooks/useRunner';
 import { runItems, type RunItem } from '../run-sequence';
+import { HelpTip } from '../../help';
 
 type Place = { name: string; crumbs: Crumb[]; items: RunItem[] };
 
@@ -94,7 +95,10 @@ function Runner({ place }: { place: Place }) {
     <main className="flex-1 space-y-5 p-6 lg:p-8">
       <header className="space-y-2">
         <Breadcrumbs items={place.crumbs} />
-        <h1 className="break-words text-2xl font-semibold">Run: {place.name}</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="break-words text-2xl font-semibold">Run: {place.name}</h1>
+          <HelpTip topic="runner" />
+        </div>
         <p className="max-w-prose text-sm text-fg-secondary">
           Sends the saved requests one after another, including ones that change or delete data.
           Values saved by one request can be used by the next. A request passes if its tests pass,

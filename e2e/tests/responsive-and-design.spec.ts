@@ -195,7 +195,8 @@ test.describe('approved design, as the browser renders it', () => {
     await expect(idle).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   });
 
-  test('HTTP methods are quiet text: neutral colour, no fill', async ({ page }) => {
+  // Methods are coloured as in Postman (approved 2026-11-28, docs/design.md section 19).
+  test('HTTP methods are quiet text: coloured by method, no fill', async ({ page }) => {
     await page.goto('/');
     const label = page
       .getByRole('navigation', { name: 'Collections' })
@@ -203,7 +204,7 @@ test.describe('approved design, as the browser renders it', () => {
       .first();
     await expect(label).toHaveText('GET');
     await expect(label).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect(label).toHaveCSS('color', 'rgb(75, 80, 99)');
+    await expect(label).toHaveCSS('color', 'rgb(4, 120, 87)'); // --color-method-get
   });
 
   test('the interface uses the approved fonts and a light page background', async ({ page }) => {

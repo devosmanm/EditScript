@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { defineConfig } from '@playwright/test';
-import { API_PORT, WEB_PORT, WEB_URL } from './constants';
+import { fileURLToPath } from 'node:url';
+import { API_PORT, OUTBOX_URL, WEB_PORT, WEB_URL } from './constants';
 
 // Real-browser tests for DevAPI Studio. They start their OWN copies of the API and the web app on
 // separate ports, so they never disturb (or depend on) a development server that is already
@@ -49,6 +50,10 @@ export default defineConfig({
         PORT: String(API_PORT),
         APP_ORIGIN: WEB_URL,
         AUTH_RATE_LIMIT_MAX: '1000',
+        // Mail goes to a folder, and accounts must confirm their address, as in production.
+        EMAIL_PROVIDER: 'file',
+        EMAIL_OUTBOX_DIR: fileURLToPath(OUTBOX_URL),
+        REQUIRE_VERIFIED_EMAIL: 'true',
         LOG_LEVEL: 'warn',
       },
     },

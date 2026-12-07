@@ -28,6 +28,8 @@ export type ExecutionDeps = {
   enabled: boolean;
   /** Saves a sanitized record of each run. Failing to save never changes what the user gets. */
   recordRun: HistoryRecorder;
+  /** When given, answers whether this user's account may send yet (address confirmation). */
+  maySend?: (userId: string) => Promise<boolean>;
 };
 
 type ExecuteArgs = {
@@ -96,6 +98,14 @@ export function createExecutionService(deps: ExecutionDeps) {
         503,
         'EXECUTION_DISABLED',
         'Sending requests is turned off on this server.',
+      );
+    }
+
+    if (deps.maySend && !(await deps.maySend(userId))) {
+      throw new AppError(
+        403,
+        'EMAIL_NOT_VERIFIED',
+        'Confirm your email address before sending requests. You can ask for a new link in Settings.',
       );
     }
 

@@ -137,6 +137,7 @@ const endsRun = (error: unknown) =>
   !(error instanceof ApiError) ||
   error.status === 401 ||
   error.code === 'EXECUTION_DISABLED' ||
+  error.code === 'EMAIL_NOT_VERIFIED' ||
   isRateLimit(error);
 
 function failureStep(error: unknown): Step {
