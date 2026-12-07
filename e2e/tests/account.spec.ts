@@ -1,53 +1,18 @@
-import { readdir, readFile } from 'node:fs/promises';
-import { OUTBOX_URL } from '../constants';
 import { expect, PASSWORD, test } from '../fixtures';
+import { linkIn, newestMail } from '../mail';
 
 // Confirming an address, resetting a password and deleting an account in a real browser, against
 // the real API. The API writes its mail to a folder, and the links are followed from there.
 
-type Mail = { to: string; subject: string; text: string };
-
-/** The newest message to this address with this subject, once it has been written. */
-async function linkFromMail(email: string, subject: RegExp): Promise<string> {
-  let link = '';
-  await expect
-    .poll(
-      async () => {
-        const names = await readdir(OUTBOX_URL).catch(() => [] as string[]);
-        for (const name of names.sort().reverse()) {
-          const text = await readFile(new URL(name, OUTBOX_URL), 'utf8').catch(() => '');
-          if (!text.includes(email)) continue;
-          const mail = JSON.parse(text) as Mail;
-          if (mail.to !== email || !subject.test(mail.subject)) continue;
-          link = /https?:\/\/\S+#token=\S+/.exec(mail.text)?.[0] ?? '';
-          return link !== '';
-        }
-        return false;
-      },
-      { timeout: 20_000 },
-    )
-    .toBe(true);
-  return link;
-}
+const linkFromMail = async (email: string, subject: RegExp) =>
+  linkIn(await newestMail(email, subject));
 
 test.describe('account', () => {
-  test('the emailed link confirms the address and the reminder goes away', async ({
-    page,
-    account,
-  }) => {
-    await page.goto('/');
-    const banner = page.getByRole('region', { name: 'Email confirmation' });
-    await expect(banner).toContainText(account.email);
-
-    await page.goto(await linkFromMail(account.email, /Confirm your email/));
-    // The token leaves the address bar as soon as it has been read.
-    await expect(page).toHaveURL(/\/verify-email$/);
+  test('a used confirmation link is refused', async ({ page, account }) => {
+    // The fixture already used it.
+    await page.goto(linkIn(await newestMail(account.email, /Confirm your email/)));
     await page.getByRole('button', { name: 'Confirm my email address' }).click();
-    await expect(page.getByRole('status')).toContainText('is confirmed');
-
-    await page.getByRole('link', { name: 'Go to DevAPI Studio' }).click();
-    await expect(page.getByRole('heading', { name: 'Personal workspace', level: 1 })).toBeVisible();
-    await expect(banner).toHaveCount(0);
+    await expect(page.getByRole('alert')).toContainText('not valid or has expired');
   });
 
   test('a forgotten password is replaced through the emailed link', async ({ page, account }) => {

@@ -2,8 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { passwordInputProps, ShowPassword } from '../../../components/ShowPassword';
 import { ApiError } from '../../../lib/api-client';
 import { useChangePassword } from '../hooks/useSession';
-
-const MIN_LENGTH = 12;
+import { PASSWORD_MAX, PASSWORD_MIN } from '../../../lib/limits';
 
 /**
  * Change the password of the signed-in account. The current password is asked for again, the new
@@ -41,8 +40,11 @@ export function ChangePasswordForm() {
     event.preventDefault();
     const found: Record<string, string> = {};
     if (current === '') found['currentPassword'] = 'Enter your current password.';
-    if (next.length < MIN_LENGTH) found['newPassword'] = `Use at least ${MIN_LENGTH} characters.`;
-    else if (next === current) {
+    if (next.length < PASSWORD_MIN)
+      found['newPassword'] = `Use at least ${PASSWORD_MIN} characters.`;
+    else if (next.length > PASSWORD_MAX) {
+      found['newPassword'] = `Use at most ${PASSWORD_MAX} characters.`;
+    } else if (next === current) {
       found['newPassword'] = 'Choose a password that is different from the current one.';
     }
     if (again !== next) found['again'] = 'The two new passwords are not the same.';
@@ -123,7 +125,7 @@ export function ChangePasswordForm() {
         next,
         setNext,
         'new-password',
-        `Use at least ${MIN_LENGTH} characters.`,
+        `Use at least ${PASSWORD_MIN} characters.`,
       )}
       {field('again', 'New password again', again, setAgain, 'new-password')}
       <ShowPassword checked={visible} onChange={setVisible} label="Show passwords" />

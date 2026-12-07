@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { renderEmail } from '../../infrastructure/email/layout.js';
-import { confirmationEmail, passwordChangedEmail, passwordResetEmail } from './account.emails.js';
+import {
+  backupCodeUsedEmail,
+  confirmationEmail,
+  passwordChangedEmail,
+  passwordResetEmail,
+  twoStepChangedEmail,
+  twoStepCodeEmail,
+} from './account.emails.js';
 
 const LINK = 'https://app.example.test/verify-email#token=abc-DEF_123';
 
@@ -58,5 +65,26 @@ describe('the layout', () => {
     const { html, text } = renderEmail({ heading: 'H', preview: 'P', paragraphs: ['Body.'] });
     expect(html).not.toContain('<a ');
     expect(text).toBe('H\n\nBody.\n\nDevAPI Studio');
+  });
+});
+
+describe('the two-step emails', () => {
+  it('show the code in both versions and keep it out of the subject', () => {
+    const message = twoStepCodeEmail('a@b.test', '482913', 10, 'sign_in');
+    expect(message.text).toContain('482913');
+    expect(message.html).toContain('482913');
+    expect(message.subject).not.toContain('482913');
+    expect(message.text).toContain('once, for 10 minutes');
+  });
+
+  it('have no links to follow, and load nothing', () => {
+    for (const message of [
+      twoStepCodeEmail('a@b.test', '482913', 10, 'enable'),
+      twoStepChangedEmail('a@b.test', true),
+      twoStepChangedEmail('a@b.test', false),
+      backupCodeUsedEmail('a@b.test', 7),
+    ]) {
+      expect(message.html).not.toMatch(/href=|<img|<script|\ssrc=/i);
+    }
   });
 });

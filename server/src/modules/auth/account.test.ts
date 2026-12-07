@@ -72,8 +72,9 @@ async function signUp(target: typeof mailApp = mailApp, label = 'account') {
   const email = uniqueEmail(label);
   const res = await browser.post('/api/v1/auth/register').send({ email, password: TEST_PASSWORD });
   if (res.status !== 201) throw new Error(`Test setup: register ${res.status}`);
-  const workspaces = await browser.get('/api/v1/workspaces');
-  const workspaceId = workspaces.body.data[0].id as string;
+  // Read from "me", which works before the address is confirmed.
+  const current = await browser.get('/api/v1/auth/me');
+  const workspaceId = current.body.data.workspaces[0].id as string;
   return {
     browser,
     email,
@@ -256,37 +257,61 @@ describe('resetting a forgotten password', () => {
   });
 });
 
-describe('requiring a confirmed address before sending', () => {
-  it('refuses to send until the address is confirmed, for sends and test runs', async () => {
+describe('requiring a confirmed address before using the app', () => {
+  it('refuses all workspace data, and sending, until the address is confirmed', async () => {
     const server = await startServer((_req, res) => res.end('ok'));
     servers.push(server);
     const user = await signUp(strictApp);
-    const send = () =>
-      user.browser.post(`${user.base}/executions`).send({
-        request: { method: 'GET', urlTemplate: `http://127.0.0.1:${server.port}/` },
-      });
+    const url = `http://127.0.0.1:${server.port}/`;
+    const attempts = () => [
+      user.browser.get('/api/v1/workspaces'),
+      user.browser.get(`/api/v1/workspaces/${user.workspaceId}`),
+      user.browser.patch(`/api/v1/workspaces/${user.workspaceId}`).send({ name: 'X' }),
+      user.browser.get(`${user.base}/collections`),
+      user.browser.post(`${user.base}/collections`).send({ name: 'C' }),
+      user.browser.get(`${user.base}/environments`),
+      user.browser.get(`${user.base}/history`),
+      user.browser.post(`${user.base}/imports/postman`).send({ collection: {} }),
+      user.browser
+        .post(`${user.base}/executions`)
+        .send({ request: { method: 'GET', urlTemplate: url } }),
+    ];
 
-    const refused = await send();
-    expect(refused.status).toBe(403);
-    expect(refused.body.error.code).toBe('EMAIL_NOT_VERIFIED');
-    // Everything else works.
-    const collection = await user.browser.post(`${user.base}/collections`).send({ name: 'C' });
-    expect(collection.status).toBe(201);
-    const saved = await user.browser.post(`${user.base}/requests`).send({
-      collectionId: collection.body.data.id,
-      name: 'R',
-      urlTemplate: `http://127.0.0.1:${server.port}/`,
-    });
-    await user.browser.put(`${user.base}/requests/${saved.body.data.id}/assertions`).send({
-      assertions: [{ type: 'status', operator: 'equals', expected: 200, enabled: true }],
-    });
-    const tested = await user.browser.post(`${user.base}/requests/${saved.body.data.id}/test`);
-    expect(tested.status).toBe(403);
+    for (const [index, refused] of (await Promise.all(attempts())).entries()) {
+      expect(refused.status, `attempt ${index}`).toBe(403);
+      expect(refused.body.error.code).toBe('EMAIL_NOT_VERIFIED');
+    }
+    expect(await prisma.collection.count({ where: { workspaceId: user.workspaceId } })).toBe(0);
 
-    await confirm(tokenIn(await nextMail(user.email, /Confirm/), '/verify-email'));
-    const allowed = await send();
+    // What an unconfirmed account can still do: see itself, ask for the link, and sign out.
+    expect((await me(user.browser)).body.data).toMatchObject({
+      user: { emailVerified: false },
+      email: { verificationRequired: true },
+    });
+    expect((await user.browser.post('/api/v1/auth/email-confirmation/request')).status).toBe(202);
+
+    await confirm(tokenIn(await nextMail(user.email, /Confirm/, 2), '/verify-email'));
+    // The same session now works: no need to sign in again.
+    expect((await user.browser.get('/api/v1/workspaces')).status).toBe(200);
+    expect((await user.browser.get(`${user.base}/collections`)).status).toBe(200);
+    const allowed = await user.browser
+      .post(`${user.base}/executions`)
+      .send({ request: { method: 'GET', urlTemplate: url } });
     expect(allowed.status).toBe(200);
-    expect(allowed.body.data.response.statusCode).toBe(200);
+  });
+
+  it('applies to signing in later too, and still allows deleting the account', async () => {
+    const user = await signUp(strictApp);
+    const again = browserFor(strictApp);
+    const signedIn = await again
+      .post('/api/v1/auth/login')
+      .send({ email: user.email, password: TEST_PASSWORD });
+    expect(signedIn.status).toBe(200);
+    expect((await again.get('/api/v1/workspaces')).status).toBe(403);
+    const gone = await again
+      .post('/api/v1/auth/account/delete')
+      .send({ password: TEST_PASSWORD, confirmation: 'DELETE' });
+    expect(gone.status).toBe(204);
   });
 });
 

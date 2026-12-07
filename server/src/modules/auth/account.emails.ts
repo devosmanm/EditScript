@@ -56,3 +56,67 @@ export function passwordChangedEmail(to: string, resetPage: string): EmailMessag
     }),
   };
 }
+
+export function twoStepCodeEmail(
+  to: string,
+  code: string,
+  minutes: number,
+  purpose: 'sign_in' | 'enable',
+): EmailMessage {
+  const what =
+    purpose === 'sign_in'
+      ? 'Enter this code to finish signing in.'
+      : 'Enter this code to switch on two-step sign-in.';
+  return {
+    to,
+    // The code is not in the subject: subjects are often shown on locked screens.
+    subject:
+      purpose === 'sign_in'
+        ? 'Your DevAPI Studio sign-in code'
+        : 'Your code to switch on two-step sign-in',
+    ...renderEmail({
+      heading: purpose === 'sign_in' ? 'Your sign-in code' : 'Switch on two-step sign-in',
+      preview: what,
+      paragraphs: [what],
+      code,
+      notes: [
+        `The code works once, for ${minutes} minutes. Never share it with anyone.`,
+        'If this was not you, change your password now.',
+      ],
+    }),
+  };
+}
+
+export function twoStepChangedEmail(to: string, enabled: boolean): EmailMessage {
+  const state = enabled ? 'on' : 'off';
+  return {
+    to,
+    subject: `Two-step sign-in is now ${state}`,
+    ...renderEmail({
+      heading: `Two-step sign-in is ${state}`,
+      preview: 'A security setting of your account changed.',
+      paragraphs: [
+        enabled
+          ? 'From now on, signing in needs your password and a code sent to this address.'
+          : 'Signing in now needs only your password.',
+      ],
+      notes: ['If you did not make this change, reset your password at once.'],
+    }),
+  };
+}
+
+export function backupCodeUsedEmail(to: string, left: number): EmailMessage {
+  return {
+    to,
+    subject: 'A backup code was used to sign in',
+    ...renderEmail({
+      heading: 'A backup code was used',
+      preview: 'Someone signed in with one of your backup codes.',
+      paragraphs: [
+        'Someone just signed in to your account with a backup code.',
+        `Backup codes left: ${left}. You can make new ones in Settings.`,
+      ],
+      notes: ['If this was not you, reset your password at once.'],
+    }),
+  };
+}

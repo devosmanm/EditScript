@@ -20,6 +20,7 @@ import {
 } from './account.repository.js';
 import { confirmationEmail, passwordChangedEmail, passwordResetEmail } from './account.emails.js';
 import type { PasswordResetInput } from './auth.schema.js';
+import { createTwoStepService } from './two-step.service.js';
 
 const MINUTE_MS = 60 * 1000;
 export const RESET_LINK_MINUTES = 30;
@@ -118,6 +119,7 @@ export function createAccountService(deps: {
 
   return {
     emailEnabled,
+    twoStep: createTwoStepService({ mailer: deps.mailer }),
     verificationRequired: deps.requireVerifiedEmail,
 
     /** After registering: the account exists whether or not the message gets through. */

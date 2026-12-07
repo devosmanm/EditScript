@@ -50,10 +50,10 @@ export default defineConfig({
         PORT: String(API_PORT),
         APP_ORIGIN: WEB_URL,
         AUTH_RATE_LIMIT_MAX: '1000',
-        // Mail goes to a folder; sending requests does not wait for a confirmed address.
+        // Mail goes to a folder, and accounts must confirm their address, as in production.
         EMAIL_PROVIDER: 'file',
         EMAIL_OUTBOX_DIR: fileURLToPath(OUTBOX_URL),
-        REQUIRE_VERIFIED_EMAIL: 'false',
+        REQUIRE_VERIFIED_EMAIL: 'true',
         LOG_LEVEL: 'warn',
       },
     },

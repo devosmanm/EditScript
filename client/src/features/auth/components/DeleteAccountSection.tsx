@@ -5,6 +5,7 @@ import { passwordInputProps, ShowPassword } from '../../../components/ShowPasswo
 import { ApiError } from '../../../lib/api-client';
 import { deleteAccount } from '../api/auth.api';
 import { sessionQueryKey, useSession } from '../hooks/useSession';
+import { HelpTip } from '../../help';
 
 const WORD = 'DELETE';
 
@@ -70,9 +71,12 @@ export function DeleteAccountSection() {
 
   return (
     <section aria-labelledby={`${id}-heading`} className="card max-w-2xl p-5">
-      <h2 id={`${id}-heading`} className="text-base font-semibold">
-        Delete account
-      </h2>
+      <div className="flex items-center gap-2">
+        <h2 id={`${id}-heading`} className="text-base font-semibold">
+          Delete account
+        </h2>
+        <HelpTip topic="delete-account" />
+      </div>
       <p className="mt-2 text-sm text-fg-secondary">
         Permanently deletes your account and everything in your workspace: collections, requests,
         environments, history and documents. This cannot be undone, and there is no backup you can
@@ -116,6 +120,7 @@ export function DeleteAccountSection() {
             </label>
             <input
               id={`${id}-word`}
+              maxLength={WORD.length}
               value={word}
               onChange={(e) => setWord(e.target.value)}
               autoComplete="off"

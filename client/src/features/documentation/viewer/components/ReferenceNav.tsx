@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import { searchNames, searchOperations } from '../model/search';
 import type { OperationSummary, SpecView } from '../model/view-types';
 import { MethodBadge } from '../../../../components/MethodBadge';
+import { SEARCH_MAX } from '../../../../lib/limits';
 
 export type Selection =
   | { kind: 'overview' }
@@ -107,6 +108,7 @@ export function ReferenceNav({ spec, selection, query, onQuery, onSelect }: Prop
         </label>
         <input
           id="reference-search"
+          maxLength={SEARCH_MAX}
           type="search"
           value={query}
           onChange={(e) => onQuery(e.target.value)}

@@ -5,6 +5,8 @@ import { LoadingState } from '../../../components/Skeleton';
 import { HistoryDetails } from '../components/HistoryDetails';
 import { HistoryRow } from '../components/HistoryRow';
 import { useHistory, useHistoryActions } from '../hooks/useHistory';
+import { HelpTip } from '../../help';
+import { SEARCH_MAX } from '../../../lib/limits';
 
 type ResultFilter = 'all' | 'response' | 'transport_error';
 
@@ -41,7 +43,10 @@ export function HistoryPage() {
       {/* The layout follows the width of this area (not of the window), so an open sidebar counts too. */}
       <main className="@container flex-1 p-4 sm:p-6 lg:p-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold">History</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-semibold">History</h1>
+            <HelpTip topic="history" />
+          </div>
           {entries.length > 0 &&
             (confirmingClear ? (
               <span
@@ -112,6 +117,7 @@ export function HistoryPage() {
                 </label>
                 <input
                   id="history-filter"
+                  maxLength={SEARCH_MAX}
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}

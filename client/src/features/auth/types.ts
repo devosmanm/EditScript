@@ -4,6 +4,8 @@ export type User = {
   createdAt: string;
   /** True once the address was confirmed with a link sent to it. */
   emailVerified?: boolean;
+  /** True while a code from the email is asked for after the password. */
+  twoFactorEnabled?: boolean;
 };
 
 export type Workspace = {
@@ -21,3 +23,11 @@ export type CurrentSession = {
 };
 
 export type Credentials = { email: string; password: string };
+
+/** The password was right, and either that was enough or a code is still needed. */
+export type SignInResult =
+  { user: User } | { twoFactorRequired: true; challenge: string; codeSent: boolean };
+
+/** True while the account may only confirm its address. The server enforces this itself. */
+export const mustConfirmEmail = (session: CurrentSession) =>
+  session.email?.verificationRequired === true && session.user.emailVerified === false;

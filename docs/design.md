@@ -917,3 +917,48 @@ The owner asked for this under 700px. It applies up to 900px because the one-lin
 **How emails look (owner request 2026-12-07).** One layout for every message (`infrastructure/email/layout.ts`): the app wordmark, a white card with an indigo top edge, one button, the same address written out below it, and small print. Tables and inline styles only; no images, web fonts or tracking, so opening a message loads nothing. Each message also has a plain-text version. The button uses indigo 700 (`#5252d9`) rather than the app’s 600, for readable white text. The words of the account emails are in `modules/auth/account.emails.ts`.
 
 **Show password (owner request 2026-12-07).** A checkbox on every account password form (sign in, register, reset, change, delete). One checkbox covers all the fields of its form. Spell checking is off on these fields, and the change and delete forms start hidden again after use.
+
+# 34. Two-step sign-in (owner-approved 2026-12-07)
+
+Chosen by the owner: a **code sent by email** after the password (not an authenticator app).
+
+- **Switching on** (Settings): the password, then a code sent to the confirmed address (which proves codes arrive). It then shows **8 backup codes, once**, and ends the account's other sessions. Offered only when the server can send mail and the address is confirmed.
+- **Signing in:** a correct password gives **no session**, only a challenge and an emailed 6-digit code (10 minutes). The code step gives the session. A backup code works instead, once each, including when the email cannot be sent.
+- **Limits:** 5 tries per sign-in (counted before the code is checked, so parallel guesses cannot exceed it); 3 messages per sign-in; 10 sign-ins started per account per hour; a per-IP limit on the code endpoints. A new sign-in retires the previous code; a password change or reset retires waiting codes.
+- **Storage:** hashes only. The code's hash includes the challenge token, which the database does not hold.
+- **Switching off or making new backup codes** needs the password. Turning it on or off, and using a backup code, send a notice.
+- **What it does not protect against:** someone who controls the email account (it also receives password resets). If the server stops being able to send mail, only backup codes work.
+
+**Not included.** Authenticator apps, security keys, "remember this device".
+
+# 35. Confirming the address before using the app (owner request 2026-12-07)
+
+Replaces the earlier rule (section 33) where an unconfirmed account could use everything except sending.
+
+- **Sign-up:** the confirmation link is sent automatically and the person lands on "Check your email" (send again, "I have confirmed it", or sign out if the address was mistyped). The page checks every few seconds, so it moves on by itself, also when the link was opened on another device.
+- **Confirming** in the signed-in browser goes straight to the dashboard; elsewhere it says so and offers sign-in.
+- **Enforced by the server:** every workspace route answers 403 `EMAIL_NOT_VERIFIED` until the address is confirmed. An unconfirmed session can only see its own account, ask for the link, change its password, delete the account and sign out.
+- **When it applies:** `REQUIRE_VERIFIED_EMAIL`, on by default with `smtp`. Never when the server cannot send mail (nobody could confirm); a production server in that state logs a warning at startup.
+- **Existing accounts** that were never confirmed meet the same page at their next visit.
+
+# 36. Built-in help (owner request 2026-12-07)
+
+For people who are not programmers, separate from the OpenAPI Documentation module (it does not depend on it, so it also belongs on `live`).
+
+- **Help pages** (a "Help" item in the main menu): one layout, a topic with a search box and every topic listed by group beside it (a button opens the list on small screens). `/help` opens the first topic (owner request: no separate card page). No previous/next controls (owner request). The list has three distinct looks: group heading (bold capitals, line above), topic (indented) and the open topic, styled like the active item of the main menu (left bar, light brand background, brand text; owner request).
+- **"?" icons** beside harder things (Collections, the environment picker, the request tabs, Response, Environments, History, Run, Two-step sign-in, Delete account). Pointing or tabbing shows one sentence; clicking opens the topic in a pop-up, so the page and anything typed stay, with a link to the full page.
+- **The words** are data in `client/src/features/help/content.ts` (no HTML). Keep them in step with the screens.
+- **Writing rules:** short plain sentences; **bold** for what you press or choose, code style for what you type or read exactly; numbered steps for actions, tables for comparisons, an example box for addresses and data; "Tip" for advice and "Be careful" for anything that changes or deletes. Names must match the screens.
+- **Typography:** lines of about 65 characters, open line spacing, full-strength text colour.
+
+# 37. Closing pop-ups (owner request 2026-12-07)
+
+Every pop-up has a ✕ in its top-right corner (built into `ModalDialog`). It does the same as Escape, so on a question it means "cancel", never a choice. There are no separate "Close" buttons; "Cancel" stays on forms and questions.
+
+# 38. Scrollbars (owner request 2026-12-07)
+
+Slim (6px), in the brand colour, with no track or arrows. A vertical bar is drawn 80px long at most. The browser cannot be told to shorten the real thumb, so its middle is painted: the bar stops a little short of the top and bottom, and the empty part around it can still be dragged. Firefox keeps its own length.
+
+# 39. Limits on text boxes (owner request 2026-12-07)
+
+The numbers are the server's, kept for the app in `client/src/lib/limits.ts`. Names, emails and searches stop at the limit. Passwords, tokens, keys, row values, addresses and bodies are never cut (a shortened secret fails without saying why); they show a message.

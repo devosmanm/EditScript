@@ -126,13 +126,14 @@ describe('confirming an email address', () => {
   });
 
   it('reminds an unconfirmed account, and can send the link again', async () => {
+    // Where confirming is not required, the app is usable and a bar reminds.
     const { calls } = mockApi({
-      ...session(false, true),
+      ...session(false),
       'POST /api/v1/auth/email-confirmation/request': { status: 202, body: { data: null } },
     });
     renderApp('/');
     const banner = await screen.findByRole('region', { name: 'Email confirmation' });
-    expect(banner.textContent).toMatch(/dev@example\.test to send requests/);
+    expect(banner.textContent).toMatch(/dev@example\.test\./);
     fireEvent.click(within(banner).getByRole('button', { name: 'Send the link again' }));
     expect((await within(banner).findByRole('status')).textContent).toMatch(/Check your inbox/);
     expect(posts(calls)).toHaveLength(1);
@@ -199,5 +200,77 @@ describe('deleting the account', () => {
     fireEvent.click(submit());
     expect((await screen.findByRole('alert')).textContent).toBe('The password is not correct.');
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
+  });
+});
+
+describe('when the address must be confirmed first', () => {
+  const waiting = () => screen.findByRole('heading', { name: 'Check your email' });
+
+  it.each(['/', '/settings', '/history', '/environments'])(
+    'shows "Check your email" instead of %s',
+    async (path) => {
+      const { calls } = mockApi(session(false, true));
+      renderApp(path);
+      await waiting();
+      expect(screen.getByText('dev@example.test')).toBeTruthy();
+      expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+      // None of the workspace was even asked for.
+      expect(calls.filter((call) => call.path.includes('/workspaces/'))).toEqual([]);
+    },
+  );
+
+  it('can send the link again, and can sign out', async () => {
+    let signedIn = true;
+    const { calls } = mockApi({
+      'GET /api/v1/auth/me': () =>
+        signedIn
+          ? (session(false, true)['GET /api/v1/auth/me'] as { body: unknown })
+          : apiError(401, 'UNAUTHENTICATED', 'Authentication required.'),
+      'POST /api/v1/auth/email-confirmation/request': { status: 202, body: { data: null } },
+      'POST /api/v1/auth/logout': () => {
+        signedIn = false;
+        return { status: 204 };
+      },
+    });
+    renderApp('/check-email');
+    await waiting();
+    press('Send the link again');
+    expect((await screen.findByRole('status')).textContent).toMatch(/Check your inbox/);
+    press('Sign out');
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
+    expect(posts(calls)).toHaveLength(2);
+  });
+
+  it('opens the dashboard once the address is confirmed', async () => {
+    let confirmed = false;
+    mockApi({
+      'GET /api/v1/auth/me': () =>
+        session(confirmed, true)['GET /api/v1/auth/me'] as { body: unknown },
+    });
+    renderApp('/');
+    await waiting();
+    // Confirmed meanwhile, for example on a phone.
+    confirmed = true;
+    press('I have confirmed it');
+    expect(
+      await screen.findByRole('heading', { name: 'Personal workspace', level: 1 }),
+    ).toBeTruthy();
+  });
+
+  it('goes straight to the dashboard after confirming in the signed-in browser', async () => {
+    let confirmed = false;
+    mockApi({
+      'GET /api/v1/auth/me': () =>
+        session(confirmed, true)['GET /api/v1/auth/me'] as { body: unknown },
+      'POST /api/v1/auth/email-confirmation/confirm': () => {
+        confirmed = true;
+        return { status: 204 };
+      },
+    });
+    renderApp(`/verify-email#token=${TOKEN}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm my email address' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Personal workspace', level: 1 }),
+    ).toBeTruthy();
   });
 });

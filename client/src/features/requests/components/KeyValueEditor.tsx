@@ -3,6 +3,7 @@ import { useScopedId } from '../../../components/id-scope';
 import { MAX_ROWS } from '../limits';
 import type { Issues } from '../validation';
 import { SECRET_MASK, type KeyValueRow } from '../types';
+import { KEY_MAX } from '../../../lib/limits';
 
 type Props = {
   /** Plural name used in labels, for example "Header". */
@@ -112,6 +113,7 @@ export function KeyValueEditor({
                 {/* A switched-off row is muted and struck through, and still fully editable. */}
                 <input
                   value={row.key}
+                  maxLength={KEY_MAX}
                   onChange={(e) => update(index, { key: e.target.value })}
                   ref={index === 0 ? firstName : undefined}
                   placeholder={keyPlaceholder}

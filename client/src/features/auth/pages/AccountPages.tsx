@@ -1,17 +1,27 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, type RouteObject } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, type RouteObject } from 'react-router-dom';
 import { passwordInputProps, ShowPassword } from '../../../components/ShowPassword';
 import { ApiError } from '../../../lib/api-client';
 import { confirmEmail, requestPasswordReset, resetPassword } from '../api/auth.api';
-import { sessionQueryKey } from '../hooks/useSession';
+import { ResendConfirmation } from '../components/EmailConfirmation';
+import { sessionQueryKey, useSession, useSignOut } from '../hooks/useSession';
+import { mustConfirmEmail } from '../types';
+import { EMAIL_MAX, PASSWORD_MAX, PASSWORD_MIN } from '../../../lib/limits';
 
-// Pages that work signed in or signed out: asking for a reset link, following the two kinds of
-// emailed link, and the goodbye after deleting an account.
+// Pages outside the app itself: asking for a reset link, following the two kinds of emailed link,
+// waiting for an address to be confirmed, and the goodbye after deleting an account.
 
-const MIN_LENGTH = 12;
-
-function Shell({ title, children }: { title: string; children: ReactNode }) {
+function Shell({
+  title,
+  children,
+  homeLink = true,
+}: {
+  title: string;
+  children: ReactNode;
+  /** Off where the app cannot be reached yet. */
+  homeLink?: boolean;
+}) {
   return (
     <main className="mx-auto mt-16 max-w-sm p-6">
       <p className="mb-4 flex items-center gap-2 font-semibold text-brand-950">
@@ -25,11 +35,13 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
       </p>
       <h1 className="text-2xl font-semibold">{title}</h1>
       <div className="card mt-6 space-y-4 p-6">{children}</div>
-      <p className="mt-4 text-sm">
-        <Link to="/" className="link font-medium">
-          Go to DevAPI Studio
-        </Link>
-      </p>
+      {homeLink && (
+        <p className="mt-4 text-sm">
+          <Link to="/" className="link font-medium">
+            Go to DevAPI Studio
+          </Link>
+        </p>
+      )}
     </main>
   );
 }
@@ -94,6 +106,7 @@ function ForgotPasswordPage() {
             </label>
             <input
               id="forgot-email"
+              maxLength={EMAIL_MAX}
               type="email"
               autoComplete="email"
               required
@@ -131,8 +144,10 @@ function ResetPasswordPage() {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (password.length < MIN_LENGTH) setLocal(`Use at least ${MIN_LENGTH} characters.`);
-    else if (password !== again) setLocal('The two passwords are not the same.');
+    if (password.length < PASSWORD_MIN) setLocal(`Use at least ${PASSWORD_MIN} characters.`);
+    else if (password.length > PASSWORD_MAX) {
+      setLocal(`Use at most ${PASSWORD_MAX} characters.`);
+    } else if (password !== again) setLocal('The two passwords are not the same.');
     else {
       setLocal(null);
       reset.mutate({ token: token as string, password });
@@ -176,7 +191,7 @@ function ResetPasswordPage() {
               className="input mt-1"
             />
             <p id="new-password-hint" className="field-hint mt-1">
-              Use at least {MIN_LENGTH} characters.
+              Use at least {PASSWORD_MIN} characters.
             </p>
           </div>
           <div>
@@ -212,6 +227,7 @@ function ResetPasswordPage() {
 function VerifyEmailPage() {
   const token = useLinkToken();
   const queryClient = useQueryClient();
+  const session = useSession();
   // A button rather than confirming on load: a program that only opens links changes nothing.
   const confirm = useMutation({
     mutationFn: confirmEmail,
@@ -219,10 +235,17 @@ function VerifyEmailPage() {
   });
   const problem = messageFor(confirm.error);
 
+  if (confirm.isSuccess && session.data) return <Navigate to="/" replace />;
+
   return (
     <Shell title="Confirm your email address">
       {confirm.isSuccess ? (
-        <p role="status">Thank you. Your email address is confirmed.</p>
+        <>
+          <p role="status">Thank you. Your email address is confirmed.</p>
+          <Link to="/login" className="btn btn-primary w-full">
+            Sign in
+          </Link>
+        </>
       ) : !token ? (
         <MissingLink />
       ) : (
@@ -246,6 +269,58 @@ function VerifyEmailPage() {
   );
 }
 
+/**
+ * Where a new account waits. It checks again every few seconds, so it moves on by itself once the
+ * link is used, even if that happened on another device.
+ */
+function CheckEmailPage() {
+  const session = useSession({ refetchInterval: 5000 });
+  const signOut = useSignOut();
+
+  if (session.isPending) {
+    return (
+      <p role="status" className="p-8 text-fg-secondary">
+        Loading…
+      </p>
+    );
+  }
+  if (!session.data) return <Navigate to="/login" replace />;
+  if (!mustConfirmEmail(session.data)) return <Navigate to="/" replace />;
+
+  return (
+    <Shell title="Check your email" homeLink={false}>
+      <p>
+        We sent a confirmation link to{' '}
+        <strong className="break-all font-semibold">{session.data.user.email}</strong>. Open it to
+        finish creating your account.
+      </p>
+      <p className="field-hint text-sm">
+        It can take a minute. Look in your spam folder too. The link works once, for 24 hours.
+      </p>
+      <ResendConfirmation />
+      <button
+        type="button"
+        onClick={() => void session.refetch()}
+        className="btn btn-primary w-full"
+      >
+        I have confirmed it
+      </button>
+      <p className="border-t border-line pt-3 text-sm text-fg-secondary">
+        Wrong address?{' '}
+        <button
+          type="button"
+          disabled={signOut.isPending}
+          onClick={() => signOut.mutate()}
+          className="link font-medium"
+        >
+          Sign out
+        </button>{' '}
+        and create an account with the right one.
+      </p>
+    </Shell>
+  );
+}
+
 function AccountDeletedPage() {
   return (
     <Shell title="Account deleted">
@@ -258,5 +333,6 @@ export const accountRoutes: RouteObject[] = [
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
   { path: '/verify-email', element: <VerifyEmailPage /> },
+  { path: '/check-email', element: <CheckEmailPage /> },
   { path: '/account-deleted', element: <AccountDeletedPage /> },
 ];

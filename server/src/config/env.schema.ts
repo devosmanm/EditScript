@@ -49,6 +49,13 @@ export const envSchema = z
     SESSION_IDLE_MINUTES: z.coerce.number().int().min(1).max(1440).default(30),
     /** Max login/register attempts per IP per 15 minutes. */
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
+    /** Max wrong passwords for one email per 15 minutes, from any number of addresses. */
+    AUTH_ACCOUNT_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
+    /**
+     * How many proxies (the host's go-betweens) stand in front of this server, so the visitor's own
+     * address can be read. 0 when none. Too high lets a visitor fake their address.
+     */
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
 
     // ---- Email (password reset and address confirmation) ----------------------------------
     /**
@@ -70,8 +77,8 @@ export const envSchema = z
     /** Where "file" writes messages. */
     EMAIL_OUTBOX_DIR: z.string().min(1).default('.outbox'),
     /**
-     * Must an address be confirmed before requests can be sent? If unset: yes with "smtp" (real
-     * mail), no otherwise.
+     * Must an address be confirmed before the app can be used at all? If unset: yes with "smtp"
+     * (real mail), no otherwise.
      */
     REQUIRE_VERIFIED_EMAIL: z.enum(['true', 'false']).optional(),
 

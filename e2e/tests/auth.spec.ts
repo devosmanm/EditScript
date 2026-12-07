@@ -1,4 +1,5 @@
 import { expect, PASSWORD, test, uniqueEmail } from '../fixtures';
+import { linkIn, newestMail } from '../mail';
 
 // Sign-up and sign-in through the real form, against the real API and database.
 
@@ -9,13 +10,28 @@ test.describe('accounts', () => {
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   });
 
-  test('registers, lands on an empty dashboard, signs out and signs back in', async ({ page }) => {
+  test('registers, confirms by email, lands on the dashboard, signs out and back in', async ({
+    page,
+  }) => {
     const email = uniqueEmail('signup');
 
     await page.goto('/register');
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await page.getByRole('button', { name: 'Create account' }).click();
+
+    // No dashboard until the address is confirmed, whatever address is typed.
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await expect(page.getByText(email)).toBeVisible();
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/check-email$/);
+    await page.goto('/settings');
+    await expect(page).toHaveURL(/\/check-email$/);
+    expect((await page.request.get('/api/v1/workspaces')).status()).toBe(403);
+
+    // The link arrives by itself; following it leads to the dashboard.
+    await page.goto(linkIn(await newestMail(email, /Confirm your email/)));
+    await page.getByRole('button', { name: 'Confirm my email address' }).click();
 
     // First visit: the workspace is empty and says what to do next.
     await expect(page.getByRole('heading', { name: 'Personal workspace', level: 1 })).toBeVisible();

@@ -4,6 +4,7 @@ import {
   DashboardIcon,
   DocumentationIcon,
   EnvironmentsIcon,
+  HelpIcon,
   HistoryIcon,
   NEW_BUTTON_CLASS,
   PlusIcon,
@@ -36,6 +37,7 @@ const NAV = [
   { to: '/documentation', label: 'Documentation', end: false, Icon: DocumentationIcon },
   { to: '/history', label: 'History', end: false, Icon: HistoryIcon },
   { to: '/settings', label: 'Settings', end: false, Icon: SettingsIcon },
+  { to: '/help', label: 'Help', end: false, Icon: HelpIcon },
 ];
 
 /**
@@ -150,7 +152,7 @@ function AppFrame() {
             aria-label={open ? 'Hide sidebar' : 'Show sidebar'}
             className="btn btn-ghost btn-sm px-2"
           >
-            <SidebarIcon className="size-5" />
+            <SidebarIcon className="size-5" open={open} />
           </button>
           <Link to="/" className="flex items-center gap-2 font-semibold text-brand-950">
             <span

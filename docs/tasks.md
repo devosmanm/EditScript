@@ -799,3 +799,17 @@ The owner approved building the three additions in this order: (1) passing value
 - 2026-12-03: the Resend provider was removed at the owner’s request; earlier notes about it above are history. Real mail goes through SMTP (Gmail by default).
 - 2026-12-07: the owner ran `email:test` with Gmail over SMTP and the message arrived. Still to check: the confirmation and reset links in the running app.
 - 2026-12-07: the owner confirmed an address in the running app with a link received by Gmail. Still to check: the password reset link.
+
+## 33. Two-step sign-in — 2026-12-07
+
+**Built and tested in the working tree, not committed.** Emailed codes with backup codes (`design.md` section 34).
+
+- Database: migration `20261207120000_two_step_sign_in` (`User.twoFactorEnabledAt`, `SignInChallenge`, `RecoveryCode`), additive, **applied to the hosted development database**; no drift.
+- Server: `modules/auth/two-step.*`; sign-in split into checking the password and starting the session. Client: the code step on the sign-in page and a Settings section.
+- Not verified: a code received through real Gmail.
+
+**Confirmation required before using the app — 2026-12-07, working tree, not committed** (`design.md` section 35). New `middleware/require-verified-email.ts`, `/check-email` page. Browser tests now run with the rule on and confirm each account by its emailed link (`e2e/mail.ts`). The owner's local `server/.env` has `REQUIRE_VERIFIED_EMAIL=false` from earlier testing: it must be `true` (or removed) to see the rule locally.
+
+**Built-in help — 2026-12-07, working tree, not committed** (`design.md` section 36). Type-check, lint and build only: at the owner's request **no tests were run** for it (its tests are written, in `features/help/help.test.tsx`), and the full browser suite was stopped after 17 passes. **Run the app tests and the full browser suite before deploying.**
+
+**Sign-in and sign-up limits — 2026-12-07 (not committed).** Per inbox: one account with the plain address and one with a `+` (Gmail dots and `googlemail.com` count as the same inbox; other domains only the `+` part). Existing accounts are untouched; deleting one frees its place. Wrong passwords: 10 per email per 15 minutes from any address (`AUTH_ACCOUNT_RATE_LIMIT_MAX`), kept in memory. `TRUST_PROXY_HOPS` (default 0) **must be set on the live host** and checked from two networks; this closes the `TRUST_PROXY` item above. Migration `20261207130000_row_level_security_account_tables` switches on row-level security for the three account tables (the development database had done it automatically; another database might not).

@@ -9,6 +9,8 @@ export type EmailContent = {
   /** The line a mail program shows next to the subject. */
   preview: string;
   paragraphs: string[];
+  /** A code to type, shown large. */
+  code?: string;
   /** The one thing to do, if any. Shown as a button, and written out in full below it. */
   action?: { label: string; url: string };
   /** Small print: how long a link lasts, what to do if this was not you. */
@@ -39,11 +41,12 @@ const escapeHtml = (value: string) =>
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
 
-function plainText({ heading, paragraphs, action, notes = [] }: EmailContent): string {
+function plainText({ heading, paragraphs, code, action, notes = [] }: EmailContent): string {
   return [
     heading,
     '',
     ...paragraphs,
+    ...(code ? ['', code] : []),
     ...(action ? ['', `${action.label}:`, action.url] : []),
     ...(notes.length > 0 ? ['', ...notes] : []),
     '',
@@ -65,7 +68,12 @@ function actionBlock({ label, url }: { label: string; url: string }): string {
 <p style="margin:0;font-family:${FONT};font-size:13px;line-height:1.5;word-break:break-all;"><a href="${href}" style="color:${COLOR.button};">${href}</a></p>`;
 }
 
-function htmlPage({ heading, preview, paragraphs, action, notes = [] }: EmailContent): string {
+function codeBlock(code: string): string {
+  return `<p style="margin:20px 0;padding:16px;text-align:center;background-color:${COLOR.page};border:1px solid ${COLOR.line};border-radius:8px;font-family:Consolas,Menlo,monospace;font-size:30px;font-weight:700;letter-spacing:8px;color:${COLOR.heading};">${escapeHtml(code)}</p>`;
+}
+
+function htmlPage(content: EmailContent): string {
+  const { heading, preview, paragraphs, code, action, notes = [] } = content;
   const body = paragraphs
     .map(
       (text) =>
@@ -107,6 +115,7 @@ ${notes.map((text) => `<p style="margin:0 0 6px;font-family:${FONT};font-size:13
           <td bgcolor="${COLOR.card}" style="border:1px solid ${COLOR.line};border-top:4px solid ${COLOR.brand};border-radius:12px;padding:32px 28px;">
 <h1 style="margin:0 0 16px;font-family:${FONT};font-size:22px;line-height:1.35;font-weight:600;color:${COLOR.heading};">${escapeHtml(heading)}</h1>
 ${body}
+${code ? codeBlock(code) : ''}
 ${action ? actionBlock(action) : ''}
 ${small}
           </td>

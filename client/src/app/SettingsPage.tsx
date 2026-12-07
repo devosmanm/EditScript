@@ -2,6 +2,7 @@ import {
   ChangePasswordForm,
   DeleteAccountSection,
   ResendConfirmation,
+  TwoStepSection,
   useSession,
   WorkspaceNameForm,
 } from '../features/auth';
@@ -77,6 +78,8 @@ export function SettingsPage() {
         <h3 className="mt-6 border-t border-line pt-4 text-sm font-semibold">Password</h3>
         <ChangePasswordForm />
       </section>
+
+      <TwoStepSection />
 
       <section aria-labelledby="appearance-heading" className="card max-w-2xl p-5">
         <h2 id="appearance-heading" className="text-base font-semibold">

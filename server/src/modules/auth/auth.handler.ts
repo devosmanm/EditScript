@@ -6,9 +6,10 @@ import { changePasswordSchema, loginSchema, registerSchema } from './auth.schema
 import {
   changePassword,
   getCurrentUser,
-  loginUser,
+  checkCredentials,
   logoutSession,
   registerUser,
+  startSession,
 } from './auth.service.js';
 
 /** The session cookie the browser sent, if any. Used to end the old session on sign-in. */
@@ -42,7 +43,14 @@ export function createAuthHandlers(accounts: AccountService) {
 
   const login: RequestHandler = async (req, res) => {
     const input = loginSchema.parse(req.body);
-    const { user, session } = await loginUser(input, presentedToken(req));
+    const found = await checkCredentials(input);
+    if (found.twoStep) {
+      // No session yet: only the code step gives one.
+      const waiting = await accounts.twoStep.beginSignIn(found);
+      res.status(200).json({ data: { twoFactorRequired: true, ...waiting } });
+      return;
+    }
+    const { user, session } = await startSession(found.id, presentedToken(req));
     setSessionCookie(res, session.token, session.expiresAt);
     res.status(200).json({ data: { user } });
   };

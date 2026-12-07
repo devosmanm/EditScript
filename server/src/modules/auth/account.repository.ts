@@ -128,6 +128,7 @@ export function resetPasswordWithToken(
       data: { usedAt: now },
     });
     await tx.session.deleteMany({ where: { userId } });
+    await tx.signInChallenge.deleteMany({ where: { userId } });
     return user;
   }, TRANSACTION_OPTIONS);
 }

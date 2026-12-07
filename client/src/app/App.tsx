@@ -10,6 +10,7 @@ import { AppShell } from './AppShell';
 import { DashboardPage } from './DashboardPage';
 import { NotFoundPage } from './NotFoundPage';
 import { SettingsPage } from './SettingsPage';
+import { helpRoutes } from '../features/help';
 
 /**
  * Route table. It is plain data so the real app (browser router) and the tests (in-memory
@@ -40,6 +41,7 @@ export const appRoutes: RouteObject[] = [
           { path: 'settings', element: <SettingsPage /> },
           ...documentationRoutes,
           ...runnerRoutes,
+          ...helpRoutes,
           { path: 'environments', element: <EnvironmentsPage /> },
           { path: 'environments/:environmentId', element: <EnvironmentEditorPage /> },
         ],

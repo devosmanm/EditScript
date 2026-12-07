@@ -14,6 +14,7 @@ import { requireTrustedOrigin } from './middleware/csrf-origin.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { requestId } from './middleware/request-id.js';
 import { requireAuth } from './middleware/require-auth.js';
+import { createRequireVerifiedEmail } from './middleware/require-verified-email.js';
 import { requireWorkspace } from './middleware/require-workspace.js';
 import { createAssertionsRouter, createAssertionsService } from './modules/assertions/index.js';
 import { createMailerFromEnv, type Mailer } from './infrastructure/email/mailer.js';
@@ -30,7 +31,7 @@ import { healthRouter } from './modules/health/health.routes.js';
 import { historyRouter } from './modules/history/history.routes.js';
 import { createImportsRouter } from './modules/imports/index.js';
 import { requestsRouter } from './modules/requests/requests.routes.js';
-import { workspacesRouter } from './modules/workspaces/workspaces.routes.js';
+import { createWorkspacesRouter } from './modules/workspaces/workspaces.routes.js';
 import {
   IMPORTS_PER_MINUTE,
   JSON_LIMIT_AUTH,
@@ -54,6 +55,8 @@ export type AppOptions = {
   mailer?: Mailer | null;
   /** Tests only: whether a confirmed address is needed to send requests. */
   requireVerifiedEmail?: boolean;
+  /** Tests only: overrides TRUST_PROXY_HOPS. */
+  trustProxyHops?: number;
   /** Tests only: overrides individual execution settings that normally come from the environment. */
   executionSettings?: Partial<ExecutionSettings>;
 };
@@ -88,6 +91,8 @@ export function createApp(options: AppOptions = {}): express.Express {
   const app = express();
 
   app.disable('x-powered-by');
+  // A number of hops, never "true": that would believe any address a visitor claims.
+  app.set('trust proxy', options.trustProxyHops ?? env.TRUST_PROXY_HOPS);
   app.use(requestId);
   app.use(
     pinoHttp({
@@ -112,7 +117,9 @@ export function createApp(options: AppOptions = {}): express.Express {
       mailer !== null && (options.requireVerifiedEmail ?? env.REQUIRE_VERIFIED_EMAIL),
   });
   app.use('/api/v1/auth', express.json({ limit: JSON_LIMIT_AUTH }), createAuthRouter(accounts));
-  app.use('/api/v1/workspaces', workspacesRouter);
+  // Until an address is confirmed, an account reaches nothing in any workspace.
+  const requireVerified = createRequireVerifiedEmail(accounts.verificationRequired);
+  app.use('/api/v1/workspaces', createWorkspacesRouter(requireVerified));
 
   // Limits come from validated configuration. With several server processes, each enforces its
   // share so the whole deployment stays within them (see instance-share.ts).
@@ -140,7 +147,7 @@ export function createApp(options: AppOptions = {}): express.Express {
   // Everything below belongs to one workspace. The URL's workspace ID is only a selector:
   // requireWorkspace accepts it only if the signed-in user is a member.
   const workspaceScoped = Router({ mergeParams: true });
-  workspaceScoped.use(requireAuth, requireWorkspace);
+  workspaceScoped.use(requireAuth, requireVerified, requireWorkspace);
   workspaceScoped.use(
     '/collections',
     express.json({ limit: JSON_LIMIT_DEFAULT }),

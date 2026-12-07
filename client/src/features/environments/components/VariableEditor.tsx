@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { SECRET_MASK } from '../../../lib/secret-mask';
 import { MAX_VARIABLES, type Variable } from '../types';
+import { VARIABLE_NAME_MAX } from '../../../lib/limits';
 
 type Props = {
   variables: Variable[];
@@ -50,6 +51,7 @@ export function VariableEditor({ variables, onChange, errors }: Props) {
                   ref={index === 0 ? firstName : undefined}
                   placeholder="Name"
                   aria-label={`Variable name ${number}`}
+                  maxLength={VARIABLE_NAME_MAX}
                   aria-invalid={Boolean(keyError)}
                   spellCheck={false}
                   className="input input-mono input-sm min-w-0 flex-1 @min-[480px]:w-1/3 @min-[480px]:flex-none"
