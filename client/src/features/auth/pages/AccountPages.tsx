@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, type RouteObject } from 'react-router-dom';
+import { passwordInputProps, ShowPassword } from '../../../components/ShowPassword';
 import { ApiError } from '../../../lib/api-client';
 import { confirmEmail, requestPasswordReset, resetPassword } from '../api/auth.api';
 import { sessionQueryKey } from '../hooks/useSession';
@@ -119,6 +120,7 @@ function ResetPasswordPage() {
   const queryClient = useQueryClient();
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
+  const [visible, setVisible] = useState(false);
   const [local, setLocal] = useState<string | null>(null);
   const reset = useMutation({
     mutationFn: resetPassword,
@@ -166,7 +168,7 @@ function ResetPasswordPage() {
             </label>
             <input
               id="new-password"
-              type="password"
+              {...passwordInputProps(visible)}
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -183,13 +185,14 @@ function ResetPasswordPage() {
             </label>
             <input
               id="new-password-again"
-              type="password"
+              {...passwordInputProps(visible)}
               autoComplete="new-password"
               value={again}
               onChange={(e) => setAgain(e.target.value)}
               className="input mt-1"
             />
           </div>
+          <ShowPassword checked={visible} onChange={setVisible} label="Show passwords" />
           <button type="submit" disabled={reset.isPending} className="btn btn-primary w-full">
             {reset.isPending ? 'Changing…' : 'Change password'}
           </button>

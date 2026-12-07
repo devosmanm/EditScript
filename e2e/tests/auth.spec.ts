@@ -14,7 +14,7 @@ test.describe('accounts', () => {
 
     await page.goto('/register');
     await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await page.getByRole('button', { name: 'Create account' }).click();
 
     // First visit: the workspace is empty and says what to do next.
@@ -27,7 +27,7 @@ test.describe('accounts', () => {
     await expect(page).toHaveURL(/\/login$/);
 
     await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('heading', { name: 'Personal workspace', level: 1 })).toBeVisible();
   });
@@ -39,7 +39,7 @@ test.describe('accounts', () => {
     await page.context().clearCookies();
     await page.goto('/login');
     await page.getByLabel('Email').fill(account.email);
-    await page.getByLabel('Password').fill('not-the-password-123');
+    await page.getByLabel('Password', { exact: true }).fill('not-the-password-123');
     await page.getByRole('button', { name: 'Sign in' }).click();
 
     await expect(page.getByRole('alert')).toBeVisible();
@@ -50,9 +50,12 @@ test.describe('accounts', () => {
   test('a short password shows its problem next to the field', async ({ page }) => {
     await page.goto('/register');
     await page.getByLabel('Email').fill(uniqueEmail('short'));
-    await page.getByLabel('Password').fill('short');
+    await page.getByLabel('Password', { exact: true }).fill('short');
     await page.getByRole('button', { name: 'Create account' }).click();
-    await expect(page.getByLabel('Password')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
     await expect(page).toHaveURL(/\/register$/);
   });
 });

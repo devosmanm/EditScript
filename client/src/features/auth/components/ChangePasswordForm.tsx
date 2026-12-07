@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
+import { passwordInputProps, ShowPassword } from '../../../components/ShowPassword';
 import { ApiError } from '../../../lib/api-client';
 import { useChangePassword } from '../hooks/useSession';
 
@@ -16,6 +17,7 @@ export function ChangePasswordForm() {
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
   const [done, setDone] = useState(false);
+  const [visible, setVisible] = useState(false);
   // Problems found here, before anything is sent.
   const [local, setLocal] = useState<Record<string, string>>({});
 
@@ -54,6 +56,7 @@ export function ChangePasswordForm() {
           setCurrent('');
           setNext('');
           setAgain('');
+          setVisible(false);
           setDone(true);
         },
       },
@@ -76,7 +79,7 @@ export function ChangePasswordForm() {
         </label>
         <input
           id={`${id}-${key}`}
-          type="password"
+          {...passwordInputProps(visible)}
           autoComplete={autoComplete}
           value={value}
           onChange={(e) => {
@@ -123,6 +126,7 @@ export function ChangePasswordForm() {
         `Use at least ${MIN_LENGTH} characters.`,
       )}
       {field('again', 'New password again', again, setAgain, 'new-password')}
+      <ShowPassword checked={visible} onChange={setVisible} label="Show passwords" />
       <button type="submit" disabled={change.isPending} className="btn btn-secondary">
         {change.isPending ? 'Changing…' : 'Change password'}
       </button>

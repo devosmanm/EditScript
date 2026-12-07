@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { passwordInputProps, ShowPassword } from '../../../components/ShowPassword';
 import { ApiError } from '../../../lib/api-client';
 import { useSignIn } from '../hooks/useSession';
 
@@ -25,6 +26,7 @@ export function AuthForm({ mode }: Props) {
   const signIn = useSignIn(mode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [visible, setVisible] = useState(false);
 
   const error = signIn.error;
   const fieldErrors = new Map(
@@ -94,7 +96,7 @@ export function AuthForm({ mode }: Props) {
           </label>
           <input
             id="password"
-            type="password"
+            {...passwordInputProps(visible)}
             autoComplete={copy.autoComplete}
             required
             value={password}
@@ -122,13 +124,14 @@ export function AuthForm({ mode }: Props) {
           )}
         </div>
 
-        {mode === 'login' && (
-          <p className="text-right text-sm">
-            <Link to="/forgot-password" className="link">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <ShowPassword checked={visible} onChange={setVisible} />
+          {mode === 'login' && (
+            <Link to="/forgot-password" className="link text-sm">
               Forgot your password?
             </Link>
-          </p>
-        )}
+          )}
+        </div>
 
         <button type="submit" disabled={signIn.isPending} className="btn btn-primary w-full">
           {signIn.isPending ? 'Please wait…' : copy.submit}

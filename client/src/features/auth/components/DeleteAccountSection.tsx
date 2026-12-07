@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { passwordInputProps, ShowPassword } from '../../../components/ShowPassword';
 import { ApiError } from '../../../lib/api-client';
 import { deleteAccount } from '../api/auth.api';
 import { sessionQueryKey, useSession } from '../hooks/useSession';
@@ -28,6 +29,7 @@ export function DeleteAccountSection() {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [word, setWord] = useState('');
+  const [visible, setVisible] = useState(false);
 
   const remove = useMutation({
     mutationFn: deleteAccount,
@@ -62,6 +64,7 @@ export function DeleteAccountSection() {
     setOpen(false);
     setPassword('');
     setWord('');
+    setVisible(false);
     remove.reset();
   }
 
@@ -92,7 +95,7 @@ export function DeleteAccountSection() {
             </label>
             <input
               id={`${id}-password`}
-              type="password"
+              {...passwordInputProps(visible)}
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -106,6 +109,7 @@ export function DeleteAccountSection() {
               </p>
             )}
           </div>
+          <ShowPassword checked={visible} onChange={setVisible} />
           <div>
             <label htmlFor={`${id}-word`} className="field-label">
               Type {WORD} to confirm
