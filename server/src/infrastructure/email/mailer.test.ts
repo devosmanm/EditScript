@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { createFileMailer, createMailerFromEnv, createResendMailer, EmailError } from './mailer.js';
+import { createFileMailer, createMailerFromEnv, createSmtpMailer, EmailError } from './mailer.js';
 
 const MESSAGE = {
   to: 'someone@example.test',
@@ -10,38 +10,74 @@ const MESSAGE = {
   text: 'https://app.test/reset-password#token=SECRET-TOKEN',
 };
 
-describe('the Resend mailer', () => {
-  it('posts the message to Resend with the key in the Authorization header', async () => {
-    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
-    await createResendMailer({ apiKey: 're_key', from: 'App <a@x.test>', fetchFn }).send(MESSAGE);
+describe('the SMTP mailer (Gmail and others)', () => {
+  const account = {
+    host: 'smtp.gmail.com',
+    port: 465,
+    user: 'app@gmail.com',
+    password: 'app-password-SECRET',
+    from: 'DevAPI Studio <app@gmail.com>',
+  };
 
-    expect(fetchFn).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchFn.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('https://api.resend.com/emails');
-    expect(init.method).toBe('POST');
-    expect(init.redirect).toBe('error');
-    expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer re_key');
-    expect(JSON.parse(init.body as string)).toEqual({
-      from: 'App <a@x.test>',
-      to: ['someone@example.test'],
-      subject: 'Reset',
+  function fakeTransport(sendMail: () => Promise<unknown>) {
+    const send = vi.fn(sendMail);
+    const create = vi.fn<(options: unknown) => unknown>(() => ({ sendMail: send }));
+    return { send, create, createTransport: create as never };
+  }
+
+  it.each([
+    [465, true, false],
+    [587, false, true],
+  ])('always encrypts: port %i', async (port, secure, requireTLS) => {
+    const fake = fakeTransport(() => Promise.resolve({}));
+    createSmtpMailer({ ...account, port, createTransport: fake.createTransport });
+    expect(fake.create.mock.calls[0]?.[0]).toMatchObject({
+      host: 'smtp.gmail.com',
+      port,
+      secure,
+      requireTLS,
+      auth: { user: 'app@gmail.com', pass: 'app-password-SECRET' },
+      disableFileAccess: true,
+      disableUrlAccess: true,
+    });
+  });
+
+  it('sends plain text to exactly one address', async () => {
+    const fake = fakeTransport(() => Promise.resolve({}));
+    await createSmtpMailer({ ...account, createTransport: fake.createTransport }).send(MESSAGE);
+    expect(fake.send).toHaveBeenCalledWith({
+      from: account.from,
+      to: { name: '', address: MESSAGE.to },
+      subject: MESSAGE.subject,
       text: MESSAGE.text,
     });
   });
 
-  it.each([
-    ['a refusal', () => Promise.resolve(new Response(MESSAGE.text, { status: 422 })), /422/],
-    ['a network failure', () => Promise.reject(new Error(MESSAGE.text)), /could not be reached/],
-  ])('reports %s without repeating the message, address or key', async (_label, answer, say) => {
-    const mailer = createResendMailer({ apiKey: 're_key', from: 'a@x.test', fetchFn: answer });
-    const error = await mailer.send(MESSAGE).then(
-      () => null,
-      (err: unknown) => err as Error,
-    );
+  it('keeps only the error code when the server refuses', async () => {
+    const refusal = Object.assign(new Error(`535 bad login for ${MESSAGE.to} ${MESSAGE.text}`), {
+      code: 'EAUTH',
+    });
+    const fake = fakeTransport(() => Promise.reject(refusal));
+    const error = await createSmtpMailer({ ...account, createTransport: fake.createTransport })
+      .send(MESSAGE)
+      .then(
+        () => null,
+        (err: unknown) => err as EmailError,
+      );
     expect(error).toBeInstanceOf(EmailError);
-    expect(error?.message).toMatch(say);
-    const everything = `${error?.message} ${String(error?.cause ?? '')}`;
-    expect(everything).not.toMatch(/SECRET-TOKEN|someone@|re_key/);
+    expect(error?.reason).toBe('EAUTH');
+    expect(JSON.stringify([error?.message, error?.reason, error?.cause])).not.toMatch(
+      /SECRET|someone@/,
+    );
+  });
+
+  it('reports a server that cannot be reached, with the real library', async () => {
+    // Nothing listens on port 1 of this machine.
+    const mailer = createSmtpMailer({ ...account, host: '127.0.0.1', port: 1 });
+    await expect(mailer.send(MESSAGE)).rejects.toMatchObject({
+      name: 'EmailError',
+      reason: expect.stringMatching(/^E[A-Z]+$/),
+    });
   });
 });
 
@@ -67,16 +103,16 @@ describe('the development file mailer', () => {
 
 describe('choosing a mailer', () => {
   it('follows the setting, and "none" means no mailer', () => {
-    const base = { EMAIL_OUTBOX_DIR: '.outbox' };
-    expect(createMailerFromEnv({ ...base, EMAIL_PROVIDER: 'none' })).toBeNull();
-    expect(createMailerFromEnv({ ...base, EMAIL_PROVIDER: 'file' })).not.toBeNull();
+    const base = { EMAIL_OUTBOX_DIR: '.outbox', SMTP_HOST: 'smtp.gmail.com', SMTP_PORT: 465 };
     expect(
       createMailerFromEnv({
         ...base,
-        EMAIL_PROVIDER: 'resend',
-        RESEND_API_KEY: 'k',
-        EMAIL_FROM: 'a@x.test',
+        EMAIL_PROVIDER: 'smtp',
+        SMTP_USER: 'app@gmail.com',
+        SMTP_PASSWORD: 'p',
       }),
     ).not.toBeNull();
+    expect(createMailerFromEnv({ ...base, EMAIL_PROVIDER: 'none' })).toBeNull();
+    expect(createMailerFromEnv({ ...base, EMAIL_PROVIDER: 'file' })).not.toBeNull();
   });
 });

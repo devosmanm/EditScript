@@ -789,3 +789,13 @@ The owner approved building the three additions in this order: (1) passing value
 - Still open for launch: `TRUST_PROXY` (all users share one sign-in limit behind a proxy), and the release gate for sending (`threat-model-execution.md` section 7); this adds the email confirmation that item "abuse controls for new accounts" can rely on, but quotas are still undecided.
 
 (Phase 3 of section 31, the collection runner, was committed and pushed on 2026-12-02: `6b251d7`.)
+
+**Sending through Gmail — done, pushed to `main` (2026-12-07).** `EMAIL_PROVIDER=smtp` and `scripts/send-test-email.ts`; added `nodemailer` 10.6.1. Not verified: a real send through Gmail (needs the owner's app password).
+
+- 2026-12-03: the owner ran `email:test` with Resend (test sender, to their own account address) and the message arrived. Not yet checked: the reset and confirmation links from real mail, sending to other people (needs a verified domain), and a real send through SMTP/Gmail.
+
+- 2026-12-03: nodemailer sending is now tested end to end against a local test mail server (`mailer.smtp.test.ts`: upgrade to TLS before sign-in, delivery, wrong password). Empty email lines in `.env` count as unset.
+
+- 2026-12-03: the Resend provider was removed at the owner’s request; earlier notes about it above are history. Real mail goes through SMTP (Gmail by default).
+- 2026-12-07: the owner ran `email:test` with Gmail over SMTP and the message arrived. Still to check: the confirmation and reset links in the running app.
+- 2026-12-07: the owner confirmed an address in the running app with a link received by Gmail. Still to check: the password reset link.

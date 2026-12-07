@@ -4,7 +4,7 @@ import {
   hashSessionToken,
 } from '../../infrastructure/crypto/session-token.js';
 import { prisma, TRANSACTION_OPTIONS } from '../../infrastructure/database/prisma.js';
-import type { EmailMessage, Mailer } from '../../infrastructure/email/mailer.js';
+import { EmailError, type Mailer } from '../../infrastructure/email/mailer.js';
 import { logger } from '../../infrastructure/logging/logger.js';
 import { AppError } from '../../shared/errors/app-error.js';
 import { deleteWorkspacesCreatedBy } from '../workspaces/index.js';
@@ -18,6 +18,7 @@ import {
   replaceToken,
   resetPasswordWithToken,
 } from './account.repository.js';
+import { confirmationEmail, passwordChangedEmail, passwordResetEmail } from './account.emails.js';
 import type { PasswordResetInput } from './auth.schema.js';
 
 const MINUTE_MS = 60 * 1000;
@@ -33,8 +34,11 @@ const badLink = () =>
     'This link is not valid or has expired. Ask for a new one.',
   );
 
-// Only the kind of error: its message could echo an address or a value.
-const errorName = (err: unknown) => (err instanceof Error ? err.name : 'UnknownError');
+// Only the kind of error, and a mailer's safe code: a message could echo an address or a value.
+const failure = (err: unknown) => ({
+  errorName: err instanceof Error ? err.name : 'UnknownError',
+  ...(err instanceof EmailError ? { reason: err.reason } : {}),
+});
 
 export type AccountService = ReturnType<typeof createAccountService>;
 
@@ -57,12 +61,13 @@ export function createAccountService(deps: {
     return deps.mailer;
   }
 
+  const appAddress = deps.appOrigin.replace(/\/+$/, '');
+
   /**
    * The token travels in the part after "#", which browsers never send to a server, so it does
    * not end up in access logs or Referer headers.
    */
-  const linkTo = (path: string, token: string) =>
-    `${deps.appOrigin.replace(/\/+$/, '')}${path}#token=${token}`;
+  const linkTo = (path: string, token: string) => `${appAddress}${path}#token=${token}`;
 
   /** A new link of one kind, or null when the account has asked too often. */
   async function newToken(
@@ -83,24 +88,10 @@ export function createAccountService(deps: {
     return stored ? token : null;
   }
 
-  function confirmationMessage(email: string, token: string): EmailMessage {
-    return {
-      to: email,
-      subject: 'Confirm your email address for DevAPI Studio',
-      text: [
-        'Open this link to confirm your email address:',
-        linkTo('/verify-email', token),
-        '',
-        `The link works once, for ${CONFIRM_LINK_HOURS} hours.`,
-        'If you did not create an account, you can ignore this message.',
-      ].join('\n'),
-    };
-  }
-
   /** For work whose outcome must not change (or delay) the answer. Failures are only logged. */
   function inBackground(event: string, work: () => Promise<void>): void {
     work().catch((err: unknown) => {
-      logger.error({ event, errorName: errorName(err) }, 'Could not send an account email');
+      logger.error({ event, ...failure(err) }, 'Could not send an account email');
     });
   }
 
@@ -112,10 +103,12 @@ export function createAccountService(deps: {
     const token = await newToken(userId, 'EMAIL_VERIFICATION', CONFIRM_LINK_HOURS * 60 * MINUTE_MS);
     if (!token) return 'too_often';
     try {
-      await sender.send(confirmationMessage(user.email, token));
+      await sender.send(
+        confirmationEmail(user.email, linkTo('/verify-email', token), CONFIRM_LINK_HOURS),
+      );
     } catch (err) {
       logger.error(
-        { event: 'confirmation_email_failed', errorName: errorName(err) },
+        { event: 'confirmation_email_failed', ...failure(err) },
         'Could not send an account email',
       );
       throw new AppError(503, 'EMAIL_UNAVAILABLE', 'The email could not be sent. Try again later.');
@@ -160,17 +153,8 @@ export function createAccountService(deps: {
         if (!user) return;
         const token = await newToken(user.id, 'PASSWORD_RESET', RESET_LINK_MINUTES * MINUTE_MS);
         if (!token) return;
-        await sender.send({
-          to: user.email,
-          subject: 'Reset your DevAPI Studio password',
-          text: [
-            'Open this link to choose a new password:',
-            linkTo('/reset-password', token),
-            '',
-            `The link works once, for ${RESET_LINK_MINUTES} minutes.`,
-            'If you did not ask for this, ignore this message: your password is unchanged.',
-          ].join('\n'),
-        });
+        const link = linkTo('/reset-password', token);
+        await sender.send(passwordResetEmail(user.email, link, RESET_LINK_MINUTES));
       });
     },
 
@@ -183,12 +167,9 @@ export function createAccountService(deps: {
       if (!user) throw badLink();
       if (deps.mailer) {
         const sender = deps.mailer;
+        const resetPage = `${appAddress}/forgot-password`;
         inBackground('password_changed_email_failed', () =>
-          sender.send({
-            to: user.email,
-            subject: 'Your DevAPI Studio password was changed',
-            text: 'Your password was just changed and every device was signed out.\nIf this was not you, ask for a new reset link at once.',
-          }),
+          sender.send(passwordChangedEmail(user.email, resetPage)),
         );
       }
     },

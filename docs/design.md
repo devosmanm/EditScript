@@ -900,14 +900,20 @@ The owner asked for this under 700px. It applies up to 900px because the one-lin
 
 # 33. Password reset, email confirmation and account deletion (owner-approved 2026-12-02)
 
-**Email.** One small piece sends mail (`server/src/infrastructure/email/`). `EMAIL_PROVIDER` is `resend` (the Resend service, over HTTPS, no new package), `file` (development: each message becomes a file in `server/.outbox/`) or `none`. Unset means `file` in development and `none` elsewhere; `file` is refused in production.
+**Email.** One small piece sends mail (`server/src/infrastructure/email/`). `EMAIL_PROVIDER` is `smtp` (a mail account, see below), `file` (development: each message becomes a file in `server/.outbox/`) or `none`. (A Resend provider was built first and removed on 2026-12-03 at the owner’s request.) Unset means `file` in development and `none` elsewhere; `file` is refused in production.
 
 **Links.** A link carries a random token after `#`, so it never reaches server logs or Referer headers; the app reads it and removes it from the address bar. The database keeps only its SHA-256. A link works once; a newer one of the same kind replaces it; at most 3 of a kind per account per hour. Reset links last 30 minutes, confirmation links 24 hours.
 
 **Forgot password.** "Forgot your password?" on the sign-in page. The answer is the same, and immediate, whether or not the account exists. Choosing a new password ends every session, confirms the address and sends a notice. The reset and confirmation endpoints have their own per-IP limit.
 
-**Confirming the address.** A link is sent on registration. Until it is used, a bar under the top bar says so and can send it again; confirming takes a button press, so a program that only opens links changes nothing. With `REQUIRE_VERIFIED_EMAIL` (default: on with `resend`) an unconfirmed account can do everything except send requests (Send, Run tests, the collection runner). Accounts created before this existed are unconfirmed.
+**Confirming the address.** A link is sent on registration. Until it is used, a bar under the top bar says so and can send it again; confirming takes a button press, so a program that only opens links changes nothing. With `REQUIRE_VERIFIED_EMAIL` (default: on with `smtp`) an unconfirmed account can do everything except send requests (Send, Run tests, the collection runner). Accounts created before this existed are unconfirmed.
 
 **Deleting an account.** Settings, "Delete account": the password and the word DELETE. It permanently removes the user and every workspace they created with everything inside, in one transaction. There is no grace period and no restore in the app (database backups are the operator's). It is refused if anyone else belongs to one of those workspaces (not possible today).
 
 **Not included.** Changing the email address; sign-in with another provider; two-step sign-in.
+
+**Gmail and other mail accounts (owner-approved 2026-12-02).** `EMAIL_PROVIDER=smtp` signs in to a mail account over SMTP with `nodemailer` (the one new dependency, approved for this). Gmail is the default host: set `SMTP_USER` and `SMTP_PASSWORD` (an app password, which needs 2-Step Verification). The connection is always encrypted (port 465, or a required STARTTLS upgrade). Failures keep only a short error code. `npm run email:test -w server -- address` checks the settings. Limits of Gmail: about 500 recipients a day for a personal account, it sends from the signed-in address whatever `EMAIL_FROM` says, the Nodemailer guide does not recommend it for production, and some hosts' free plans block SMTP ports.
+
+**How emails look (owner request 2026-12-07).** One layout for every message (`infrastructure/email/layout.ts`): the app wordmark, a white card with an indigo top edge, one button, the same address written out below it, and small print. Tables and inline styles only; no images, web fonts or tracking, so opening a message loads nothing. Each message also has a plain-text version. The button uses indigo 700 (`#5252d9`) rather than the app’s 600, for readable white text. The words of the account emails are in `modules/auth/account.emails.ts`.
+
+**Show password (owner request 2026-12-07).** A checkbox on every account password form (sign in, register, reset, change, delete). One checkbox covers all the fields of its form. Spell checking is off on these fields, and the change and delete forms start hidden again after use.

@@ -1,55 +1,85 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { createTransport as nodemailerTransport } from 'nodemailer';
 
 // The one place mail leaves the application. Messages carry one-time links, so their content is
-// never logged, and errors never repeat the content, the address or the provider's key.
+// never logged, and errors never repeat the content, the address or the account password.
 
-export type EmailMessage = { to: string; subject: string; text: string };
+export type EmailMessage = {
+  to: string;
+  subject: string;
+  /** The plain-text version: every message has one. */
+  text: string;
+  /** The styled version, for mail programs that show it. */
+  html?: string;
+};
 export type Mailer = { send: (message: EmailMessage) => Promise<void> };
 
 export class EmailError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
+  /** A short code that is safe to log, such as "EAUTH" (sign-in refused). */
+  readonly reason: string;
+  constructor(message: string, reason: string) {
+    super(message);
     this.name = 'EmailError';
+    this.reason = reason;
   }
 }
 
-// Fixed by us, never taken from input: https://resend.com/docs/api-reference/emails/send-email
-const RESEND_URL = 'https://api.resend.com/emails';
 const SEND_TIMEOUT_MS = 10_000;
 
-export function createResendMailer(options: {
-  apiKey: string;
+// A mail server's error can quote the address or the message, so only its code is kept.
+function smtpReason(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && /^[A-Z]{2,20}$/.test(code) ? code : 'unknown';
+}
+
+/**
+ * Sends through an ordinary mail account over SMTP: Gmail with an "app password", or any other
+ * provider. The connection is always encrypted: from the start on port 465, and with a required
+ * upgrade (STARTTLS) on any other port. See https://nodemailer.com/smtp
+ */
+export function createSmtpMailer(options: {
+  host: string;
+  port: number;
+  user: string;
+  password: string;
   from: string;
   /** Tests only. */
-  fetchFn?: typeof fetch;
+  createTransport?: typeof nodemailerTransport;
+  /** Tests only: trust a certificate made for the test. Checking is never switched off. */
+  tls?: { ca: string; servername: string };
 }): Mailer {
-  const send = options.fetchFn ?? fetch;
+  const create = options.createTransport ?? nodemailerTransport;
+  const transport = create({
+    host: options.host,
+    port: options.port,
+    secure: options.port === 465,
+    requireTLS: options.port !== 465,
+    auth: { user: options.user, pass: options.password },
+    connectionTimeout: SEND_TIMEOUT_MS,
+    greetingTimeout: SEND_TIMEOUT_MS,
+    socketTimeout: 2 * SEND_TIMEOUT_MS,
+    // Our messages carry their own content: the library may never read a file or fetch an address.
+    disableFileAccess: true,
+    disableUrlAccess: true,
+    ...(options.tls ? { tls: options.tls } : {}),
+  });
   return {
     async send(message) {
-      let response: Response;
       try {
-        response = await send(RESEND_URL, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${options.apiKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            from: options.from,
-            to: [message.to],
-            subject: message.subject,
-            text: message.text,
-          }),
-          redirect: 'error',
-          signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+        await transport.sendMail({
+          from: options.from,
+          // As an object, so the address is never read as a list of addresses.
+          to: { name: '', address: message.to },
+          subject: message.subject,
+          text: message.text,
+          ...(message.html !== undefined ? { html: message.html } : {}),
         });
-      } catch {
-        throw new EmailError('The email provider could not be reached.');
+      } catch (error) {
+        const reason = smtpReason(error);
+        throw new EmailError(`The mail server did not accept the message (${reason}).`, reason);
       }
-      // Only the status: the provider's answer can quote the message back.
-      if (!response.ok) throw new EmailError(`The email provider answered ${response.status}.`);
     },
   };
 }
@@ -69,17 +99,25 @@ export function createFileMailer(directory: string): Mailer {
 
 /** Null when mail is turned off. The settings were validated at startup. */
 export function createMailerFromEnv(env: {
-  EMAIL_PROVIDER: 'none' | 'file' | 'resend';
+  EMAIL_PROVIDER: 'none' | 'file' | 'smtp';
   EMAIL_FROM?: string | undefined;
-  RESEND_API_KEY?: string | undefined;
+  SMTP_HOST: string;
+  SMTP_PORT: number;
+  SMTP_USER?: string | undefined;
+  SMTP_PASSWORD?: string | undefined;
   EMAIL_OUTBOX_DIR: string;
 }): Mailer | null {
-  if (env.EMAIL_PROVIDER === 'file') return createFileMailer(env.EMAIL_OUTBOX_DIR);
-  if (env.EMAIL_PROVIDER === 'resend') {
-    return createResendMailer({
-      apiKey: env.RESEND_API_KEY as string,
-      from: env.EMAIL_FROM as string,
+  if (env.EMAIL_PROVIDER === 'smtp') {
+    const user = env.SMTP_USER as string;
+    return createSmtpMailer({
+      host: env.SMTP_HOST,
+      port: env.SMTP_PORT,
+      user,
+      password: env.SMTP_PASSWORD as string,
+      // Gmail sends from the signed-in address whatever is written here.
+      from: env.EMAIL_FROM ?? `DevAPI Studio <${user}>`,
     });
   }
+  if (env.EMAIL_PROVIDER === 'file') return createFileMailer(env.EMAIL_OUTBOX_DIR);
   return null;
 }
