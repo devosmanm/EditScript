@@ -1,7 +1,7 @@
 **File:** `threat-model-execution.md`
 **Document type:** Security design and release gate for outbound request execution
-**Status:** Implemented and tested locally. Hardened on 2026-11-27 (second security review). **Not approved for public exposure.**
-**Last updated:** 2026-11-27
+**Status:** Implemented and tested locally. Hardened on 2026-11-27 (second security review). **Not approved for public exposure to everyone.** A limited free trial for a public demo was added on 2026-12-09 (threats 25 and 26, section 7).
+**Last updated:** 2026-12-09
 
 # 1. What is being protected
 
@@ -54,6 +54,8 @@ DevAPI Studio sends HTTP requests on behalf of a signed-in user. That makes the 
 | 22 | **Execution used before it is safe** | Master switch `EXECUTION_ENABLED`: on by default in development and test, **off in production** unless set explicitly. | `env.test.ts`, `execution.test.ts` |
 | 23 | **Slow DNS freezing the whole server** | The default DNS lookup used the operating system resolver, which runs on a 4-thread pool shared with password hashing and file access. It now uses Node's c-ares resolver, which does not, with 3 s timeouts. **Found and fixed on 2026-11-27.** | `dns-resolver.test.ts` |
 | 24 | **Stored credentials exposed through the API or database** | Encrypted at rest (AES-256-GCM), returned masked, decrypted only in memory just before sending. See `secrets-management.md`. | `requests-secrets.test.ts`, `execution-secrets.test.ts`, `secrets-migration.test.ts` |
+| 25 | **A public demo used as a free proxy by strangers** (anyone can sign up) | **Free trial** (`EXECUTION_TRIAL_ENABLED`): every account that is not on the operator's full-access list gets one window of 15 minutes from its first request, 20 requests, and **only the approved test sites** (`EXECUTION_TRIAL_HOSTS`, exact host names, no subdomains, no addresses). **No redirects are followed**, so an approved site cannot pass the request on. The host is checked on the final address after variables, before the request is counted. All accounts together may use 500 trial requests in any 24 hours, which limits abuse through many throwaway accounts. Counts are stored in the database (`ExecutionTrial`), updated under one lock, so simultaneous requests cannot pass the limit and a restart does not reset anything. A trial cannot be renewed. | `trial.test.ts`, `execution-trial.test.ts`, `env.test.ts`, `allow-lists.test.ts` |
+| 26 | **A public server opened to everyone by one setting** | In production, `EXECUTION_ENABLED=true` is **refused at startup** unless `EXECUTION_TRIAL_ENABLED=true` is also set. The full-access list is read from the server's settings and matched to the stored address of the signed-in account, never to anything the browser sends. | `env.test.ts`, `execution-trial.test.ts` |
 
 # 4. Behaviour you should know about
 
@@ -71,6 +73,12 @@ All limits are validated at startup and can be tightened. None can be raised abo
 | Setting | Default | Ceiling or range |
 | --- | --- | --- |
 | `EXECUTION_ENABLED` | on in development and test, **off in production** | true or false |
+| `EXECUTION_TRIAL_ENABLED` | off | true or false. In production, `EXECUTION_ENABLED=true` needs this on |
+| `EXECUTION_TRIAL_MINUTES` | 15 | 1 to 1 440 |
+| `EXECUTION_TRIAL_MAX_REQUESTS` | 20 | 1 to 1 000 |
+| `EXECUTION_TRIAL_DAILY_LIMIT` | 500 | 1 to 100 000 (all accounts together, any 24 hours) |
+| `EXECUTION_TRIAL_HOSTS` | `jsonplaceholder.typicode.com`, `httpbin.org`, `postman-echo.com` | host names only, at most 50 |
+| `EXECUTION_FULL_ACCESS_EMAILS` | empty | addresses, at most 50. **List only addresses that already have an account** |
 | `EXECUTION_MAX_CONCURRENT_PER_USER` | 5 | 1 to 20 |
 | `EXECUTION_MAX_CONCURRENT_GLOBAL` | 50 | 1 to 500 |
 | `EXECUTION_RATE_LIMIT_PER_MINUTE` | 60 | 1 to 10 000 |
@@ -111,7 +119,9 @@ Decisions (the first six were proposed in the first review and implemented on re
 
 # 7. Release gate for turning execution on in production
 
-All of these must be true before `EXECUTION_ENABLED=true` on a public server:
+**Decision (2026-12-09, approved by the owner): a public demo may run with the free trial (threat 25) before this gate is complete.** The trial limits sending to approved test sites, a short window and a small daily total, so the open-proxy risk this gate guards against is much smaller; it is not removed. Accounts on `EXECUTION_FULL_ACCESS_EMAILS` can reach any public site, so list only the owner's own accounts, which must already exist (email confirmation is off while no mail can be sent, so a listed address that nobody has registered could be registered by a stranger). The items below are still required before sending is opened to **everyone** (`EXECUTION_ENABLED=true` without the trial, which production refuses).
+
+All of these must be true before `EXECUTION_ENABLED=true` on a public server without the trial:
 
 - [ ] The full automated suite passes, including the SSRF, redirect, DNS rebinding, size, compression, timeout and secrets suites.
 - [ ] Network-level egress restrictions are in place (residual risk 1).

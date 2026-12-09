@@ -240,3 +240,9 @@ Backend features are organized as separate modules. Each module owns its routes,
 - The owner deploys from `live`. It is `main` without the Documentation feature, which will be published later: the client pages and viewer, the server module and its three dependencies are removed.
 - The database schema and migrations are unchanged (the documentation tables stay, unused), so publishing later needs no data change.
 - To update `live`: merge `main` into it and keep the documentation files deleted. To publish documentation: revert the commit that removed it.
+
+## Handover — 2026-12-09 (free trial of sending)
+
+- Live on Render (owner's account): server `https://devapi-server.onrender.com` (Web Service, free plan, `EMAIL_PROVIDER=none`, no `REQUIRE_VERIFIED_EMAIL`) and web app `https://devapi-client.onrender.com` (Static Site; rewrite `/api/*` to the server, then `/*` to `/index.html`). Both come from the `devosmanm/devapi-server` and `devapi-client` repositories, not `editscript`. Sign-in works through the rewrite. A cron service pings `/api/v1/health/ready` to keep the free server awake. Render's free plan blocks outbound mail ports; Brevo over HTTPS was proposed, not built.
+- Built and pushed (not yet deployed when this was written): the free trial (`tasks.md`, section "Free trial of sending", and `threat-model-execution.md` threats 25 and 26). To use it on Render: set `EXECUTION_ENABLED=true`, `EXECUTION_TRIAL_ENABLED=true` and `EXECUTION_FULL_ACCESS_EMAILS=<the owner's registered address>`. The server refuses to start in production with sending on and no trial.
+- Open: check from two networks that sign-in limits count each visitor separately (`TRUST_PROXY_HOPS` may need 2 behind the static-site rewrite); the user-side security items; `npm audit` shows 3 high findings on the server (not looked at); the Prisma 8 release candidate is not an upgrade target.
